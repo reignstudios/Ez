@@ -69,6 +69,34 @@ struct Draw
 	                            # `z`, `w`: where the surface gives way to the plain ground, from and to.
 	var me.size Vec4            # What `ImpostorSurface.size()` gives,
 	var me.far Vec4             # and `ImpostorSurface.far(parallax)`.
+	var me.broken Vec4          # `x`: how far the wind moves the grass of the surface. `y`: over 0.5, the tile is turned in patches. `z`: the time.
+}
+
+# A number from 0 to 1 for a place, as chance has it.
+func groundChance(at Vec2) Num
+{
+	var mixed = (at.x * 127.1 + at.y * 311.7).sin() * 43758.5
+	return mixed - mixed.floor()
+}
+
+# A noise over the ground, from 0 to 1: it changes softly, about once over a length of 1.
+func groundNoise(at Vec2) Num
+{
+	var corner = Vec2(at.x.floor(), at.y.floor())
+	var x = at.x - corner.x
+	var y = at.y - corner.y
+	x = x * x * (3.0 - 2.0 * x)
+	y = y * y * (3.0 - 2.0 * y)
+	var upper = groundChance(corner) * (1.0 - x) + groundChance(corner + Vec2(1.0, 0.0)) * x
+	var lower = groundChance(corner + Vec2(0.0, 1.0)) * (1.0 - x) + groundChance(corner + Vec2(1.0, 1.0)) * x
+	return upper * (1.0 - y) + lower * y
+}
+
+# The wind at a place of the ground, from -1 to 1: gusts that roll over the ground with the `time`.
+func groundGust(at Vec2, time Num) Num
+{
+	var blown = at * 0.055 - Vec2(0.87, 0.5) * (time * 0.34)
+	return ((groundNoise(blown) + groundNoise(blown * 2.7) * 0.5) / 1.5 - 0.5) * 2.0
 }
 
 # How far a pixel is on the way from blades to surface, from 0 to 1.
@@ -113,7 +141,7 @@ func grassLift(tints Ez.GPU.Texture2D, ground Vec2, height Num, draw Draw) Num
 {
 	if !grassGrows(tints.sampleLevel(terrain3DFold(ground, draw.ground.x, 2048.0), 0.0).xyz) { return 0.0 }
 	var away = (Vec3(ground.x, height, ground.y) - draw.camera.xyz).length()
-	return draw.size.w * (1.0 - ((away - draw.fade.z) / (draw.fade.w - draw.fade.z).max(0.001)).clamp(0.0, 1.0))
+	return draw.size.w * draw.ground.w * (1.0 - ((away - draw.fade.z) / (draw.fade.w - draw.fade.z).max(0.001)).clamp(0.0, 1.0))
 }
 
 # The color of grass whose own color is `tint`, on ground of color `ground`: the ground's, as it is where
@@ -175,10 +203,19 @@ module Blades Ez.GPU.Shader
 		
 		var surface Surface
 		surface.world = Vec3(vertex.position.x + draw.place.x, vertex.position.y + height, vertex.position.z + draw.place.z)
+		
+		# The wind bends a blade from its root: its tip goes furthest, and a blade that leans is lighter.
+		var gust = 0.0
+		var up = (vertex.position.y / draw.size.w).clamp(0.0, 1.5)
+		if draw.broken.x > 0.0 {
+			gust = groundGust(root, draw.broken.z)
+			var leans = gust * draw.broken.x * up * up
+			surface.world = Vec3(surface.world.x + 0.87 * leans, surface.world.y - leans.abs() * 0.3, surface.world.z + 0.5 * leans)
+		}
 		if !grassGrows(under) { surface.world = Vec3(root.x, height, root.y) }
 		surface.position = draw.transform.transform(Vec4(surface.world, 1.0))
 		surface.normal = vertex.normal
-		surface.color = Vec4(grassColor(vertex.color.xyz, under), 1.0)
+		surface.color = Vec4(grassColor(vertex.color.xyz, under) * (1.0 + gust * 0.22 * up), 1.0)
 		return surface
 	}
 	
@@ -357,7 +394,7 @@ module Ground Ez.GPU.Shader
 		# height is (`terrain3DLift`): the two rings are one surface there, or the sky shows between them.
 		var lift = 0.0
 		var rim = ((vertex.place.x.abs().max(vertex.place.y.abs()) / step - (64.0 * 0.5 - 10.0)) / 6.0).clamp(0.0, 1.0)
-		if draw.ground.w > 0.5 {
+		if draw.ground.w > 0.001 {
 			lift = grassLift(tints, ground, height, draw)
 			if rim > 0.0 {
 				var oddX = ((ground.x / step * 0.5 - (ground.x / step * 0.5).floor()) * 2.0 + 0.5).floor()
@@ -483,7 +520,11 @@ module Ground Ez.GPU.Shader
 		
 		# The shadow maps hold the ground as its triangles are, so they are asked where the triangle of
 		# this pixel is and not where the walk has ended, which may be a little under them (`surfaceLifted`).
-		bare.speed.z = (surface.world - foot).length()
+		# Only where the walk was about as long as the lift makes it: a walk that went on through the shell
+		# to a hill behind it has ended on other ground, whose light is not that of the triangle.
+		var near = surface.lift / rises * 1.5 + 0.15
+		var gone = (surface.world - foot).length()
+		if gone <= near { bare.speed.z = gone }
 		
 		# Plain ground where no grass grows, where the blades themselves are drawn, and far out.
 		var distance = (draw.camera.xyz - foot).length().max(0.0001)
@@ -495,8 +536,30 @@ module Ground Ez.GPU.Shader
 			return bare
 		}
 		
+		# The tile repeats over the ground, which is seen from afar as rows. A noise over the ground says
+		# how much of a stretch of ground shows the tile as it lies and how much shows it turned and
+		# moved, and a speck of the pixel picks one of the two: still one reading of the atlas for a
+		# pixel. Near where the blades begin it is the tile as it lies, which is what the blades are.
+		var turned = false
+		var past = (((foot - draw.camera.xyz).length() - draw.fade.y) / draw.fade.y.max(1.0)).clamp(0.0, 1.0)
+		if draw.broken.y > 0.5 {
+			var which = groundNoise(Vec2(foot.x, foot.z) * 0.17)
+			which = ((which - 0.3) / 0.4).clamp(0.0, 1.0) * past
+			var speck = surfaceSpeck() * 7.31
+			turned = which > speck - speck.floor()
+		}
+		var around = sloped
+		if turned { around = Vec3(sloped.x * 0.8 - sloped.z * 0.6, sloped.y, sloped.x * 0.6 + sloped.z * 0.8) }
+		
+		# Wind, over the grass of the surface: gusts roll over the ground, and where one is the grass is
+		# moved a little along the wind and is a little lighter, as grass that leans shows more of its blades.
+		var gust = 0.0
+		if draw.broken.x > 0.0 {
+			gust = groundGust(Vec2(foot.x, foot.z), draw.broken.z) * past
+		}
+		var bent = Vec2(-0.87, -0.5) * (gust * draw.broken.x)
 		var views = draw.far.x
-		var seen = surfaceLifted(sloped * (1.0 / sloped.length().max(0.0001)), draw.far.y)
+		var seen = surfaceLifted(around * (1.0 / around.length().max(0.0001)), draw.far.y)
 		var grid = surfaceGrid(seen, views)
 		var first = Vec2(grid.x.floor().min(views - 1.0), grid.y.floor().min(views - 1.0))
 		var counts = surfaceWeights(grid - first)
@@ -511,8 +574,11 @@ module Ground Ez.GPU.Shader
 		var nearer = foot
 		var met = false
 		var tries = 0.0
+		
 		for tries < 3.0 and !met {
-			var tile = surfaceTile(Vec2(foot.x, foot.z), Vec2(draw.size.x, draw.size.y))
+			var lies = Vec2(foot.x, foot.z) + bent
+			if turned { lies = Vec2(lies.x * 0.8 - lies.y * 0.6 + draw.size.x * 0.41, lies.x * 0.6 + lies.y * 0.8 + draw.size.y * 0.63) }
+			var tile = surfaceTile(lies, Vec2(draw.size.x, draw.size.y))
 			var atA = surfaceAt(grassShapes, first, tile, seen, draw.size, draw.far)
 			var atB = surfaceAt(grassShapes, surfaceSecond(first, counts, views), tile, seen, draw.size, draw.far)
 			var atC = surfaceAt(grassShapes, surfaceThird(first, views), tile, seen, draw.size, draw.far)
@@ -557,13 +623,26 @@ module Ground Ez.GPU.Shader
 		
 		var faces = shape.xyz * covered * 2.0 - 1.0
 		faces = faces * (1.0 / faces.length().max(0.0001))
+		if turned { faces = Vec3(faces.x * 0.8 + faces.z * 0.6, faces.y, faces.z * 0.8 - faces.x * 0.6) }
 		
 		# Far out the blades are smaller than a pixel, and the grass goes over into the ground: its color,
 		# and the way it faces.
 		var thinned = ((distance - draw.fade.z) / (draw.fade.w - draw.fade.z).max(0.001)).clamp(0.0, 1.0)
 		var facing = faces.lerp(normal, thinned)
-		var grass = litSurface(grassColor(color.xyz * covered, base).lerp(base, thinned), facing * (1.0 / facing.length().max(0.0001)), 0.9, 0.0)
-		grass.speed.z = (surface.world - nearer).dot(way).max(0.0)
+		var grass = litSurface((grassColor(color.xyz * covered, base) * (1.0 + gust * 0.22)).lerp(base, thinned), facing * (1.0 / facing.length().max(0.0001)), 0.9, 0.0)
+		var back = (surface.world - nearer).dot(way).max(0.0)
+		if back <= near { grass.speed.z = back }
+		
+		# Seen along the ground, the depths of the grass of a surface differ from pixel to pixel by more
+		# than a contact shadow is long, and it would find shadow in them that no blade throws. `w` of
+		# the speed says how much of the contact shadow is left out for this pixel.
+		if draw.place.w > 0.0 {
+			var steep = (rises / (draw.place.w * 2.0)).clamp(0.0, 1.0)
+			grass.speed.w = 1.0 - steep * steep * (3.0 - 2.0 * steep)
+		}
+		
+		# Far out, where the grass goes over into the ground, its contact shadows go with it.
+		grass.speed.w = grass.speed.w.max(thinned)
 		return grass
 	}
 }
@@ -605,10 +684,23 @@ module Lit Ez.GPU.Shader
 		if view.contact.w > 2.5 { var lit = sunReaching(sun, shadowMap, asked, normal)  return Vec4(lit, lit, lit, 1.0) }
 		if view.contact.w > 1.5 { return Vec4(normal * 0.5 + 0.5, 1.0) }
 		
+		var moved = speeds.sampleLevel(at, 0.0)
 		var touching = contactReaching(view, depths, light.toSun.xyz, world, normal, surfaceSpeck())
+		touching = touching + (1.0 - touching) * moved.w
 		if view.contact.w > 0.5 { return Vec4(touching, touching, touching, 1.0) }
 		
 		var reaching = sunReaching(sun, shadowMap, asked, normal) * touching
+		
+		# Clouds: their shadows roll over the world. A noise lies on a level far overhead and moves with
+		# the time, and a place is in the shadow of what the noise is where its way to the sun meets that
+		# level. `sunColor.w`: how much of the sun a cloud takes. `view.camera.w`: the time.
+		if light.sunColor.w > 0.0 {
+			var up = (400.0 - world.y) / light.toSun.y.max(0.1)
+			var over = Vec2(world.x + light.toSun.x * up, world.z + light.toSun.z * up) * 0.006 + Vec2(0.87, 0.5) * (view.camera.w * 0.06)
+			var cloud = groundNoise(over) * 0.6 + groundNoise(over * 2.3) * 0.28 + groundNoise(over * 5.1) * 0.12
+			cloud = ((cloud - 0.45) / 0.2).clamp(0.0, 1.0)
+			reaching = reaching * (1.0 - cloud * cloud * (3.0 - 2.0 * cloud) * light.sunColor.w)
+		}
 		return Vec4(fogged(light, sunLit(light, base, normal, reaching) + glow, world), 1.0)
 	}
 }
@@ -665,7 +757,11 @@ var smooth Sampler
 var nearest Sampler
 ref camera Camera3D!
 var editor EditorCamera                 # What the camera is moved with: W, A, S, D and the mouse ('Rain-EditorCamera.z').
-var lifting Num = 1                     # `-lift 0`: the ground is drawn where it is, and not at the tips of the grass.
+var lifting Num = 0.6                   # `-lift 0`: the ground is drawn where it is, and not at the tips of the grass.
+var softens Num = 0.4                   # `-soften 0`: how steeply the grass of the surface must be seen for its whole contact shadow. Key G.
+var varied Num = 1                      # `-vary 0`: the tile of the surface as it lies everywhere, not turned in patches. Key V.
+var windy Num = 0.7                     # `-wind 0`: how far the wind moves the grass of the surface. Key J.
+var cloudy Num = 0.65                   # `-clouds 0`: how much of the sun the shadow of a cloud takes. Key K.
 var flying Bool = false                 # `-fly`: the camera flies by itself over the ground, as it did at first.
 var at Vec3
 
@@ -1000,6 +1096,10 @@ init main()
 		if word == "-color" { colored = number }
 		if word == "-contact" { contactReach = number }
 		if word == "-lift" { lifting = number }
+		if word == "-soften" { softens = number }
+		if word == "-vary" { varied = number }
+		if word == "-wind" { windy = number }
+		if word == "-clouds" { cloudy = number }
 		if word == "-thick" { contactThick = number }
 		if argument == "-showcontact" { contactAlone = true }
 		if argument == "-fly" { flying = true }
@@ -1085,6 +1185,14 @@ func run()
 	bladesAlone.map(Input.Key.num3)
 	var byContact = Input.KeyBind("Contact")
 	byContact.map(Input.Key.x)
+	var byWind = Input.KeyBind("Wind")
+	byWind.map(Input.Key.j)
+	var byClouds = Input.KeyBind("Clouds")
+	byClouds.map(Input.Key.k)
+	var byVary = Input.KeyBind("Vary")
+	byVary.map(Input.Key.v)
+	var bySoften = Input.KeyBind("Soften")
+	bySoften.map(Input.Key.g)
 	var byContactAlone = Input.KeyBind("Contact alone")
 	byContactAlone.map(Input.Key.c)
 	var contactKept = contactReach
@@ -1114,7 +1222,39 @@ func run()
 			filling = !filling
 			SDL.setWindowFullscreen(Rain.context.window, filling)
 		}
-		if byLift.justPressed() { lifting = 1 - lifting }
+		if byWind.justPressed() {
+			if windy > 1.0 { windy = 0 }
+			else windy > 0.5 { windy = 1.2 }
+			else windy > 0.2 { windy = 0.7 }
+			else { windy = 0.3 }
+			Log.info("wind `windy`")
+		}
+		if byClouds.justPressed() {
+			if cloudy > 0 { cloudy = 0 } else { cloudy = 0.65 }
+			Log.info("clouds `cloudy`")
+		}
+		if byVary.justPressed() {
+			varied = 1 - varied
+			Log.info("vary `varied`")
+		}
+		if bySoften.justPressed() {
+			if softens > 0.5 { softens = 0 }
+			else softens > 0.3 { softens = 0.7 }
+			else softens > 0.1 { softens = 0.4 }
+			else { softens = 0.2 }
+			Log.info("soften `softens`")
+		}
+		if byLift.justPressed() {
+			# How high the lifted ground is, as a part of how tall the grass is: lower cuts the tips off
+			# at the outline of a patch and leaves the bulk of it.
+			if lifting > 0.9 { lifting = 0.75 }
+			else lifting > 0.7 { lifting = 0.6 }
+			else lifting > 0.55 { lifting = 0.45 }
+			else lifting > 0.4 { lifting = 0.3 }
+			else lifting > 0.2 { lifting = 0 }
+			else { lifting = 1 }
+			Log.info("lift `lifting`")
+		}
 		if byNormal.justPressed() { if colored == 2 { colored = 0 } else { colored = 2 } }
 		
 		var ticks = SDL.getTicks()
@@ -1209,12 +1349,14 @@ func render()
 	draw.size = surface.size()
 	draw.far = surface.far(1)
 	draw.fade = Vec4(fadeNear, fadeFar, grassThins, grassEnds)
+	draw.place = Vec4(0, 0, 0, softens)
+	draw.broken = Vec4(windy, varied, clock, 0)
 	if shown == 1 { draw.fade = Vec4(-2, -1, grassThins, grassEnds) }             # Every pixel is past the blades,
 	if shown == 2 { draw.fade = Vec4(100000, 200000, grassThins, grassEnds) }     # or none is.
 	
 	var toSun = Vec3(sunTurn.cos(), sunHigh, sunTurn.sin())
 	var light = SceneLight(at, toSun)
-	light.sunColor = Vec4(1.0, 0.97, 0.9, 0)
+	light.sunColor = Vec4(1.0, 0.97, 0.9, cloudy)
 	light.toSun.w = 0.42
 	light.setFog(skyColor(), fogStart, fogDepth)
 	
@@ -1307,6 +1449,7 @@ func render()
 	light.pushTo(step, 0)
 	shadows.pushTo(step, 1)
 	var view = SurfaceView(viewMatrix, projection, at, Num::surfaces.width, Num::surfaces.height)
+	view.camera.w = clock
 	view.setContact(contactReach, 12, contactThick)
 	if contactAlone { view.contact.w = 1 }
 	if colored > 1.5 { view.contact.w = colored }
