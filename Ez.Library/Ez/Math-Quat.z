@@ -165,6 +165,18 @@ struct Quat @autoCast(Vec4)
 		}
 	}
 	
+	# The turn back: what undoes this one, for a quaternion as long as 1. (`invert` is the same turn,
+	# written with every number negated: the other of the two that say it.)
+	func me.inverse() Quat
+	{
+		var quat Quat
+		quat.x = -me.x
+		quat.y = -me.y
+		quat.z = -me.z
+		quat.w = me.w
+		return quat
+	}
+	
 	func me.invert() Quat
 	{
 		var quat Quat

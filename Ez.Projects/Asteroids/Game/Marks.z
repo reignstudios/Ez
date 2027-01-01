@@ -61,7 +61,7 @@ piece Marks
 	func me.add(body Physics.BodyHandle, point Vec3, normal Vec3)
 	{
 		if !Physics.isThere(body) { return }
-		var back = Physics.rotationOf(body).invert()
+		var back = Physics.rotationOf(body).inverse()
 		ref mark = me.list[me.next]
 		mark.body = body
 		mark.point = back.transform(point - Physics.positionOf(body))
