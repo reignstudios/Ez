@@ -27,6 +27,7 @@ var shadows SunShadows                  # The shadows of the sun: four maps, for
 var shadowPipe RenderPipe               # Draws into them.
 var sky Sky                             # Stars and a nebula, behind everything.
 var farRocks FarRocks.Far               # The rocks of the farthest level of detail: a picture each.
+var viewBefore Mat4                     # The world to the screen of the frame before: every mesh is handed it (`MeshUniforms.before`).
 var eye Vec3                            # Where the camera is this frame: every mesh is handed it (`MeshUniforms.camera`).
 var surfaces RenderTarget                # What everything solid is drawn into first, with no light: deferred rendering (PLAN_RAIN.md, N).
 var litPipe RenderPipe                  # Lights it, for every pixel of the window (`Shaders.Lit`).
@@ -595,6 +596,7 @@ func flightLoop()
 		
 		# The picture of the world to the window, blurred by how it moved.
 		blur.show(step, surfaces, nearest, seen, blurred)
+		viewBefore = viewProjection
 		
 		# The menu and what is shown while flying, over the world.
 		step.begin(flatPipe, false, false)
@@ -643,10 +645,12 @@ struct MeshUniforms
 	var me.tint Vec4
 	var me.field Vec4
 	var me.camera Vec4          # Where the camera is.
+	var me.before Mat4          # The world to the screen of the frame before, for how far a point went (the motion blur).
 
 	init(transform Mat4, model Mat4, tint Vec4, field Vec4)
 	{
 		me.camera = Vec4(eye, 1)
+		me.before = viewBefore
 		me.transform = transform
 		me.model = model
 		me.tint = tint

@@ -288,6 +288,7 @@ struct Instance
 {
 	var me.positionScale Vec4
 	var me.rotation Vec4            # As three angles.
+	var me.motion Vec4              # How far it went since the step before, for the motion blur.
 }
 
 # Adds `count` rocks to the field, around `center`.
@@ -517,11 +518,12 @@ func find(body Physics.BodyHandle) Rock!
 # One instance for each rock.
 func submit(batch InstanceBatch<Instance>)
 {
-	all place WorldPlace3D, scale Scale1D, boulder Boulder
+	all place WorldPlace3D, scale Scale1D, boulder Boulder, body Physics.Body
 	{
 		var basis = place.basis
 		var instance Instance
 		instance.positionScale = Vec4(place.position, scale.value)
+		instance.motion = Vec4(body.position - body.lastPosition, 0)
 		instance.rotation = Vec4(
 			basis.y.z.atan(basis.z.z),
 			-basis.x.z.min(1).max(-1).asin(),

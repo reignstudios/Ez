@@ -2,7 +2,8 @@ using Ez.Math
 
 # One thing drawn many times: where it is and its size (`w`, zero when it is not there), and how it is turned.
 # For a rock, `rotation.w` is its kind: 0, 1 or 2.
-struct Instance { var me.positionScale Vec4  var me.rotation Vec4 }
+# `motion`: how far it went since the frame before, in `xyz`, for the motion blur.
+struct Instance { var me.positionScale Vec4  var me.rotation Vec4  var me.motion Vec4 }
 
 # What a particle keeps besides: its velocity and age (`w`), and in `state.x` how long it lives.
 struct State { var me.velocityAge Vec4  var me.state Vec4 }
@@ -36,6 +37,7 @@ func age(instance Instance, state State, seconds Num, shrink Num) Instance
 	var moved = instance
 	if moved.positionScale.w <= 0.0 { return moved }
 	moved.positionScale.xyz += state.velocityAge.xyz * seconds
+	moved.motion = Vec4(state.velocityAge.xyz * seconds, 0.0)
 	moved.positionScale.w = (moved.positionScale.w - seconds * shrink).max(0.0)
 	if state.velocityAge.w + seconds >= state.state.x { moved.positionScale.w = 0.0 }
 	return moved
@@ -64,6 +66,8 @@ module Ship Ez.GPU.Shader
 		var me.relief Vec4          # For a rock with depth in its surface. `x`: how deep, as a part of the texture; 0 is none.
 		                            # `y`: how deep in the world. `z`: the level of the height map to read. `w`: how deep, as a part of the size of the rock.
 		var me.clip Vec4            # `x`, `y`: the `z` and `w` of `position`. `z`, `w`: the same of the camera's own place.
+		var me.now Vec4             # Where the point is on the screen, and where it was a frame before: the motion blur
+		var me.was Vec4             # smears by the way between them.
 	}
 
 	# `mesh.field.x` says what is drawn: 0 the ship, 1 a rock, 2 a dust cube, 3 unlit, 4 one thing that glows:
@@ -146,6 +150,8 @@ module Ship Ez.GPU.Shader
 		surface.tangent = Vec4(0.0, 0.0, 0.0, 0.0)
 		surface.relief = Vec4(0.0, 0.0, 0.0, 0.0)
 		surface.clip = Vec4(0.0, 0.0, 0.0, 1.0)
+		surface.now = Vec4(0.0, 0.0, 0.0, 1.0)
+		surface.was = Vec4(0.0, 0.0, 0.0, 1.0)
 		return surface
 	}
 
@@ -165,6 +171,8 @@ module Ship Ez.GPU.Shader
 			surface.normal = offset * (1.0 / offset.length())
 			surface.world = particle.xyz + offset * (mesh.field.y * particle.w)
 			surface.position = mesh.transform.transform(Vec4(surface.world, 1.0))
+			surface.now = surface.position
+			surface.was = mesh.before.transform(Vec4(surface.world, 1.0))
 			return surface
 		}
 
@@ -190,6 +198,8 @@ module Ship Ez.GPU.Shader
 		{
 			var world = mesh.model.transform(Vec4(vertex.position, 1.0))
 			surface.position = mesh.transform.transform(world)
+			surface.now = surface.position
+			surface.was = mesh.before.transform(world)       # As a thing that stands still in the world.
 			surface.normal = mesh.model.transform(Vec4(vertex.normal, 0.0)).xyz
 			surface.tangent = Vec4(mesh.model.transform(Vec4(vertex.tangent.xyz, 0.0)).xyz, vertex.tangent.w)
 			surface.world = world.xyz
@@ -202,6 +212,8 @@ module Ship Ez.GPU.Shader
 		var by = instance.rotation.xyz
 		surface.world = turn(vertex.position, by) * scale + instance.positionScale.xyz
 		surface.position = mesh.transform.transform(Vec4(surface.world, 1.0))
+		surface.now = surface.position
+		surface.was = mesh.before.transform(Vec4(surface.world - instance.motion.xyz, 1.0))
 
 		if mesh.field.x == 1.0
 		{
@@ -237,10 +249,10 @@ module Ship Ez.GPU.Shader
 	func frag(surface Surface) Rain.Graphics.SurfaceWritten
 	{
 		# Unlit: its own color, whatever the light and the fog.
-		if surface.mode == 3 { return Rain.Graphics.glowingSurface(surface.color.xyz, 1.0) }
+		if surface.mode == 3 { return moving(Rain.Graphics.glowingSurface(surface.color.xyz, 1.0), surface) }
 		
 		# One thing that glows: its own color, and taken by the fog.
-		if surface.mode == 4 { return Rain.Graphics.glowingSurface(surface.color.xyz, 0.0) }
+		if surface.mode == 4 { return moving(Rain.Graphics.glowingSurface(surface.color.xyz, 0.0), surface) }
 
 		var normal = unit(surface.normal)
 		var base = surface.color.xyz
@@ -283,8 +295,24 @@ module Ship Ez.GPU.Shader
 
 		var written = Rain.Graphics.litSurface(base, normal, 0.8, 0.0)
 		written.speed.z = lift
+		written = moving(written, surface)
 		if surface.mode == 0 and surface.color.w < 0.5 { written.speed.w = 1.0 }     # Held: it goes with the camera (`MotionBlur`).
 		return written
+	}
+	
+	# A surface with how far its pixel went across the screen since the frame before (`MotionBlur`: `w` 2
+	# says the speed is there).
+	func moving(written Rain.Graphics.SurfaceWritten, surface Surface) Rain.Graphics.SurfaceWritten
+	{
+		var result = written
+		if surface.now.w > 0.0001 and surface.was.w > 0.0001 {
+			var now = surface.now.xy * (1.0 / surface.now.w)
+			var was = surface.was.xy * (1.0 / surface.was.w)
+			result.speed.x = (now.x - was.x) * 0.5
+			result.speed.y = (was.y - now.y) * 0.5
+			result.speed.w = 2.0
+		}
+		return result
 	}
 }
 
