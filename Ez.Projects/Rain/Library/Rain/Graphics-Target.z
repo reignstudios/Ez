@@ -1,0 +1,80 @@
+# What a pass draws into in place of the window: a texture of colors, a texture of depth, or both, of one
+# size. What was drawn stays in them, and a shader of a later pass reads either as it reads any texture.
+#
+#	var shadowMap = RenderTarget.depth(2048, 2048)
+#	var shadowPipe = RenderPipe(Shaders.Depth, shadowMap)     # A pipe is made for what it draws into.
+#	...
+#	var step = RenderStep() !? return
+#	step.begin(shadowMap, false, true)                        # First into the target,
+#	var shadows = RenderPass(shadowPipe, step)
+#	...
+#	shadows.end()
+#
+#	step.begin(pipe, true, true)                              # then to the window,
+#	var pass = RenderPass(pipe, step)
+#	shadowMap.bindDepthTo(pass, 0, sampler)                   # where the shader reads it as texture 0.
+#
+# A target is drawn into from corner to corner, whatever the size of the window.
+object RenderTarget
+{
+	var me.color Texture?
+	var me.depth Texture?
+	var me.width UInt32
+	var me.height UInt32
+
+	# Colors and depth: what a 3D pipe draws a view into.
+	init(width UInt32, height UInt32)
+	{
+		me.width = width
+		me.height = height
+		me.color = Texture.color(width, height)
+		me.depth = Texture.depth(width, height)
+	}
+
+	# Colors alone: for a 2D pipe, or one that needs no depth.
+	init color(width UInt32, height UInt32)
+	{
+		me.width = width
+		me.height = height
+		me.color = Texture.color(width, height)
+		me.depth = nil
+	}
+
+	# Depth alone: a shadow map.
+	init depth(width UInt32, height UInt32)
+	{
+		me.width = width
+		me.height = height
+		me.color = nil
+		me.depth = Texture.depth(width, height)
+	}
+
+	# The texture of the GPU itself, or `nil` when the target has none of that kind.
+	func me.colorTexture() SDL.GPUTexture*
+	{
+		if me.color != nil { return me.color.gpu }
+		return nil
+	}
+
+	func me.depthTexture() SDL.GPUTexture*
+	{
+		if me.depth != nil { return me.depth.gpu }
+		return nil
+	}
+
+	# Binds the colors that were drawn as texture `slot` of the fragment stage of another pass.
+	func me.bindColorTo(pass RenderPass, slot UInt32, sampler Sampler)
+	{
+		var texture = me.colorTexture()
+		if !texture { fault Problem("A render target without colors was bound as a texture of colors.") }
+		sampler.bindTo(pass, slot, texture)
+	}
+
+	# The same for the depth: the shader finds it in `x` of what it samples, from 0 (near) to 1 (far).
+	func me.bindDepthTo(pass RenderPass, slot UInt32, sampler Sampler)
+	{
+		var texture = me.depthTexture()
+		if !texture { fault Problem("A render target without depth was bound as a texture of depth.") }
+		sampler.bindTo(pass, slot, texture)
+	}
+}

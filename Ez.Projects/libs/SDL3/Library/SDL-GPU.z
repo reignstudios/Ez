@@ -896,11 +896,15 @@ struct GPUSamplerCreateInfo @C("SDL_GPUSamplerCreateInfo")
 	var me.min_filter UInt32  @C("min_filter")
 	var me.mag_filter UInt32  @C("mag_filter")
 	var me.mipmap_mode UInt32 @C("mipmap_mode")
+	var me.address_mode_u UInt32 @C("address_mode_u")
+	var me.address_mode_v UInt32 @C("address_mode_v")
+	var me.address_mode_w UInt32 @C("address_mode_w")
 	var me.max_lod C.Float    @C("max_lod")
 }
 
 def gpuFilterLinear UInt32 @C("SDL_GPU_FILTER_LINEAR")
 def gpuMipmapLinear UInt32 @C("SDL_GPU_SAMPLERMIPMAPMODE_LINEAR")
+def gpuAddressClampToEdge UInt32 @C("SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE")
 
 struct GPUTextureTransferInfo @C("SDL_GPUTextureTransferInfo")
 {

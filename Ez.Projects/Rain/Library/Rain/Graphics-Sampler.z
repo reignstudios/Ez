@@ -2,7 +2,10 @@
 piece Sampler @needs(Context)
 {
 	enum Filter { linear  nearest }
-	
+
+	# What is read past the edge of the texture: the texture again, or its last pixel.
+	enum Edge { repeat  clamp }
+
 	var me.device SDL.GPUDevice*
 	var me.gpu SDL.GPUSampler*
 	
@@ -10,7 +13,7 @@ piece Sampler @needs(Context)
 	init()
 	{
 		var device = context.device
-		var gpu = create(device, Filter.linear)
+		var gpu = create(device, Filter.linear, Edge.repeat)
 		if !gpu { fail }
 		
 		me.device = device
@@ -21,14 +24,26 @@ piece Sampler @needs(Context)
 	init(filter Filter)
 	{
 		var device = context.device
-		var gpu = create(device, filter)
+		var gpu = create(device, filter, Edge.repeat)
 		if !gpu { fail }
-		
+
 		me.device = device
 		me.gpu = gpu
 	}
-	
-	func create(device SDL.GPUDevice*, filter Filter) SDL.GPUSampler*
+
+	# `Edge.clamp` reads the last pixel past the edge: what a texture that was drawn into wants, such as a
+	# shadow map, which `Sampler(Filter.nearest, Edge.clamp)` reads as it is.
+	init(filter Filter, edge Edge)
+	{
+		var device = context.device
+		var gpu = create(device, filter, edge)
+		if !gpu { fail }
+
+		me.device = device
+		me.gpu = gpu
+	}
+
+	func create(device SDL.GPUDevice*, filter Filter, edge Edge) SDL.GPUSampler*
 	{
 		# All zero is the nearest pixel, with no levels.
 		var info SDL.GPUSamplerCreateInfo
@@ -38,6 +53,11 @@ piece Sampler @needs(Context)
 			info.mag_filter = SDL.gpuFilterLinear
 			info.mipmap_mode = SDL.gpuMipmapLinear
 			info.max_lod = 16
+		}
+		if edge == Edge.clamp {
+			info.address_mode_u = SDL.gpuAddressClampToEdge
+			info.address_mode_v = SDL.gpuAddressClampToEdge
+			info.address_mode_w = SDL.gpuAddressClampToEdge
 		}
 		return SDL.createGPUSampler(device, info)
 	}
@@ -49,6 +69,15 @@ piece Sampler @needs(Context)
 	{
 		var binding SDL.GPUTextureSamplerBinding
 		binding.texture = texture.gpu
+		binding.sampler = me.gpu
+		SDL.bindGPUFragmentSamplers(pass.renderPass, slot, binding, 1)
+	}
+	
+	# The same for a texture of the GPU itself, as a `RenderTarget` hands one over.
+	func me.bindTo(pass RenderPass, slot UInt32, texture SDL.GPUTexture*)
+	{
+		var binding SDL.GPUTextureSamplerBinding
+		binding.texture = texture
 		binding.sampler = me.gpu
 		SDL.bindGPUFragmentSamplers(pass.renderPass, slot, binding, 1)
 	}

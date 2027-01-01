@@ -17,20 +17,39 @@ func loadImage(path const C.Char*) Surface* @C("IMG_Load")
 
 # A texture on the GPU. It is made empty from a description, or from an image file:
 # `Textures.get("Rock.png").gpu` loads a file once and keeps it, and `Texture("Rock.png")` is one of its own.
+# `Texture.color(width, height)` and `Texture.depth(width, height)` are empty ones that a pass draws into
+# and a shader reads afterwards ('Graphics-Target.z').
 object Texture @needs(Context)
 {
 	var me.device SDL.GPUDevice*
 	var me.gpu SDL.GPUTexture*
+	var me.width UInt32
+	var me.height UInt32
 	
 	# An empty texture, as the description says: a depth target, or pixels that are written later.
 	init(info SDL.GPUTextureCreateInfo)
 	{
 		var device = context.device
 		var gpu = SDL.createGPUTexture(device, info)
-		if !gpu { fault Problem("Texture failed.") }
+		if !gpu { fault Problem("Could not make a texture of `info.width` by `info.height`: `SDL.getError()`") }
 		
 		me.device = device
 		me.gpu = gpu
+		me.width = info.width
+		me.height = info.height
+	}
+	
+	# An empty texture that a pass draws its colors into, and that a shader reads.
+	init color(width UInt32, height UInt32)
+	{
+		me(describeTarget(width, height, colorFormatOfTarget(), SDL.gpu_textureusage_color_target))
+	}
+	
+	# An empty texture that a pass draws its depth into, and that a shader reads: a shadow map.
+	# A shader finds the depth, from 0 at the near plane to 1 at the far one, in `x` of what it samples.
+	init depth(width UInt32, height UInt32)
+	{
+		me(describeTarget(width, height, depthFormatOf3D(), SDL.gpu_textureusage_depth_stencil_target))
 	}
 	
 	# An image file, with its smaller levels. A file that is missing or cannot be read is a fault, with the path.
@@ -52,6 +71,8 @@ object Texture @needs(Context)
 			SDL.releaseGPUTexture(device, gpu)
 			fault Problem("Could not fill the texture '`path`': `SDL.getError()`")
 		}
+		me.width = surface.w
+		me.height = surface.h
 		destroy(surface)
 		
 		me.device = device
@@ -101,6 +122,22 @@ func describe(surface Surface*) SDL.GPUTextureCreateInfo
 		info.num_levels = info.num_levels + 1
 	}
 	
+	info.sample_count = SDL.GPUSampleCount.x1
+	info.props = 0
+	return info
+}
+
+# A texture that is drawn into and read by a shader, with one level. `usage` says which kind of target it is.
+func describeTarget(width UInt32, height UInt32, format SDL.GPUTextureFormat, usage SDL.GPUTextureUsageFlags) SDL.GPUTextureCreateInfo
+{
+	var info SDL.GPUTextureCreateInfo
+	info.type = SDL.GPUTextureType.type_2D
+	info.format = format
+	info.usage = SDL.gpu_textureusage_sampler + usage
+	info.width = width
+	info.height = height
+	info.layer_count_or_depth = 1
+	info.num_levels = 1
 	info.sample_count = SDL.GPUSampleCount.x1
 	info.props = 0
 	return info

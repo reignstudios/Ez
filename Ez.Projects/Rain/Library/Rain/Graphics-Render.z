@@ -18,8 +18,25 @@ piece RenderPipe
 		me.depthWidth = 0
 		me.depthHeight = 0
 		me.vertexLayout = shader.vertexLayout()
-		me.pipeline = graphicsPipeOf(shader, true)
+		me.pipeline = graphicsPipeOf(shader, windowFormat(), depthFormatOf3D())
 		me.resizeDepth()
+	}
+	
+	# A pipe that draws into a target in place of the window: `RenderPipe(Shaders.Depth, shadowMap)`.
+	# It writes the colors and the depth the target has, so a target of depth alone gives a pipe that
+	# writes depth alone. Faces that look away are left out. The depth texture is the target's.
+	init(shader Ez.GPU.Shader, target RenderTarget)
+	{
+		me.depth = nil
+		me.depthWidth = 0
+		me.depthHeight = 0
+		me.vertexLayout = shader.vertexLayout()
+		
+		var colorFormat = SDL.GPUTextureFormat.invalid
+		var depthFormat = SDL.GPUTextureFormat.invalid
+		if target.color != nil { colorFormat = colorFormatOfTarget() }
+		if target.depth != nil { depthFormat = depthFormatOf3D() }
+		me.pipeline = graphicsPipeOf(shader, colorFormat, depthFormat)
 	}
 	
 	# A pipe for 2D: `RenderPipe.flat(Shaders.Sprite)`. No depth, and both faces are drawn.
@@ -29,26 +46,27 @@ piece RenderPipe
 		me.depthWidth = 0
 		me.depthHeight = 0
 		me.vertexLayout = shader.vertexLayout()
-		me.pipeline = graphicsPipeOf(shader, false)
+		me.pipeline = graphicsPipeOf(shader, windowFormat(), SDL.GPUTextureFormat.invalid)
 	}
+	
+	# The format of the colors of the window.
+	func windowFormat() SDL.GPUTextureFormat { return SDL.getGPUSwapchainTextureFormat(context.device, context.window) }
 
-	func graphicsPipeOf(shader Ez.GPU.Shader, useDepth Bool) out GraphicsPipeline
+	# `invalid` as the format of the colors or of the depth is a pipe without them.
+	func graphicsPipeOf(shader Ez.GPU.Shader, colorFormat SDL.GPUTextureFormat, depthFormat SDL.GPUTextureFormat) out GraphicsPipeline
 	{
 		var meshShader = MeshShader(shader)
 		var vertShader = meshShader.vertexShader.gpuShader
 		var fragShader = meshShader.fragmentShader.gpuShader
 		
-		var depthFormat = SDL.GPUTextureFormat.invalid
+		var useDepth = depthFormat != SDL.GPUTextureFormat.invalid
 		var cull = SDL.GPUCullMode.none
-		if useDepth {
-			depthFormat = depthFormatOf3D()
-			cull = SDL.GPUCullMode.back
-		}
+		if useDepth { cull = SDL.GPUCullMode.back }
 		
-		var pipeTargetCount UInt32 = 1
-		var pipeTargetFormat = SDL.getGPUSwapchainTextureFormat(context.device, context.window)
-		var pipeTargetDescs = Block<SDL.GPUColorTargetDescription>(pipeTargetCount)
-		pipeTargetDescs.items[0] = SDL.GPUColorTargetDescription(pipeTargetFormat)
+		var pipeTargetCount UInt32 = 0
+		if colorFormat != SDL.GPUTextureFormat.invalid { pipeTargetCount = 1 }
+		var pipeTargetDescs = Block<SDL.GPUColorTargetDescription>(1)
+		pipeTargetDescs.items[0] = SDL.GPUColorTargetDescription(colorFormat)
 
 		var vertexBuffers = Block<SDL.GPUVertexBufferDescription>(1)
 		var vertexAttributes = Block<SDL.GPUVertexAttribute>(Count::(shader.vertexInputCount() + 1))
@@ -98,6 +116,7 @@ tuple RenderStep
 	
 	var me.colorTargetInfo SDL.GPUColorTargetInfo
 	var me.depthTargetInfo SDL.GPUDepthStencilTargetInfo
+	var me.colorCount UInt32            # 0 when what is drawn to has no colors: a target of depth alone.
 	
 	init()
 	{
@@ -108,6 +127,7 @@ tuple RenderStep
 		# The targets are set by `begin`.
 		me.colorTargetInfo = SDL.GPUColorTargetInfo(nil)
 		me.depthTargetInfo = SDL.GPUDepthStencilTargetInfo(nil)
+		me.colorCount = 0
 		
 		me.device = context.device
 		me.commandBuffer = SDL.acquireGPUCommandBuffer(context.device)
@@ -132,8 +152,8 @@ tuple RenderStep
 		}
 	}
 	
-	# A pipe with depth gets a depth texture of the size that is drawn to, so a window that was resized needs
-	# nothing from the program here.
+	# The passes that follow draw to the window. A pipe with depth gets a depth texture of the size that is
+	# drawn to, so a window that was resized needs nothing from the program here.
 	func me.begin(pipe RenderPipe, clearColor Bool, clearDepth Bool)
 	{
 		var depth SDL.GPUTexture* = nil
@@ -141,9 +161,24 @@ tuple RenderStep
 			if pipe.depthWidth != me.width or pipe.depthHeight != me.height { pipe.resizeDepth(me.width, me.height) }
 			depth = pipe.depth.gpu
 		}
-		
-		me.colorTargetInfo = SDL.GPUColorTargetInfo(me.swapchainTexture)
+		me.aim(me.swapchainTexture, depth, clearColor, clearDepth)
+	}
+	
+	# The passes that follow draw into a target in place of the window, with a pipe that was made for the
+	# target. What is drawn stays in its textures, for a shader of a later pass to read: a pass cannot read
+	# a texture it draws into.
+	func me.begin(target RenderTarget, clearColor Bool, clearDepth Bool)
+	{
+		me.aim(target.colorTexture(), target.depthTexture(), clearColor, clearDepth)
+	}
+	
+	# `nil` for a texture is a pass without it.
+	func me.aim(color SDL.GPUTexture*, depth SDL.GPUTexture*, clearColor Bool, clearDepth Bool)
+	{
+		me.colorTargetInfo = SDL.GPUColorTargetInfo(color)
 		me.depthTargetInfo = SDL.GPUDepthStencilTargetInfo(depth)
+		me.colorCount = 0
+		if color { me.colorCount = 1 }
 		
 		if clearColor {
 			me.colorTargetInfo.load_op = SDL.GPULoadOp.clear
@@ -178,10 +213,13 @@ tuple RenderPass
 		}
 	}
 	
+	# A pass that draws to what the `begin` of the step said: the window or a target, with the colors and
+	# the depth it has.
 	init(pipe RenderPipe, step RenderStep)
 	{
 		me.vertexLayout = pipe.vertexLayout
-		me.renderPass = SDL.beginGPURenderPass(step.commandBuffer, step.colorTargetInfo, 1, step.depthTargetInfo)
+		if step.depthTargetInfo.texture { me.renderPass = SDL.beginGPURenderPass(step.commandBuffer, step.colorTargetInfo, step.colorCount, step.depthTargetInfo) }
+		else { me.renderPass = SDL.beginGPURenderPass(step.commandBuffer, step.colorTargetInfo, step.colorCount, nil) }
 		SDL.bindGPUGraphicsPipeline(me.renderPass, pipe.pipeline.gpu)
 	}
 	
@@ -189,8 +227,8 @@ tuple RenderPass
 	init(pipe RenderPipe, step RenderStep, useDepth Bool)
 	{
 		me.vertexLayout = pipe.vertexLayout
-		if useDepth { me.renderPass = SDL.beginGPURenderPass(step.commandBuffer, step.colorTargetInfo, 1, step.depthTargetInfo) }
-		else { me.renderPass = SDL.beginGPURenderPass(step.commandBuffer, step.colorTargetInfo, 1, nil) }
+		if useDepth { me.renderPass = SDL.beginGPURenderPass(step.commandBuffer, step.colorTargetInfo, step.colorCount, step.depthTargetInfo) }
+		else { me.renderPass = SDL.beginGPURenderPass(step.commandBuffer, step.colorTargetInfo, step.colorCount, nil) }
 		SDL.bindGPUGraphicsPipeline(me.renderPass, pipe.pipeline.gpu)
 	}
 	
