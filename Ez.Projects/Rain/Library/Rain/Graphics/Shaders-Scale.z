@@ -295,6 +295,7 @@ module Temporal Ez.GPU.Shader
 		var me.moving Vec4      # `x`, `y`: how wide and high the picture is. `z`: a pixel that goes less than this many pixels
 		                        # in a frame is still, `w`: and one that goes this many is moving.
 		var me.reads Vec4       # `x`: 1 when `w` of the speed of a surface says how it moves, as `MotionBlur` reads it.
+		                        # `y`: 1 to show which pixels are still (green) and which move (red).
 	}
 	
 	struct Seen { var me.position Vec4 }
@@ -322,14 +323,16 @@ module Temporal Ez.GPU.Shader
 		if frame.aside.z < 0.5 { return Vec4(soft, 1.0) }
 		var here = picture.sampleLevel(at, 0.0).xyz
 		
-		# How far the pixel went across the screen since the frame before, as `MotionBlur` finds it: by
-		# the camera, from the depth, unless the surface is held to the camera or says how far it went.
+		# How far the pixel went across the screen since the frame before: by the camera, from the depth,
+		# unless the surface says how far it went. A surface that `MotionBlur` holds to the camera does not
+		# say how it moves on the screen, and turns there: it is taken to move as the world does, so it is
+		# this frame's alone whenever the camera moves, and never trails.
 		var speed = speeds.sampleLevel(at, 0.0)
 		if frame.reads.x < 0.5 { speed = Vec4(0.0, 0.0, 0.0, 0.0) }
 		var moved = Vec2(0.0, 0.0)
 		# A surface that says so itself went from where it was, drawn to no side, to where it is drawn now: aside.
 		if speed.w > 1.5 { moved = Vec2(speed.x - frame.aside.x * 0.5, speed.y + frame.aside.y * 0.5) }
-		else speed.w < 0.5 {
+		else {
 			var depth = depths.sampleLevel(at, 0.0).x
 			var far = 50000.0
 			if depth < 1.0 { far = surfaceDistance(seen, depth).min(50000.0) }
@@ -366,6 +369,9 @@ module Temporal Ez.GPU.Shader
 		
 		var pixels = Vec2(moved.x * frame.moving.x, moved.y * frame.moving.y).length()
 		var much = ((pixels - frame.moving.z) / (frame.moving.w - frame.moving.z).max(0.0001)).clamp(0.0, 1.0)
-		return Vec4(mean + (soft - mean) * much, 1.0)
+		var shown = mean + (soft - mean) * much
+		# For a look at which is which: green where the mean of many frames is shown, red where the frame alone is.
+		if frame.reads.y > 0.5 { return Vec4(shown * 0.3 + Vec3(much, 1.0 - much, 0.0) * 0.7, 1.0) }
+		return Vec4(shown, 1.0)
 	}
 }

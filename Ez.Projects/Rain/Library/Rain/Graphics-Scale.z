@@ -47,6 +47,7 @@ using Ez.Math
 #	-sharp 0.8      `sharpness`.
 #	-notaa          Without `temporal`, and `-fxaa`: with `smooth` then.
 #	-still 0.25     `stillBelow`, `-moving 2`: `movingAbove`, `-fresh 0.1`: `fresh`.
+#	-showtaa        `shown`: green where a pixel is the mean of many frames, red where it is this frame's alone.
 
 # What a pass of the render scale is handed: how large the picture is that it reads, and the one it writes.
 struct ScaleSizes
@@ -72,6 +73,7 @@ object RenderScale @needs(Context)
 	var me.grown Texture?           # The picture as large as the window, between the two passes of FSR 1.
 	var me.temporal Bool @public    # TAA where the picture is still, FXAA where it moves.
 	var me.speeds Bool @public      # `w` of the speed of a surface says how it moves.
+	var me.shown Bool @public       # Colors the picture by which it is: green where still, red where moving.
 	var me.stillBelow Num @public   # In pixels a frame.
 	var me.movingAbove Num @public
 	var me.fresh Num @public        # How much of a still pixel is this frame's: less is smoother, and slower to follow a change.
@@ -118,6 +120,7 @@ object RenderScale @needs(Context)
 		me.temporalPipe = RenderPipe.flat(Shaders.Temporal)
 		me.temporal = true
 		me.speeds = true
+		me.shown = false
 		me.stillBelow = 0.25
 		me.movingAbove = 2
 		me.fresh = 0.1
@@ -150,6 +153,7 @@ object RenderScale @needs(Context)
 			if argument == "-fxaa" { me.smooth = true }
 			if argument == "-bilinear" { me.how = How.bilinear }
 			if argument == "-notaa" { me.temporal = false }
+			if argument == "-showtaa" { me.shown = true }
 		}
 	}
 	
@@ -275,6 +279,7 @@ object RenderScale @needs(Context)
 		frame.moving = Vec4(Num::me.width, Num::me.height, me.stillBelow, me.movingAbove)
 		frame.reads = Vec4(0, 0, 0, 0)
 		if me.speeds { frame.reads.x = 1 }
+		if me.shown { frame.reads.y = 1 }
 		seen.pushTo(step, 0)
 		SDL.pushGPUFragmentUniformData(step.commandBuffer, 1, frame, GPU.sizeof(Shaders.Temporal.Frame))
 		nearest.bindTo(pass, 0, picture.gpu)
