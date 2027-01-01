@@ -850,6 +850,19 @@ internal sealed class IrPrinter_GLSL
 				break;
 
 			case IrValueKind.Binary:
+				// A truth that is compared with 0 or 1, as the parts of an `or` are when a later part needs
+				// statements: the shader language compares no `bool` with a number, so it is the truth itself, or not it.
+				if ((value.binaryOp == IrBinaryOp.NotEqual || value.binaryOp == IrBinaryOp.Equal) && value.b!.kind == IrValueKind.Integer && ShaderStage.isBool(value.a!.type))
+				{
+					var same = (value.binaryOp == IrBinaryOp.NotEqual) == value.b.integer.IsZero;
+					if (same) this.writeValue(writer, value.a, nested);
+					else
+					{
+						writer.Write('!');
+						this.writeValue(writer, value.a, true);
+					}
+					break;
+				}
 				if (nested) writer.Write('(');
 				this.writeValue(writer, value.a!, true);
 				writer.Write(' ');

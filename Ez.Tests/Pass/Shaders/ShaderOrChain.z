@@ -1,0 +1,47 @@
+using Ez.Math
+
+# A condition of several parts joined with `or` or `and`, where a later part calls a function: the parts
+# are worked out one after another, and the stage is written so that the shader language takes it.
+module Lit GPU.Shader
+{
+	struct Camera { var me.transform Mat4  var me.reach Vec4 }
+	struct Vertex { var me.position Vec3 }
+	struct Surface { var me.position Vec4  var me.shade Num }
+
+	var camera Camera
+
+	func vert(vertex Vertex) Surface
+	{
+		var surface Surface
+		surface.position = camera.transform.transform(Vec4(vertex.position, 1.0))
+		surface.shade = 1.0
+
+		var reach = camera.reach.x
+		if camera.reach.w <= 0.0 or surface.position.x.abs() > reach or surface.position.y.abs() > reach
+		{
+			surface.position = Vec4(2.0, 2.0, 2.0, 1.0)
+		}
+		if camera.reach.w > 0.0 and surface.position.x.abs() < reach and surface.position.z.abs() < reach
+		{
+			surface.shade = 0.5
+		}
+		return surface
+	}
+
+	func frag(surface Surface) Vec4
+	{
+		var lit = surface.shade > 0.75 or surface.position.x.abs() > 1.0 or !(surface.shade.max(0.0) > 0.1)
+		if lit { return Vec4(1.0, 1.0, 1.0, 1.0) }
+		return Vec4(0.0, 0.0, 0.0, 1.0)
+	}
+}
+
+func check(shader GPU.Shader)
+{
+	if shader.resources(GPU.Stage.vert).uniformBuffers != 1 { C.Lib.exit(1) }
+}
+
+init main()
+{
+	check(Lit)
+}

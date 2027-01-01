@@ -249,9 +249,7 @@ module Shadow Ez.GPU.Shader
 		var scale = instance.positionScale.w
 		var middle = mesh.transform.transform(Vec4(instance.positionScale.xyz, 1.0))
 		var reach = 1.0 + scale * mesh.field.y
-		var off = middle.x.abs().max(middle.y.abs())
-		if scale <= 0.0 { off = reach + 1.0 }
-		if off > reach
+		if scale <= 0.0 or middle.x.abs() > reach or middle.y.abs() > reach
 		{
 			surface.position = Vec4(2.0, 2.0, 2.0, 1.0)
 			return surface
