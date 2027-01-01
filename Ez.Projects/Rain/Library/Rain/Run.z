@@ -1,0 +1,109 @@
+# A run of a program: the same program with the same arguments, frame for frame the same each time.
+#
+# A frame of a program takes as long as it takes, so two runs do not show the same picture at the same
+# second, and a still "before" a change cannot be laid beside a still "after" it. A run counts frames in
+# place of seconds: each frame lasts as long as the run says, and the run holds the program at a frame.
+#
+#	Run.begin()                 # Once, first of all: reads the arguments below.
+#	for {
+#		Events.update()
+#		var dt = Run.step()     # In place of the clock: how long this frame lasts.
+#		if Run.ended() { return }
+#		...
+#	}
+#
+# What a program that does so takes as arguments:
+#
+#	-run Name       the name of the run, shown in the title of the window and in the log,
+#	-frame 60       every frame lasts a 60th of a second, however long it takes,
+#	-hold 300       from frame 300 on no time passes: the picture of that frame stays to be looked at,
+#	-end 400        the program ends at frame 400,
+#	-at x y z turn tilt     where the camera is and which way it looks (`EditorCamera` takes it up).
+#
+# With `-hold` and no `-frame`, a frame lasts a 60th of a second. Without any of them a frame lasts as
+# long as it took, as a program measures it itself.
+
+var name Text = ""              # `-run`.
+var frame Int64 = 0             # The number of the frame: `step` starts the next one. The first is 1.
+var lasts Num = 0               # `-frame`: how long a frame lasts, 0 for as long as it took.
+var holdAt Int64 = -1           # `-hold`.
+var endAt Int64 = -1            # `-end`.
+var held Bool = false           # True from the frame on at which the run holds.
+var placed Bool = false         # `-at` was given:
+var place Vec3                  # where the camera is,
+var turn Num = 0                # which way it looks, as an angle round y,
+var tilt Num = 0                # and how far up.
+var previous UInt64 = 0
+var titled Bool = false
+
+# Reads the arguments of the program. Once, before anything asks the run.
+func begin()
+{
+	var arguments = Ez.OS.arguments()
+	var word = ""
+	var count = 0
+	var x Num = 0
+	var y Num = 0
+	var z Num = 0
+	for argument = arguments.each() {
+		var number = Num::C.Lib.atof(argument)
+		if word == "-run" { name = copy argument }
+		if word == "-frame" and number > 0 { lasts = 1.0 / number }
+		if word == "-hold" { holdAt = Int64::number }
+		if word == "-end" { endAt = Int64::number }
+		if count > 0 {
+			if count == 5 { x = number }
+			if count == 4 { y = number }
+			if count == 3 { z = number }
+			if count == 2 { turn = number }
+			if count == 1 {
+				tilt = number
+				place = Vec3(x, y, z)
+				placed = true
+			}
+			count -= 1
+		}
+		if argument == "-at" { count = 5 }
+		word = copy argument
+	}
+	if holdAt >= 0 and lasts <= 0 { lasts = 1.0 / 60.0 }
+	previous = SDL.getTicks()
+	if name != "" { Log.info("RUN `name`") }
+}
+
+# Starts the next frame and says how long it lasts, in seconds. Once a frame.
+func step() Num
+{
+	frame += 1
+	var ticks = SDL.getTicks()
+	var took = Num::(ticks - previous) / 1000.0
+	previous = ticks
+	
+	if holdAt >= 0 and frame >= holdAt {
+		if !held {
+			held = true
+			titled = false
+			Log.info("RUN `name` holds at frame `frame`")
+		}
+	}
+	if !titled and (name != "" or held) {
+		titled = true
+		if held { SDL.setWindowTitle(context.window, "`name` (held at frame `holdAt`)") }
+		else { SDL.setWindowTitle(context.window, name) }
+	}
+	if held { return 0 }
+	if lasts > 0 { return lasts }
+	return took
+}
+
+# True when the program is to end: the run has come to the frame of `-end`.
+func ended() Bool
+{
+	return endAt >= 0 and frame >= endAt
+}
+
+# True when the run decides what is seen, and the program is not to take the mouse for itself.
+func scripted() Bool
+{
+	return holdAt >= 0 or endAt >= 0
+}

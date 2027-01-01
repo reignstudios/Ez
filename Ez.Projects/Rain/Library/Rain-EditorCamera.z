@@ -34,6 +34,7 @@ object EditorCamera
 	var me.up Input.KeyBind
 	var me.down Input.KeyBind
 	var me.fast Input.KeyBind
+	var me.tell Input.KeyBind        # P: writes where the camera is to the log, as the `-at` of a run.
 	
 	init(position Vec3, turn Num, tilt Num)
 	{
@@ -61,7 +62,18 @@ object EditorCamera
 		me.down.map(Input.Key.q)
 		me.fast = Input.KeyBind("Camera fast")
 		me.fast.map(Input.Key.leftShift)
-		Input.captureMouse(true)
+		
+		# A run may say where the camera is (`-at`), and a run that holds a frame leaves the mouse alone.
+		if Run.placed {
+			me.position = Run.place
+			me.turn = Run.turn
+			me.tilt = Run.tilt
+			me.wantedTurn = Run.turn
+			me.wantedTilt = Run.tilt
+		}
+		me.tell = Input.KeyBind("Camera tell")
+		me.tell.map(Input.Key.p)
+		if !Run.scripted() { Input.captureMouse(true) }
 	}
 	
 	# Takes the mouse for the camera, or gives it back.
@@ -95,6 +107,8 @@ object EditorCamera
 		wanted = wanted * pace
 		me.velocity += (wanted - me.velocity) * (dt / me.ease.max(0.0001)).min(1)
 		me.position += me.velocity * dt
+		
+		if me.tell.justPressed() { Log.info("CAMERA -at `me.position.x` `me.position.y` `me.position.z` `me.turn` `me.tilt`") }
 	}
 	
 	# The camera is where this one is, and looks as it does.
