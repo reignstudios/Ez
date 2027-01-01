@@ -730,7 +730,7 @@ module Lit Ez.GPU.Shader
 			# Under a cloud the haze is all dark, whatever a cloud takes of the sun on the ground: the shafts are seen by it.
 			var open = 1.0
 			if place.y < 400.0 { open = 1.0 - clouded(place) }
-			sum += open * open
+			sum += open * open * open
 			along += stride
 		}
 		
@@ -798,7 +798,7 @@ var softens Num = 0.4                   # `-soften 0`: how steeply the grass of 
 var varied Num = 1                      # `-vary 0`: the tile of the surface as it lies everywhere, not turned in patches. Key V.
 var windy Num = 0.7                     # `-wind 0`: how far the wind moves the grass of the surface. Key J.
 var sized Num = 1.2                     # `-size 1`: how large the grass of the turned tile is, across the ground. Key M.
-var hazy Num = 0.3                      # `-shafts 0`: how much haze the sun lights between the shadows of the clouds. Key B.
+var hazy Num = 0.42                     # `-shafts 0`: how much haze the sun lights between the shadows of the clouds. Key B.
 var cloudy Num = 0.65                   # `-clouds 0`: how much of the sun the shadow of a cloud takes. Key K.
 var flying Bool = false                 # `-fly`: the camera flies by itself over the ground, as it did at first.
 var at Vec3
@@ -1281,7 +1281,7 @@ func run()
 			Log.info("wind `windy`")
 		}
 		if byShafts.justPressed() {
-			if hazy > 0 { hazy = 0 } else { hazy = 0.3 }
+			if hazy > 0 { hazy = 0 } else { hazy = 0.42 }
 			Log.info("shafts `hazy`")
 		}
 		if byClouds.justPressed() {

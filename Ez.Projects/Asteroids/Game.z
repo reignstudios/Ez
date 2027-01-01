@@ -13,6 +13,7 @@ var crateMesh Mesh3D
 var rockRoom UInt32 = 0                         # How many rocks the two buffers above have room for.
 var rockDraw IndirectDraw                       # A draw for each level, with how many rocks it has, counted on the GPU.
 var dust DustField.Dust
+var marks Marks.Marks                   # The marks shots leave on what they hit, drawn into the surfaces.
 var laserLights LaserLights.Lights     # The light of the shots, added to what the sun lit.
 var smoke SmokeTrail.Trail
 var lasers SmokeTrail.Trail
@@ -93,6 +94,7 @@ init main()
 	
 	dust = DustField.Dust()
 	laserLights = LaserLights.Lights()
+	marks = Marks.Marks()
 	smoke = SmokeTrail.Trail(Shaders.Smoke, SmokeTrail.smokeCount)
 	lasers = SmokeTrail.Trail(Shaders.Lasers, Laser.capacity)
 	pirateLasers = SmokeTrail.Trail(Shaders.Lasers, Laser.capacity)
@@ -110,6 +112,7 @@ init main()
 	for argument = arguments.each() {
 		if word == "-reach" { contactReach = Num::C.Lib.atof(argument) }
 		if word == "-thick" { contactThick = Num::C.Lib.atof(argument) }
+		if word == "-marks" { Marks.setSize(Num::C.Lib.atof(argument)) }
 		if word == "-fog" { LaserLights.setFog(Num::C.Lib.atof(argument)) }
 		word = argument
 		if argument == "-showcontact" { contactAlone = true }
@@ -124,6 +127,7 @@ init main()
 		if argument == "-nocontact" { contactShown = false }
 		if argument == "-shoot" { shootDummy = true }
 		if argument == "-nolights" { LaserLights.hide() }
+		if argument == "-nomarks" { Marks.hide() }
 		if argument == "-fire" { Player.fireAlways() }
 	}
 	
@@ -384,6 +388,8 @@ func flightLoop()
 		if Rocks.takePlate() { sparkCount = 24 }
 		RockDust.update(sparks, step.commandBuffer, dt, sparkCount, Rocks.plateSize, Rocks.plateAt, Rocks.plateWay)
 		
+		marks.update(step, dt)
+		
 		# The shadows: the ships, the crates and the rocks as the sun sees them, into each of its maps.
 		var light = SceneLight(flight.camera, Vec3(0.8, 1, -0.35))
 		light.sunColor = Vec4(1, 0.95, 0.85, 0)
@@ -532,12 +538,15 @@ func flightLoop()
 		pass.end()
 		Dummy.drawSurface(step, surfaces, viewProjection)
 		
+		# The marks of the shots, into the surfaces, before the light falls on them.
+		var seen = SurfaceView(view, projection, flight.camera, Num::surfaces.width, Num::surfaces.height)
+		marks.draw(step, surfaces, nearest, seen, viewProjection, right, up)
+		
 		# The light, for every pixel of the window, from the surfaces: one triangle.
 		step.begin(litPipe, true, true)
 		var lit = RenderPass(litPipe, step)
 		light.pushTo(step, 0)
 		shadows.pushTo(step, 1)
-		var seen = SurfaceView(view, projection, flight.camera, Num::surfaces.width, Num::surfaces.height)
 		if contactShown { seen.setContact(contactReach, contactSteps, contactThick) }
 		if contactAlone { seen.contact.w = 1 }
 		seen.pushTo(step, 2)
@@ -759,6 +768,7 @@ func updateHits(
 					impact[] = met.point
 					impactMotion[] = met.normal * 32.0
 					Sounds.land(met.point)
+					marks.add(met.body, met.point, met.normal)
 					
 					var mass = Physics.mass(met.body)
 					var strength = mass * (Crates.shotPush / mass.max(0.001)).min(Crates.shotKick).max(Crates.shotFelt)

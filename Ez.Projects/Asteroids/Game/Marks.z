@@ -1,0 +1,169 @@
+# The marks shots leave: where a shot lands, what it hit is scorched and dented, and glows for a moment.
+#
+# The world is drawn into surfaces and lit from them ('Shaders.Lit'), so a mark is drawn into the surfaces
+# themselves, between the two: a square over where the mark is, whose pixels find the surface seen there
+# and change what the surfaces say of it (`Shaders.Mark`). The color darkens, the way the surface faces
+# tilts as in a dent with a rim, and the middle glows while the mark is new. The light then falls on a
+# dented surface, and nothing of the thing that was hit is drawn again or knows of the mark.
+#
+# A mark is kept in the space of the body it is on, so it moves and turns with it, and goes when the body does.
+# The depth of the surface is not changed: the dent is in the light, not in the outline.
+
+def capacity UInt32 = 128
+def lasts Num = 45                  # Seconds a mark is there, the last few fading.
+var size Num = 0.8                  # How wide a mark is, from its middle to its edge (`Game -marks 2`, `setSize`).
+func setSize(wide Num) { size = wide }
+
+struct Mark
+{
+	var me.body Physics.BodyHandle
+	var me.point Vec3               # In the space of the body.
+	var me.normal Vec3
+	var me.age Num                  # Seconds. Below 0: no mark.
+}
+
+# A mark as the shader takes it.
+struct Shown
+{
+	var me.placeSize Vec4           # Where it is in the world, and how wide.
+	var me.normalAge Vec4           # The way the surface faced there, and how old it is from 0 to 1 (`w`). `w` below 0: new, and 1 + `w` of its glow is left.
+}
+
+struct Draw
+{
+	var me.projection Mat4
+	var me.right Vec4
+	var me.up Vec4
+}
+
+var shown Bool = true               # `Game -nomarks` (`hide`).
+func hide() { shown = false }
+
+piece Marks
+{
+	var me.graphics GraphicsPipeline
+	var me.batch InstanceBatch<Shown>
+	var me.list List<Mark>
+	var me.next UInt32
+	
+	init()
+	{
+		me.graphics = createGraphics()
+		me.batch = InstanceBatch<Shown>(capacity, false)
+		me.list = List<Mark>()
+		me.next = 0
+		var none Mark
+		none.age = -1
+		for index = UInt32.countTo(capacity) { me.list.add(none) }
+	}
+	
+	# A shot landed on `body` at `point` of the world, on a surface that faces along `normal`.
+	func me.add(body Physics.BodyHandle, point Vec3, normal Vec3)
+	{
+		if !Physics.isThere(body) { return }
+		var back = Physics.rotationOf(body).invert()
+		ref mark = me.list[me.next]
+		mark.body = body
+		mark.point = back.transform(point - Physics.positionOf(body))
+		mark.normal = back.transform(normal)
+		mark.age = 0
+		me.next = (me.next + 1) % capacity
+	}
+	
+	# Once a frame, before any pass: the marks grow older, and those that are there go to the GPU.
+	func me.update(step RenderStep, dt Num)
+	{
+		me.batch.begin()
+		for index = UInt32.countTo(capacity) {
+			ref mark = me.list[index]
+			if mark.age < 0 { continue }
+			mark.age += dt
+			if mark.age > lasts or !Physics.isThere(mark.body) { mark.age = -1  continue }
+			
+			var turn = Physics.rotationOf(mark.body)
+			var item Shown
+			item.placeSize = Vec4(Physics.positionOf(mark.body) + turn.transform(mark.point), size)
+			var old = mark.age / lasts
+			if mark.age < glows { old = mark.age / glows - 1 }
+			item.normalAge = Vec4(turn.transform(mark.normal), old)
+			me.batch.add(item)
+		}
+		me.batch.upload(step)
+	}
+	
+	# After everything solid is in the surfaces and before the light: the marks, into them.
+	# `nearest` is a sampler that takes the one pixel asked for.
+	func me.draw(step RenderStep, surfaces RenderTarget, nearest Sampler, seen SurfaceView, projection Mat4, right Vec3, up Vec3)
+	{
+		if !shown or me.batch.count == 0 { return }
+		
+		# The four textures of the surfaces and no depth: the depth is read, which a pass cannot do to what it draws into.
+		var block = Block<SDL.GPUColorTargetInfo>(4)
+		var four SDL.GPUColorTargetInfo[] = block.items
+		four[0] = SDL.GPUColorTargetInfo(surfaces.colorTexture())
+		four[1] = SDL.GPUColorTargetInfo(surfaces.surfaceTexture(1))
+		four[2] = SDL.GPUColorTargetInfo(surfaces.surfaceTexture(2))
+		four[3] = SDL.GPUColorTargetInfo(surfaces.surfaceTexture(3))
+		var pass = SDL.beginGPURenderPass(step.commandBuffer, four, 4, nil)
+		SDL.bindGPUGraphicsPipeline(pass, me.graphics.gpu)
+		
+		var draw Draw
+		draw.projection = projection
+		draw.right = Vec4(right.x, right.y, right.z, 0)
+		draw.up = Vec4(up.x, up.y, up.z, 0)
+		SDL.pushGPUVertexUniformData(step.commandBuffer, 0, draw, UInt32::Draw.memSize)
+		seen.pushTo(step, 0)
+		
+		var binding SDL.GPUTextureSamplerBinding
+		binding.sampler = nearest.gpu
+		binding.texture = surfaces.depthTexture()
+		SDL.bindGPUFragmentSamplers(pass, 0, binding, 1)
+		var buffer = me.batch.buffer.gpu
+		SDL.bindGPUVertexStorageBuffers(pass, 0, buffer, 1)
+		SDL.drawGPUPrimitives(pass, 6, me.batch.count, 0, 0)
+		SDL.endGPURenderPass(pass)
+	}
+}
+
+def glows Num = 1.2                 # Seconds the middle of a new mark glows.
+
+# A pipeline that changes the surfaces: the color and the way the surface faces are mixed in by how much
+# of a mark a pixel is, the glow is added, and the rest stays as it is.
+func createGraphics() out GraphicsPipeline
+{
+	var shaders = MeshShader(Shaders.Mark)
+	var block = Block<SDL.GPUColorTargetDescription>(4)
+	var targets SDL.GPUColorTargetDescription[] = block.items
+	for slot = UInt32.countTo(4) { targets[slot] = SDL.GPUColorTargetDescription(surfaceFormat(slot)) }
+	for index = UInt32.countTo(2) {
+		targets[index].blend_state.src_color_blendfactor = SDL.GPUBlendFactor.src_alpha
+		targets[index].blend_state.dst_color_blendfactor = SDL.GPUBlendFactor.one_minus_src_alpha
+		targets[index].blend_state.color_blend_op = SDL.GPUBlendOp.add
+		targets[index].blend_state.src_alpha_blendfactor = SDL.GPUBlendFactor.zero
+		targets[index].blend_state.dst_alpha_blendfactor = SDL.GPUBlendFactor.one
+		targets[index].blend_state.alpha_blend_op = SDL.GPUBlendOp.add
+		targets[index].blend_state.enable_blend = true
+	}
+	
+	# Of the shape only the way it faces: its two first numbers.
+	targets[1].blend_state.color_write_mask = 3
+	targets[1].blend_state.enable_color_write_mask = true
+	
+	targets[2].blend_state.src_color_blendfactor = SDL.GPUBlendFactor.one
+	targets[2].blend_state.dst_color_blendfactor = SDL.GPUBlendFactor.one
+	targets[2].blend_state.color_blend_op = SDL.GPUBlendOp.add
+	targets[2].blend_state.src_alpha_blendfactor = SDL.GPUBlendFactor.zero
+	targets[2].blend_state.dst_alpha_blendfactor = SDL.GPUBlendFactor.one
+	targets[2].blend_state.alpha_blend_op = SDL.GPUBlendOp.add
+	targets[2].blend_state.enable_blend = true
+	
+	# Nothing of how the pixel moved.
+	targets[3].blend_state.color_write_mask = 0
+	targets[3].blend_state.enable_color_write_mask = true
+	
+	var info = SDL.GPUGraphicsPipelineTargetInfo(4, targets, SDL.GPUTextureFormat.invalid, false)
+	var raster = SDL.GPURasterizerState(SDL.GPUFillMode.fill, SDL.GPUCullMode.none)
+	var depth = SDL.GPUDepthStencilState(SDL.GPUCompareOp.less, false, false, false)
+	var create = SDL.GPUGraphicsPipelineCreateInfo(shaders.vertexShader.gpuShader, shaders.fragmentShader.gpuShader, raster, depth, info)
+	return GraphicsPipeline(create)
+}

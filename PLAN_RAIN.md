@@ -221,6 +221,8 @@ Where it fits: the dent has to be part of the walk of K, which happens in the sh
 
 It follows K, and does not wait for I. A mark that is only color, on things without relief (the ship, a crate), is the same record with a depth of none.
 
+**A first part built on 2027-01-01, the other way than suggested above**, since N made the world one of surfaces (`Asteroids/Game/Marks.z`, `Shaders.Mark`): a mark is a square drawn into the surfaces between the solid things and the light. Its pixels find the surface seen there, darken its color, tilt the way it faces as a dent with a rim, and add a glow while the mark is new. It works on anything that is drawn, and a mark is kept in the space of the body it is on (`Physics.isThere`, `positionOf`, `rotationOf`). `Game -nomarks`, `-marks 0.8` for the size. Left: the depth is not changed, so the relief of K does not see the dent and the outline stays; a mark on a rock goes when the rock breaks; and it is only seen on a crate in a still so far, not on a rock.
+
 ### M. Distance: from physics to a grand background
 
 Philip, 2027-01-01. He wants the view and fog distance two to three times what it is, now that impostors work, but not at once: the worry is physics, and how the field is held at each distance. **Kept open on purpose**, with no one goal yet; what matters most is that the step from one layer to the next is smooth, or the scale he wants to show ("fake but still grand") does not come across. His ideas, none decided:

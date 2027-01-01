@@ -538,6 +538,26 @@ func castRay(origin Vec3, travel Vec3, radius Num, meets UInt64, ref hit RayHit)
 	return any
 }
 
+# Whether a body is still in the world: one that was destroyed is not.
+func isThere(body BodyHandle) Bool
+{
+	if !isOpen { return false }
+	return B3.bodyIsValid(body.id())
+}
+
+# Where a body is now, and how it is turned, for what has only its handle (a `Body` keeps both itself).
+func positionOf(body BodyHandle) Vec3
+{
+	var position = B3.bodyGetPosition(body.id())
+	return Vec3(position.x, position.y, position.z)
+}
+
+func rotationOf(body BodyHandle) Quat
+{
+	var rotation = B3.bodyGetRotation(body.id())
+	return Quat(rotation.v.x, rotation.v.y, rotation.v.z, rotation.s)
+}
+
 func mass(body BodyHandle) Num
 {
 	if !isOpen { return 0 }
