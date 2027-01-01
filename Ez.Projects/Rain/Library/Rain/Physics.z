@@ -28,6 +28,7 @@ var world B3.WorldId
 # How many bodies the world holds now: for a check that none is left behind.
 func bodyCount() Int32 { return Int32::B3.worldGetCounters(world).bodyCount }
 var isOpen Bool = false
+var stepsDone Int32 = 0              # How many steps the world has made in all.
 var pending Num = 0                 # Time that has passed and is not stepped yet.
 var fraction Num = 0                # How far this frame is from the step before the last (0) to the last (1).
 
@@ -428,6 +429,7 @@ func update(delta Time) Int32
 		B3.worldStep(world, stepTime, subSteps)
 		pending -= stepTime
 		steps += 1
+		stepsDone += 1
 		
 		# The hard knocks of this step, for the bodies that asked.
 		var events = B3.worldGetContactEvents(world)

@@ -24,6 +24,11 @@ piece Ragdoll
 	var me.jointNodes List<Int32>   # For each joint: the node whose bone it holds to its parent.
 	var me.firsts List<Quat>        # For each node: how its bone was turned when the doll was made.
 	var me.scale Num                # How many times the size of its model it is.
+	var me.places List<Vec3>        # For each node: where its body was after the last step of the world, and how turned,
+	var me.turns List<Quat>
+	var me.placesBefore List<Vec3>  # and after the step before that. `move` shows the doll between the two.
+	var me.turnsBefore List<Quat>
+	var me.seen Int32               # The step of the world those are of, and -1 before the first.
 	
 	# From a skeleton as a pose has it, with the model placed at `at` in the world. Every bone is as thick
 	# as its length says, and every joint bends and twists as far as every other.
@@ -50,12 +55,21 @@ piece Ragdoll
 		me.joints = List<JointHandle>()
 		me.jointNodes = List<Int32>()
 		me.firsts = List<Quat>()
+		me.places = List<Vec3>()
+		me.turns = List<Quat>()
+		me.placesBefore = List<Vec3>()
+		me.turnsBefore = List<Quat>()
+		me.seen = -1
 		
 		for index = Int32.countTo(skeleton.nodeCount) {
 			me.bodies.add(BodyHandle())
 			me.has.add(false)
 			me.lengths.add(0)
 			me.firsts.add(Quat())
+			me.places.add(Vec3(0, 0, 0))
+			me.turns.add(Quat())
+			me.placesBefore.add(Vec3(0, 0, 0))
+			me.turnsBefore.add(Quat())
 		}
 		
 		# How long each bone is: to where its first child begins.
@@ -137,15 +151,32 @@ piece Ragdoll
 	}
 	
 	# Stands the pose where the bodies are, in the world: the mesh is then drawn with no place of its own.
+	#
+	# The world goes on in steps of a fixed time and a frame falls between two of them, so the doll is
+	# shown between where its bodies were after the last step and after the one before, as every other
+	# body is (`Physics.fraction`): it would stutter otherwise, most of all while it falls.
 	func me.move(skeleton Graphics.Skeleton, pose Graphics.SkinPose)
 	{
+		var stepped = me.seen != stepsDone
+		var first = me.seen < 0
+		me.seen = stepsDone
 		for index = Int32.countTo(skeleton.nodeCount) {
 			if me.has[Count::index] {
-				var id = me.bodies[Count::index].id()
-				var at = B3.bodyGetPosition(id)
-				var turn = B3.bodyGetRotation(id)
-				var basis = Basis3D(Quat(turn.v.x, turn.v.y, turn.v.z, turn.s))
-				var body = Mat4(Vec3(at.x, at.y, at.z), basis)
+				if stepped {
+					var id = me.bodies[Count::index].id()
+					var at = B3.bodyGetPosition(id)
+					var turn = B3.bodyGetRotation(id)
+					me.placesBefore[Count::index] = me.places[Count::index]
+					me.turnsBefore[Count::index] = me.turns[Count::index]
+					me.places[Count::index] = Vec3(at.x, at.y, at.z)
+					me.turns[Count::index] = Quat(turn.v.x, turn.v.y, turn.v.z, turn.s)
+					if first {
+						me.placesBefore[Count::index] = me.places[Count::index]
+						me.turnsBefore[Count::index] = me.turns[Count::index]
+					}
+				}
+				var basis = Basis3D(me.turnsBefore[Count::index].slerp(me.turns[Count::index], fraction))
+				var body = Mat4(me.placesBefore[Count::index].lerp(me.places[Count::index], fraction), basis)
 				
 				# The bone begins half its length down the body.
 				var begins = body.transform(Vec4(0, -me.lengths[Count::index] * 0.5, 0, 1)).xyz

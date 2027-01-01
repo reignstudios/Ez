@@ -265,6 +265,18 @@ Next: what the speed is for (H, and smoothing over time, which the contact shado
 
 **`Landscape` is deferred, 2027-01-01.** The ground with its grass surface, the blades, the rocks and the creature are drawn into a target of surfaces, and `Lit` of the example lights them: the sun, its maps, contact shadows and the fog. The grass of the surface writes its own depth, so blades and surface throw contact shadows alike: one blade on the next, the creature on the grass. `-contact 0.5` and `-thick 0.6` set them (X turns them off, C and `-showcontact` show them alone); the walk begins at a speck that differs by pixel, which shows as grain until the picture is smoothed over time. Without them the picture is the one from before. Checked by stills; not seen in motion, and no times taken.
 
+### P. Impostor surfaces: the edge of a hill, and one sample
+
+Noted by Philip on 2027-01-01, not asked for yet.
+
+**No grass against the sky.** The ground is drawn where the ground is, and the grass of the surface is looked up inside its pixels. At the crest of a hill, past where the blades themselves are drawn, the pixels over the crest belong to nothing, so the hill has the bare outline of its ground, and the grass appears on it as the camera comes near: it feels like a ghost. Three ways:
+
+- **The ground drawn at the tips of the grass** (Philip's in Godot; the one to try first). The vertex stage lifts the ground by the height of the tile, and the pixel walks down from there: it meets a blade, or the ground, or leaves the layer at a crest and is discarded. The outline is then that of the grass. It costs nothing more to draw; the depth written is further than the triangle, not nearer, and the atlas is asked from the top in place of the bottom.
+- **Both sides of the ground drawn**, the under side with the lowest view of the atlas (Philip's other thought). Cheap, but the back of a hill lies below its crest on the screen, so it gives the pixels over the crest nothing; it helps only where the ground is seen from below.
+- **An atlas of the edge**, made by the generator for just this: what the tile looks like from the side, with the sky behind. The generator knows what is behind the horizon, which a relief (SPOM) cannot, so it could give the edges of any relief their true outline. The heaviest, and a study of its own.
+
+**One sample of the atlas.** The grass mixes three views of its atlas by weight (three samples of the colors and three of the shapes for a pixel). The far rocks of the game take the one nearest view, with no mixing, and jump from one to the next. Philip wants one sample for both: the view chosen among the three by a speck that differs by pixel, in the proportion of the weights, which the smoothing over time then mixes.
+
 ### O. Shadows: what to look into later
 
 Asked by Philip on 2027-01-01, **not now**: the cascades are to work well first. Three ways he wants weighed:
