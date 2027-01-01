@@ -23,12 +23,19 @@ using Ez.Math
 
 def rate Int32 = 44100              # Every sound is kept with this many samples a second.
 def voiceCount Int32 = 32           # How many plays are heard at once.
+def faintest Num = 0.004            # A sound of the world that would be quieter than this is not played.
 
 # A sound in the world is as loud as it is played up to `nearDistance` from the ear, and from there half
 # as loud at twice the distance. It also fades, to nothing at `farDistance`, so that what is far off is
-# not played at all.
+# not played at all. `setReach(near, far)` changes the two.
 var nearDistance Num = 10
 var farDistance Num = 400
+
+func setReach(near Num, far Num)
+{
+	nearDistance = near.max(0.001)
+	farDistance = far.max(nearDistance)
+}
 
 var isOpen Bool = false
 var device UInt32 = 0
@@ -216,7 +223,7 @@ func listen(position Vec3, right Vec3)
 func playAt(sound Sound, position Vec3, volume Num, pitch Num) Voice
 {
 	var heard = hear(position, volume)
-	if heard.x <= 0.0 { return Voice() }
+	if heard.x < faintest { return Voice() }
 	return start(sound, heard.x, pitch, heard.y, heard.z, false)
 }
 

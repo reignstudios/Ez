@@ -1,0 +1,103 @@
+using Rain
+using Ez.Math
+
+# What the game sounds like. The files in 'Media/Sounds' are placeholders, made from tones and noise by
+# 'Media/Sounds/Placeholders.py': a real sound takes the place of one by its file name.
+#
+# `open()` once, `frame(...)` each frame, and the rest where the thing happens.
+
+def earReach Num = 20               # A sound is as loud as it gets up to here from the camera.
+def earLimit Num = 400              # Nothing further than this is heard: as far as the game draws.
+def engineIdle Num = 0.12           # How loud the engine is at rest,
+def engineFull Num = 0.4            # at full throttle,
+def engineBoost Num = 0.6           # and with the boost.
+
+ref laser Audio.Sound!
+ref pirateLaser Audio.Sound!
+ref hit Audio.Sound!
+ref rockBreak Audio.Sound!
+ref blast Audio.Sound!
+ref gem Audio.Sound!
+ref engine Audio.Sound!
+
+var engineVoice Audio.Voice
+var engineLevel Num = 0             # From 0 at rest to 1 with the boost. It follows the throttle, not at once.
+
+func open()
+{
+	Audio.open()
+	Audio.setReach(earReach, earLimit)
+	
+	laser = Audio.Sounds.get("Media/Sounds/Laser.wav")
+	pirateLaser = Audio.Sounds.get("Media/Sounds/PirateLaser.wav")
+	hit = Audio.Sounds.get("Media/Sounds/Hit.wav")
+	rockBreak = Audio.Sounds.get("Media/Sounds/RockBreak.wav")
+	blast = Audio.Sounds.get("Media/Sounds/Blast.wav")
+	gem = Audio.Sounds.get("Media/Sounds/Gem.wav")
+	engine = Audio.Sounds.get("Media/Sounds/Engine.wav")
+	
+	if engine { engineVoice = Audio.loop(engine, 0, 1) }
+}
+
+# Each frame: where the camera is and its right side, and what the engine of the player's ship does.
+# `throttle` is from 0 to 1. A ship that is gone has no engine.
+func frame(dt Num, camera Vec3, right Vec3, throttle Num, boosting Bool, alive Bool)
+{
+	Audio.listen(camera, right)
+	
+	var wanted Num = throttle * 0.6
+	if boosting { wanted = 1 }
+	engineLevel += (wanted - engineLevel) * (dt * 6.0).min(1.0)
+	
+	var loud Num = engineIdle + (engineFull - engineIdle) * (engineLevel / 0.6).min(1.0)
+	if engineLevel > 0.6 { loud = engineFull + (engineBoost - engineFull) * (engineLevel - 0.6) / 0.4 }
+	if !alive { loud = 0 }
+	Audio.setVolume(engineVoice, loud)
+	Audio.setPitch(engineVoice, 0.8 + engineLevel * 0.9)
+	
+	Audio.update()
+}
+
+# A little higher or lower each time, so that a sound that is heard often is not the same each time.
+func vary(pitch Num, by Num) Num { return pitch * (1.0 + (SDL.randf() * 2.0 - 1.0) * by) }
+
+# A gun fires: `pool` 0 is the player's, 1 the pirates'.
+func shot(at Vec3, pool UInt32)
+{
+	if pool == 0 {
+		if laser { Audio.playAt(laser, at, 0.35, vary(1, 0.05)) }
+	}
+	else pirateLaser {
+		Audio.playAt(pirateLaser, at, 0.6, vary(1, 0.08))
+	}
+}
+
+# A shot lands on something.
+func land(at Vec3)
+{
+	if hit { Audio.playAt(hit, at, 0.7, vary(1, 0.12)) }
+}
+
+# The player's ship knocks into something: `damage` is what it took, from 0 to 1.
+func knock(at Vec3, damage Num)
+{
+	if hit { Audio.playAt(hit, at, (0.5 + damage * 4.0).min(1.0), vary(0.55, 0.1)) }
+}
+
+# A rock of `size` breaks: a large one sounds lower and louder.
+func crumble(at Vec3, size Num)
+{
+	if rockBreak { Audio.playAt(rockBreak, at, (0.5 + size * 0.06).min(1.0), vary((1.5 - size * 0.05).max(0.6), 0.08)) }
+}
+
+# A ship bursts.
+func burst(at Vec3)
+{
+	if blast { Audio.playAt(blast, at, 1, vary(1, 0.06)) }
+}
+
+# The player takes a gem. It is heard in the cockpit, so it has no place.
+func take()
+{
+	if gem { Audio.play(gem, 0.5, vary(1, 0.04)) }
+}

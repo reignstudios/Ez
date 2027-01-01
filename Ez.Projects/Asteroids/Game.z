@@ -43,7 +43,9 @@ init main()
 	debris = SmokeTrail.Trail(Shaders.RockDust, RockDust.capacity)
 	sparks = SmokeTrail.Trail(Shaders.RockDust, 512)
 	
+	Sounds.open()
 	flightLoop()
+	Audio.close() # The plays end before the sounds are destroyed.
 }
 
 func flightLoop()
@@ -119,15 +121,23 @@ func flightLoop()
 		Rain.updatePlaces() # The mounts of the guns follow their ships.
 		Player.target(flight, hull, controls, dt)
 		Player.follow(flight, hull, dt)
-		if flight.deadFor <= 0 { flight.damage += Player.knockDamage(hull) }
+		if flight.deadFor <= 0 {
+			var knocked = Player.knockDamage(hull)
+			if knocked > 0 { Sounds.knock(flight.position, knocked) }
+			flight.damage += knocked
+		}
 		
 		Gems.update(dt)
 		if hull.miner.gems != gemsShown {
+			if hull.miner.gems > gemsShown { Sounds.take() }
 			gemsShown = hull.miner.gems
 			SDL.setWindowTitle(Rain.context.window, "Asteroids - Gems: `gemsShown`")
 		}
 		
 		var view = Mat4.lookAt(flight.camera, flight.cameraLook, Norm3D(flight.cameraUp))
+		
+		# The camera is the ear: the first row of the view is its right side.
+		Sounds.frame(dt, flight.camera, Vec3(view.x.x, view.y.x, view.z.x), flight.throttle, flight.boosting, flight.deadFor <= 0)
 		
 		# Nothing to draw to this frame, such as a minimized window.
 		var step = RenderStep() !? continue
@@ -159,6 +169,7 @@ func flightLoop()
 		}
 		else flight.damage >= 1 {
 			Player.destroy(flight, hull)
+			Sounds.burst(flight.position)
 			burst = flight.position
 			radius = 2.5
 		}
@@ -496,6 +507,7 @@ func updateHits(
 					removed = i + 1
 					impact[] = met.point
 					impactMotion[] = met.normal * 32.0
+					Sounds.land(met.point)
 					
 					var mass = Physics.mass(met.body)
 					var strength = mass * (Crates.shotPush / mass.max(0.001)).min(Crates.shotKick).max(Crates.shotFelt)
@@ -508,6 +520,7 @@ func updateHits(
 					if pirate {
 						var place = pirate.place.position
 						if Pirates.hit(pirate, byPlayer) {
+							Sounds.burst(place)
 							burst[] = place
 							radius[] = 2.5
 						}
@@ -519,6 +532,7 @@ func updateHits(
 						if rock.takeShot(met.point) {
 							burst[] = rock.place.position
 							radius[] = rock.scale.value
+							Sounds.crumble(rock.place.position, rock.scale.value)
 							Rocks.shatter(rock)
 						}
 					}

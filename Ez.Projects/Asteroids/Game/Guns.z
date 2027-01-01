@@ -120,6 +120,7 @@ func fire(which UInt32, pool SmokeTrail.Trail, command SDL.GPUCommandBuffer*, sh
 	all muzzle Muzzle, place WorldPlace3D, up guns Guns {
 		if guns.pool == which and guns.fireNow and muzzle.slot == guns.fireSlot {
 			muzzle.flash = flashFor
+			Game.Sounds.shot(place.position, which)
 			Laser.fire(pool, command, shots, place.position, guns.motion + place.basis.z * Laser.speed, place.basis, guns.owner)
 		}
 	}

@@ -9,7 +9,7 @@ Written 2027-01-01, with Philip. The Asteroids game (`Ez.Projects/Asteroids/PLAN
 - **Models**: `Mesh3D` from Assimp files. `Examples/Animation` reads bones and animation and prints them; nothing draws a skinned mesh.
 - **Physics**: `Rain.Physics` on Box3D: boxes and balls, layers, rays, knocks. No joints, no height field, no mesh shapes, though Box3D has all three and the bindings name them.
 - **GUI**: `Rain.Graphics.GUI` with `Examples/GUI/Menu`, `Title` and `Panels`, made by the editor tool.
-- **Sound**: `Audio.z` is empty, and SDL's audio is not bound.
+- **Sound**: `Rain.Audio` since 2027-01-01: WAV files, 32 voices with volume and pitch, sounds at a place of the world. No music, no other file format.
 
 ## Philip's long-term goals
 
@@ -62,12 +62,16 @@ Left open:
 
 Small, and separate from everything else.
 
-1. Bind SDL's audio: open a device, load WAV, audio streams.
-2. `Rain.Audio`: a sound is loaded once and played any number of times. Each voice is a stream bound to the device, and SDL mixes them, so no mixer is written. A voice has a volume and a pitch.
-3. Sound in the world: volume and left and right from where it is to the camera.
-4. In Asteroids: laser, hit, rock breaking, engine, gem, pirate shot.
+1. **Built 2027-01-01.** Bind SDL's audio: open a device, load WAV, audio streams (`libs/SDL3/Library/SDL-Audio.z`).
+2. **Built 2027-01-01.** `Rain.Audio`: a sound is loaded once and played any number of times. Each voice is a stream bound to the device, and SDL mixes them, so no mixer is written. A voice has a volume and a pitch.
+3. **Built 2027-01-01.** Sound in the world: volume and left and right from where it is to the camera (`Audio.listen`, `playAt`, `loopAt`, `moveTo`). `Examples/Sound`.
+4. **Built 2027-01-01.** In Asteroids (`Game/Sounds.z`): laser, hit, rock breaking, engine, gem, pirate shot, and also a ship that bursts and the player's ship knocking into something. The seven WAV files in `Media/Sounds` are placeholders made from tones and noise by `Placeholders.py` there; a real sound takes the place of one by its file name.
 
-Open: music and file formats other than WAV; Ez cannot hand a callback to C, so sound is pushed each frame, which SDL allows.
+How it is built: every sound is kept as one channel of decimals at 44100 a second. A play writes it for the two ears, each with its share, into the stream of a free voice, so where a sound is heard is fixed when it starts; how loud it is and its pitch can change while it plays. A sound that goes round is fed 0.15 seconds ahead by `Audio.update()` each frame, so it follows a move that fast. When all 32 voices are busy the oldest play that ends gives way. A sound of the world that would be too faint is not played.
+
+**Not heard by anyone yet.** It was written without ears: checked are that the device takes the samples at the right speed, that a play ends when its sound is over, that the loop stays fed, the numbers for volume and sides as a thing goes round the camera, and that the game plays the pirates' shots and hits at their distance. How the placeholders sound, how loud each is against the others, and whether a loop clicks are for Philip to hear.
+
+Open: music and file formats other than WAV; Ez cannot hand a callback to C, so sound is pushed each frame, which SDL allows. A sound that is played once does not follow a thing that moves while it plays (no Doppler either). Behind and in front sound the same. There is no volume for a group (effects, music) yet, only `Audio.setVolume` for everything: the menu of track C will want one.
 
 ### C. Menu and title screen
 
