@@ -70,23 +70,15 @@ module Surface Ez.GPU.Shader
 # Lights every pixel of the window from the textures of the surfaces.
 module Light Ez.GPU.Shader
 {
-	# Uniform 2 of the fragment stage: how the camera looks.
-	struct View
-	{
-		var me.toScreen Mat4    # The world to the screen.
-		var me.camera Vec4      # Where the camera is. `w`: what is shown, 1 to 5.
-		var me.right Vec4       # The way a pixel looks is `forward`, plus `right` and `up` by where it is on the screen, from -1 to 1.
-		var me.up Vec4
-		var me.forward Vec4
-		var me.depth Vec4       # `x` and `y`: the two numbers of the projection that a depth is made with. `z` and `w`: the size of the window.
-		var me.contact Vec4     # `x`: how far a contact shadow is looked for, 0 for none. `y`: in how many steps. `z`: how thick a thing is taken to be. `w`: 1 with the maps of the sun, 0 without.
-	}
+	# Uniform 3 of the fragment stage. `x`: what is shown, 1 to 5. `y`: 1 with the maps of the sun, 0 without.
+	struct Show { var me.show Vec4 }
 	
 	struct Seen { var me.position Vec4 }
 	
 	var sun SunShadowUniforms       # Uniform 0 of the fragment stage: `shadows.pushTo(step, 0)`.
 	var light SceneLight            # Uniform 1.
-	var view View                   # Uniform 2.
+	var view SurfaceView            # Uniform 2: how the camera looks.
+	var show Show                   # Uniform 3.
 	var colors Ez.GPU.Texture2D     # Textures 0, 1 and 2: the surfaces.
 	var shapes Ez.GPU.Texture2D
 	var depths Ez.GPU.Texture2D
@@ -94,51 +86,16 @@ module Light Ez.GPU.Shader
 	
 	func vert(index Ez.GPU.VertexIndex) Seen
 	{
-		# Three corners, two of them far off the screen.
-		var x = -1.0
-		var y = -1.0
-		if index.vertex == 1 { x = 3.0 }
-		if index.vertex == 2 { y = 3.0 }
 		var seen Seen
-		seen.position = Vec4(x, y, 0.0, 1.0)
+		seen.position = screenTriangle(index.vertex)
 		return seen
-	}
-	
-	# How far in front of the camera a depth of the texture is.
-	func distanceOf(depth Num) Num { return view.depth.y / (depth + view.depth.x) }
-	
-	# How much of the sun gets to a place past what is near it: 1 for all, 0 for none. From the place a
-	# short way is walked toward the sun, and each step is looked up in the depth of the window: a step that
-	# lies behind what the camera sees there, and not far behind, is in the shadow of that.
-	func contactReaching(world Vec3, normal Vec3, speck Num) Num
-	{
-		if view.contact.x <= 0.0 { return 1.0 }
-		if normal.dot(light.toSun.xyz) <= 0.0 { return 1.0 }     # It faces away from the sun, and is dark as it is.
-		var steps = view.contact.y
-		var stride = view.contact.x / steps
-		var from = world + normal * 0.03
-		var reaching = 1.0
-		var step = 0.0
-		for step < steps {
-			var place = from + light.toSun.xyz * (stride * (step + speck))
-			var onScreen = view.toScreen.transform(Vec4(place, 1.0))
-			var at = Vec2(onScreen.x / onScreen.w * 0.5 + 0.5, 0.5 - onScreen.y / onScreen.w * 0.5)
-			if at.x > 0.0 and at.x < 1.0 and at.y > 0.0 and at.y < 1.0 {
-				var seenThere = distanceOf(depths.sampleLevel(at, 0.0).x)
-				var behind = onScreen.w - seenThere
-				if behind > 0.02 and behind < view.contact.z { reaching = 0.0 }
-			}
-			step += 1.0
-		}
-		return reaching
 	}
 	
 	func frag(seen Seen) Vec4
 	{
-		var pixel = Ez.GPU.pixel()
-		var at = Vec2(pixel.x / view.depth.z, pixel.y / view.depth.w)
+		var at = surfaceAt(view)
 		var depth = depths.sampleLevel(at, 0.0).x
-		var shown = view.camera.w
+		var shown = show.show.x
 		
 		# Nothing was drawn here: the sky.
 		if depth >= 1.0 { return Vec4(0.55, 0.68, 0.82, 1.0) }
@@ -147,20 +104,18 @@ module Light Ez.GPU.Shader
 		var normal = unpackNormal(shapes.sampleLevel(at, 0.0).xy)
 		
 		# Where in the world the pixel is: along the way it looks, as far as its depth says.
-		var distance = distanceOf(depth)
-		var way = view.forward.xyz + view.right.xyz * (at.x * 2.0 - 1.0) + view.up.xyz * (1.0 - at.y * 2.0)
-		var world = view.camera.xyz + way * distance
+		var distance = surfaceDistance(view, depth)
+		var world = surfacePlace(view, at, depth)
 		
 		if shown > 1.5 and shown < 2.5 { return Vec4(base, 1.0) }
 		if shown > 2.5 and shown < 3.5 { return Vec4(normal * 0.5 + 0.5, 1.0) }
 		if shown > 3.5 and shown < 4.5 { return Vec4(Vec3(distance * 0.02, distance * 0.02, distance * 0.02), 1.0) }
 		
-		var speck = surfaceSpeck()
-		var touching = contactReaching(world, normal, speck)
+		var touching = contactReaching(view, depths, light.toSun.xyz, world, normal, surfaceSpeck())
 		if shown > 4.5 { return Vec4(Vec3(touching, touching, touching), 1.0) }
 		
 		var reaching = touching
-		if view.contact.w > 0.5 { reaching = reaching * sunReaching(sun, shadowMap, world, normal) }
+		if show.show.y > 0.5 { reaching = reaching * sunReaching(sun, shadowMap, world, normal) }
 		return Vec4(sunLit(light, base, normal, reaching), 1.0)
 	}
 }
@@ -326,18 +281,15 @@ func render()
 	light.toSun.w = 0.3
 	light.pushTo(step, 1)
 	
-	var view Light.View
-	view.toScreen = toScreen
-	view.camera = Vec4(eye, Num::shown)
-	view.right = Vec4(Vec3(viewMatrix.x.x, viewMatrix.y.x, viewMatrix.z.x) * (1.0 / projection.x.x), 0)
-	view.up = Vec4(Vec3(viewMatrix.x.y, viewMatrix.y.y, viewMatrix.z.y) * (1.0 / projection.y.y), 0)
-	view.forward = Vec4(Vec3(viewMatrix.x.z, viewMatrix.y.z, viewMatrix.z.z) * -1.0, 0)
-	view.depth = Vec4(projection.z.z, projection.w.z, Num::surfaces.width, Num::surfaces.height)
+	var view = SurfaceView(viewMatrix, projection, eye, Num::surfaces.width, Num::surfaces.height)
+	if contact { view.setContact(reach, 12, thick) }
+	view.pushTo(step, 2)
 	if resizeTo > 0 and frames % 120 == 0 { Log.info("DEFERRED surfaces `surfaces.width` x `surfaces.height`, window `step.width` x `step.height`") }
-	view.contact = Vec4(0, 12, thick, 0)
-	if contact { view.contact.x = reach }
-	if maps { view.contact.w = 1 }
-	SDL.pushGPUFragmentUniformData(step.commandBuffer, 2, view, GPU.sizeof(Light.View))
+	
+	var show Light.Show
+	show.show = Vec4(Num::shown, 0, 0, 0)
+	if maps { show.show.y = 1 }
+	SDL.pushGPUFragmentUniformData(step.commandBuffer, 3, show, GPU.sizeof(Light.Show))
 	
 	surfaces.bindColorTo(lighting, 0, nearest)
 	surfaces.bindShapeTo(lighting, 1, nearest)

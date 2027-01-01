@@ -1,0 +1,125 @@
+using Ez.Math
+
+# Lighting what was drawn into a target of surfaces (`RenderTarget.surfaces`): deferred rendering.
+#
+# The scene is drawn into the target with no light. Then one pass draws one triangle over the window, and
+# its fragment stage reads the textures of the target for each pixel and lights it:
+#
+#	var view SurfaceView                # In the shader module: a uniform of the fragment stage,
+#	var colors GPU.Texture2D            # and the textures of the target.
+#	var shapes GPU.Texture2D
+#	var depths GPU.Texture2D
+#
+#	func vert(index GPU.VertexIndex) Seen { ... seen.position = screenTriangle(index.vertex) ... }
+#
+#	func frag(seen Seen) Vec4
+#	{
+#		var at = surfaceAt(view)                                # Where in the textures the pixel is.
+#		var depth = depths.sampleLevel(at, 0.0).x
+#		if depth >= 1.0 { ... }                                 # Nothing was drawn here.
+#		var world = surfacePlace(view, at, depth)               # Where in the world it is.
+#		var normal = unpackNormal(shapes.sampleLevel(at, 0.0).xy)
+#		var touching = contactReaching(view, depths, toSun, world, normal, surfaceSpeck())
+#		...
+#	}
+#
+# The program makes a `SurfaceView` each frame from its camera and pushes it: `view.pushTo(step, slot)`.
+struct SurfaceView
+{
+	var me.toScreen Mat4 @public    # The world to the screen.
+	var me.camera Vec4 @public      # Where the camera is. `w` is not used.
+	var me.right Vec4 @public       # The way a pixel looks is `forward`, plus `right` and `up` by where it is on the screen, from -1 to 1.
+	var me.up Vec4 @public
+	var me.forward Vec4 @public
+	var me.depth Vec4 @public       # `x` and `y`: the two numbers of the projection that a depth is made with. `z` and `w`: the size of the textures.
+	var me.contact Vec4 @public     # `x`: how far a contact shadow is looked for, 0 for none. `y`: in how many steps. `z`: how thick a thing is taken to be.
+	
+	# From the matrices of a camera with perspective, where it is, and the size of the textures.
+	# No contact shadows until `setContact`.
+	init(viewMatrix Mat4, projection Mat4, camera Vec3, width Num, height Num)
+	{
+		me.toScreen = projection.transform(viewMatrix)
+		me.camera = Vec4(camera, 0)
+		me.right = Vec4(Vec3(viewMatrix.x.x, viewMatrix.y.x, viewMatrix.z.x) * (1.0 / projection.x.x), 0)
+		me.up = Vec4(Vec3(viewMatrix.x.y, viewMatrix.y.y, viewMatrix.z.y) * (1.0 / projection.y.y), 0)
+		me.forward = Vec4(Vec3(viewMatrix.x.z, viewMatrix.y.z, viewMatrix.z.z) * -1.0, 0)
+		me.depth = Vec4(projection.z.z, projection.w.z, width, height)
+		me.contact = Vec4(0, 12, 1.5, 0)
+	}
+	
+	# Contact shadows are looked for over `reach` of the world, in `steps` steps, and a thing is taken to be
+	# `thick`: the depth says where a thing begins and not where it ends. A `reach` of 0 is none.
+	func me.setContact(reach Num, steps Num, thick Num)
+	{
+		me.contact = Vec4(reach, steps, thick, 0)
+	}
+	
+	# As uniform `slot` of the fragment stage, for the draws that follow.
+	func me.pushTo(step RenderStep, slot UInt32)
+	{
+		SDL.pushGPUFragmentUniformData(step.commandBuffer, slot, me, GPU.sizeof(SurfaceView))
+	}
+}
+
+# For a vertex stage: corner `vertex` (0, 1 or 2) of one triangle that covers the screen, two of its corners
+# far off it. Drawn with `SDL.drawGPUPrimitives(pass.renderPass, 3, 1, 0, 0)` and no mesh.
+func screenTriangle(vertex Int32) Vec4
+{
+	var x = -1.0
+	var y = -1.0
+	if vertex == 1 { x = 3.0 }
+	if vertex == 2 { y = 3.0 }
+	return Vec4(x, y, 0.0, 1.0)
+}
+
+# For a fragment stage: where in the textures of the surfaces its pixel is, from 0 to 1 each way.
+func surfaceAt(view SurfaceView) Vec2
+{
+	var pixel = Ez.GPU.pixel()
+	return Vec2(pixel.x / view.depth.z, pixel.y / view.depth.w)
+}
+
+# For a shader: how far in front of the camera a depth of the depth texture is.
+func surfaceDistance(view SurfaceView, depth Num) Num
+{
+	return view.depth.y / (depth + view.depth.x)
+}
+
+# For a shader: where in the world the surface at `at` is, whose depth is `depth`: along the way the pixel
+# looks, as far as its depth says.
+func surfacePlace(view SurfaceView, at Vec2, depth Num) Vec3
+{
+	var way = view.forward.xyz + view.right.xyz * (at.x * 2.0 - 1.0) + view.up.xyz * (1.0 - at.y * 2.0)
+	return view.camera.xyz + way * surfaceDistance(view, depth)
+}
+
+# For a shader: how much of the sun gets to a place past what is near it, 1 for all and 0 for none: a
+# contact shadow, the small shadow where two things touch, which the maps of the sun are too coarse for.
+# From the place a short way is walked toward the sun, and each step is looked up in the depth texture: a
+# step that lies behind what the camera sees there, and not far behind, is in the shadow of that.
+# `toSun` is as long as 1, and `speck` a number from 0 to 1 that differs from pixel to pixel
+# (`surfaceSpeck()`), so that the steps of neighbours do not fall in rows.
+#
+# Only what the camera sees throws such a shadow, and its edge is speckled.
+func contactReaching(view SurfaceView, depths Ez.GPU.Texture2D, toSun Vec3, world Vec3, normal Vec3, speck Num) Num
+{
+	if view.contact.x <= 0.0 { return 1.0 }
+	if normal.dot(toSun) <= 0.0 { return 1.0 }     # It faces away from the sun, and is dark as it is.
+	var steps = view.contact.y
+	var stride = view.contact.x / steps
+	var from = world + normal * 0.03
+	var reaching = 1.0
+	var step = 0.0
+	for step < steps {
+		var place = from + toSun * (stride * (step + speck))
+		var onScreen = view.toScreen.transform(Vec4(place, 1.0))
+		var at = Vec2(onScreen.x / onScreen.w * 0.5 + 0.5, 0.5 - onScreen.y / onScreen.w * 0.5)
+		if at.x > 0.0 and at.x < 1.0 and at.y > 0.0 and at.y < 1.0 {
+			var seenThere = surfaceDistance(view, depths.sampleLevel(at, 0.0).x)
+			var behind = onScreen.w - seenThere
+			if behind > 0.02 and behind < view.contact.z { reaching = 0.0 }
+		}
+		step += 1.0
+	}
+	return reaching
+}
