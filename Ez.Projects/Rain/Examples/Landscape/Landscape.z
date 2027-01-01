@@ -69,7 +69,7 @@ struct Draw
 	                            # `z`, `w`: where the surface gives way to the plain ground, from and to.
 	var me.size Vec4            # What `ImpostorSurface.size()` gives,
 	var me.far Vec4             # and `ImpostorSurface.far(parallax)`.
-	var me.broken Vec4          # `x`: how far the wind moves the grass of the surface. `y`: over 0.5, the tile is turned in patches. `z`: the time.
+	var me.broken Vec4          # `x`: how far the wind moves the grass of the surface. `y`: over 0.5, the tile is turned in patches. `z`: the time. `w`: how large the turned tile is.
 }
 
 # A number from 0 to 1 for a place, as chance has it.
@@ -577,7 +577,7 @@ module Ground Ez.GPU.Shader
 		
 		for tries < 3.0 and !met {
 			var lies = Vec2(foot.x, foot.z) + bent
-			if turned { lies = Vec2(lies.x * 0.8 - lies.y * 0.6 + draw.size.x * 0.41, lies.x * 0.6 + lies.y * 0.8 + draw.size.y * 0.63) }
+			if turned { lies = Vec2(lies.x * 0.8 - lies.y * 0.6, lies.x * 0.6 + lies.y * 0.8) * (1.0 / draw.broken.w.max(0.1)) + Vec2(draw.size.x * 0.41, draw.size.y * 0.63) }
 			var tile = surfaceTile(lies, Vec2(draw.size.x, draw.size.y))
 			var atA = surfaceAt(grassShapes, first, tile, seen, draw.size, draw.far)
 			var atB = surfaceAt(grassShapes, surfaceSecond(first, counts, views), tile, seen, draw.size, draw.far)
@@ -761,6 +761,7 @@ var lifting Num = 0.6                   # `-lift 0`: the ground is drawn where i
 var softens Num = 0.4                   # `-soften 0`: how steeply the grass of the surface must be seen for its whole contact shadow. Key G.
 var varied Num = 1                      # `-vary 0`: the tile of the surface as it lies everywhere, not turned in patches. Key V.
 var windy Num = 0.7                     # `-wind 0`: how far the wind moves the grass of the surface. Key J.
+var sized Num = 1.2                     # `-size 1`: how large the grass of the turned tile is, across the ground. Key M.
 var cloudy Num = 0.65                   # `-clouds 0`: how much of the sun the shadow of a cloud takes. Key K.
 var flying Bool = false                 # `-fly`: the camera flies by itself over the ground, as it did at first.
 var at Vec3
@@ -1099,6 +1100,7 @@ init main()
 		if word == "-soften" { softens = number }
 		if word == "-vary" { varied = number }
 		if word == "-wind" { windy = number }
+		if word == "-size" { sized = number }
 		if word == "-clouds" { cloudy = number }
 		if word == "-thick" { contactThick = number }
 		if argument == "-showcontact" { contactAlone = true }
@@ -1185,6 +1187,8 @@ func run()
 	bladesAlone.map(Input.Key.num3)
 	var byContact = Input.KeyBind("Contact")
 	byContact.map(Input.Key.x)
+	var bySize = Input.KeyBind("Size")
+	bySize.map(Input.Key.m)
 	var byWind = Input.KeyBind("Wind")
 	byWind.map(Input.Key.j)
 	var byClouds = Input.KeyBind("Clouds")
@@ -1221,6 +1225,12 @@ func run()
 		if byScreen.justPressed() {
 			filling = !filling
 			SDL.setWindowFullscreen(Rain.context.window, filling)
+		}
+		if bySize.justPressed() {
+			if sized > 1.1 { sized = 0.8 }
+			else sized > 0.9 { sized = 1.2 }
+			else { sized = 1 }
+			Log.info("size `sized`")
 		}
 		if byWind.justPressed() {
 			if windy > 1.0 { windy = 0 }
@@ -1350,7 +1360,7 @@ func render()
 	draw.far = surface.far(1)
 	draw.fade = Vec4(fadeNear, fadeFar, grassThins, grassEnds)
 	draw.place = Vec4(0, 0, 0, softens)
-	draw.broken = Vec4(windy, varied, clock, 0)
+	draw.broken = Vec4(windy, varied, clock, sized)
 	if shown == 1 { draw.fade = Vec4(-2, -1, grassThins, grassEnds) }             # Every pixel is past the blades,
 	if shown == 2 { draw.fade = Vec4(100000, 200000, grassThins, grassEnds) }     # or none is.
 	
