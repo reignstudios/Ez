@@ -25,10 +25,11 @@ var eye Vec3                            # Where the camera is this frame: every 
 var surfaces RenderTarget                # What everything solid is drawn into first, with no light: deferred rendering (PLAN_RAIN.md, N).
 var litPipe RenderPipe                  # Lights it, for every pixel of the window (`Shaders.Lit`).
 var nearest Sampler
-def contactReach Num = 1.2              # How far a contact shadow is looked for, in how many steps,
+var contactReach Num = 1.2              # How far a contact shadow is looked for (`Game -reach 0.5`), in how many steps,
 def contactSteps Num = 12
-def contactThick Num = 2.0              # and how thick a thing is taken to be.
+var contactThick Num = 2.0              # and how thick a thing is taken to be (`Game -thick 0.3`).
 var contactShown Bool = true            # `Game -nocontact`: without contact shadows.
+var contactAlone Bool = false           # `Game -showcontact`: the contact shadows alone, white where the sun gets to.
 var flatPipe RenderPipe                 # Draws the menu and what is shown while flying, over the world.
 var gui GUI.Resources
 def fogStart Num = 300                  # The dark of space begins to take a thing this far from the camera,
@@ -100,7 +101,12 @@ init main()
 	
 	# `Game -play` starts in the game, without the title screen.
 	var arguments = Ez.OS.arguments()
+	var word = ""
 	for argument = arguments.each() {
+		if word == "-reach" { contactReach = Num::C.Lib.atof(argument) }
+		if word == "-thick" { contactThick = Num::C.Lib.atof(argument) }
+		word = argument
+		if argument == "-showcontact" { contactAlone = true }
 		if argument == "-play" { Menu.skipTitle() }
 		if argument == "-rock" { lookAtRock = true }
 		if argument == "-sun" { faceSun = 1 }
@@ -517,13 +523,15 @@ func flightLoop()
 		shadows.pushTo(step, 1)
 		var seen = SurfaceView(view, projection, flight.camera, Num::surfaces.width, Num::surfaces.height)
 		if contactShown { seen.setContact(contactReach, contactSteps, contactThick) }
+		if contactAlone { seen.contact.w = 1 }
 		seen.pushTo(step, 2)
 		surfaces.bindColorTo(lit, 0, nearest)
 		surfaces.bindShapeTo(lit, 1, nearest)
 		surfaces.bindGlowTo(lit, 2, nearest)
-		surfaces.bindDepthTo(lit, 3, nearest)
-		shadows.bindTo(lit, 4)
-		sky.bindTo(lit, 5)
+		surfaces.bindSpeedTo(lit, 3, nearest)
+		surfaces.bindDepthTo(lit, 4, nearest)
+		shadows.bindTo(lit, 5)
+		sky.bindTo(lit, 6)
 		SDL.drawGPUPrimitives(lit.renderPass, 3, 1, 0, 0)
 		
 		# The sky fills what nothing solid covers, before the dust, which is see-through.

@@ -21,7 +21,7 @@ object RenderTarget
 	# Three more textures that one pass draws together with the colors, in a target of surfaces (`surfaces`):
 	var me.shape Texture?       # the way the surface faces in `xy` (`packNormal`), how rough it is in `z`, how much of a metal in `w`,
 	var me.glow Texture?        # the light it gives off by itself in `xyz`,
-	var me.speed Texture?       # and how far it went on the screen since the last frame, in `xy`.
+	var me.speed Texture?       # and how far it went on the screen since the last frame, in `xy`, with its lift in `z`.
 	var me.depth Texture?
 	var me.width UInt32
 	var me.height UInt32
@@ -55,12 +55,14 @@ object RenderTarget
 	# later pass reads to light each pixel (deferred rendering). The fragment stage of a pipe made for it
 	# gives back a struct of four fields, in this order:
 	#
-	#	struct Written { var me.color Vec4  var me.shape Vec4  var me.glow Vec4  var me.speed Vec2 }
+	#	struct Written { var me.color Vec4  var me.shape Vec4  var me.glow Vec4  var me.speed Vec4 }
 	#
 	# - `color`: the color of the surface in `xyz`, and how open it lies to the light round it in `w` (1 for all of it). Eight bits each.
 	# - `shape`: `packNormal(normal)` in `xy`, how rough from 0 to 1 in `z`, how much of a metal in `w`.
 	# - `glow`: the light it gives off by itself in `xyz`. `w` is free.
-	# - `speed`: how far the pixel went since the last frame, in parts of the screen.
+	# - `speed`: how far the pixel went since the last frame, in parts of the screen, in `xy`. `z` is its lift: how far
+	#   toward the camera the triangle lies that was drawn, for a surface that is seen deeper than it is drawn (relief).
+	#   The shadow of a map is asked there, since the map holds the triangles. `w` is free.
 	#
 	# The last three hold decimal numbers of 16 bits, so they are not held to 0 to 1.
 	init surfaces(width UInt32, height UInt32)
@@ -178,7 +180,6 @@ object RenderTarget
 func surfaceFormat(slot UInt32) SDL.GPUTextureFormat
 {
 	if slot == 0 { return colorFormatOfTarget() }
-	if slot == 3 { return SDL.GPUTextureFormat.r16g16_float }
 	return SDL.GPUTextureFormat.r16g16b16a16_float
 }
 

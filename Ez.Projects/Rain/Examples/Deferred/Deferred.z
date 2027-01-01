@@ -41,7 +41,7 @@ module Surface Ez.GPU.Shader
 	struct Seen { var me.position Vec4  var me.color Vec4  var me.normal Vec3 }
 	
 	# What the fragment stage writes: a field for each texture of a `RenderTarget.surfaces`, in its order.
-	struct Written { var me.color Vec4  var me.shape Vec4  var me.glow Vec4  var me.speed Vec2 }
+	struct Written { var me.color Vec4  var me.shape Vec4  var me.glow Vec4  var me.speed Vec4 }
 	
 	var draw Draw
 	
@@ -62,7 +62,7 @@ module Surface Ez.GPU.Shader
 		var packed = packNormal(normal)
 		written.shape = Vec4(packed.x, packed.y, 0.8, 0.0)      # Rough, and no metal.
 		written.glow = Vec4(0.0, 0.0, 0.0, 0.0)
-		written.speed = Vec2(0.0, 0.0)                          # Nothing says yet where a box was the frame before.
+		written.speed = Vec4(0.0, 0.0, 0.0, 0.0)                          # Nothing says yet where a box was the frame before.
 		return written
 	}
 }

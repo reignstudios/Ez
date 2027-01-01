@@ -68,7 +68,7 @@ struct SurfaceWritten
 	var me.color Vec4 @public       # The color of the surface. `w`: how open it lies to the light round it.
 	var me.shape Vec4 @public       # `packNormal(normal)`, how rough, how much of a metal.
 	var me.glow Vec4 @public        # The light it gives off by itself. `w`: 1 for a surface that is that light and nothing else.
-	var me.speed Vec2 @public       # How far the pixel went since the last frame.
+	var me.speed Vec4 @public       # How far the pixel went since the last frame, in `xy`. `z`: its lift, see `surfaceLifted`.
 }
 
 # For a fragment stage: a surface that the light of the scene falls on. `normal` is as long as 1.
@@ -79,7 +79,7 @@ func litSurface(color Vec3, normal Vec3, rough Num, metal Num) SurfaceWritten
 	written.color = Vec4(color, 1.0)
 	written.shape = Vec4(packed.x, packed.y, rough, metal)
 	written.glow = Vec4(0.0, 0.0, 0.0, 0.0)
-	written.speed = Vec2(0.0, 0.0)
+	written.speed = Vec4(0.0, 0.0, 0.0, 0.0)
 	return written
 }
 
@@ -91,7 +91,7 @@ func glowingSurface(glow Vec3, alone Num) SurfaceWritten
 	written.color = Vec4(0.0, 0.0, 0.0, 1.0)
 	written.shape = Vec4(0.5, 0.5, 1.0, 0.0)
 	written.glow = Vec4(glow, alone)
-	written.speed = Vec2(0.0, 0.0)
+	written.speed = Vec4(0.0, 0.0, 0.0, 0.0)
 	return written
 }
 
@@ -125,6 +125,16 @@ func surfacePlace(view SurfaceView, at Vec2, depth Num) Vec3
 {
 	var way = view.forward.xyz + view.right.xyz * (at.x * 2.0 - 1.0) + view.up.xyz * (1.0 - at.y * 2.0)
 	return view.camera.xyz + way * surfaceDistance(view, depth)
+}
+
+# For a shader: the place to ask the shadow maps about, for a surface at `world` whose lift is `lift`
+# (`z` of what the speed texture holds): that far toward the camera, where the triangle lies that was drawn.
+# A surface with depth in it (relief) is seen under its triangles, and the maps, which hold the triangles,
+# would have all of it in the shadow of itself.
+func surfaceLifted(view SurfaceView, world Vec3, lift Num) Vec3
+{
+	var toCamera = view.camera.xyz - world
+	return world + toCamera * (lift / toCamera.length().max(0.0001))
 }
 
 # For a shader: how much of the sun gets to a place past what is near it, 1 for all and 0 for none: a

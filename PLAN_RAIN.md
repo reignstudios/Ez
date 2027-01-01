@@ -261,6 +261,18 @@ Differences to before, known: a shadow of the maps is asked with the normal of t
 
 Next: what the speed is for (H, and smoothing over time, which the contact shadows and the dither want), I with the grid of lights, L, J.
 
+8. **Dark patches on near rocks, fixed 2027-01-01** (Philip saw them and took them for contact shadows). They were the shadow maps: a rock with relief is seen under its triangles, the place worked out from the depth lies inside the rock, and the maps, which hold the triangles, had it in the rock's own shadow. The speed texture is four numbers now and holds the lift in `z`: how far toward the camera the triangle is. `Shaders.Lit` asks the maps there (`surfaceLifted`) and the contact shadows at the place that is seen. `Game -showcontact` shows the contact shadows alone, `-reach` and `-thick` set them. Far rocks have hardly any contact shadow, which is as it must be: they have no relief, and a rock that bulges outward does not shade itself. Relief further out would give them some.
+
+### O. Shadows: what to look into later
+
+Asked by Philip on 2027-01-01, **not now**: the cascades are to work well first. Three ways he wants weighed:
+
+- **Maps that are warped toward the camera** (light space perspective maps, Wimmer 2004; trapezoidal maps, Martin and Tan): one map, its pixels spent near the camera by a projection laid over the light's. Best when the camera looks across the light, and no gain at all when it looks along it, which is the case a ship that flies every way meets all the time. The warp changes with every turn of the camera, so the map cannot move in whole pixels and its edges crawl. Cascades took their place in most engines for these two reasons. Opinion: not for this game; at most as a small gain inside each cascade.
+- **Virtual shadow maps**: one very large map in pages, around the camera in rings. Only the pages that a pixel on screen needs are drawn, found from the depth of the frame (which N now has), and a page is kept until something in it moves. Needs a table of pages, an atlas of them, and draws cut by page, which is cheap only when the GPU picks what is drawn: it belongs with the mesh pipeline. Opinion: the goal in the long run, after the mesh pipeline.
+- **Cached shadow maps** (Unigine): the maps are drawn once at full quality and kept; what moves is drawn over a copy each frame. Needs maps that stand still in the world: squares round the camera that move in whole pixels and do not turn with it, and a sun that stands still. Opinion: the next step after the cascades are right, and the first half of virtual maps. Landscape gains most (ground and grass do not move); in Asteroids every rock drifts, so less.
+
+What they share, and what is worth doing first: cascades that are **squares round the camera** and not round the part of the view, so nothing in the maps changes when the camera turns.
+
 ## Order
 
 Suggested: **A1 and A2 first**, since D, F and good-looking E all build on them, and shadows are the most visible gain for what the game already draws. **B next**, as a short break between two large pieces; it makes the demo feel finished for little work. Then **A3 to A5**, then **C**, then **D**, **E** and **F** in the order Philip wants the long-term goals.

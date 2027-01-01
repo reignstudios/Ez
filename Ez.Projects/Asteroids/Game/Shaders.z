@@ -244,6 +244,7 @@ module Ship Ez.GPU.Shader
 
 		var normal = unit(surface.normal)
 		var base = surface.color.xyz
+		var lift = 0.0      # How far under its triangle the surface is seen: the shadow maps are asked at the triangle.
 
 		if surface.mode == 1
 		{
@@ -271,6 +272,7 @@ module Ship Ez.GPU.Shader
 					# The pixel is as deep as that point, so that what meets the rock meets its surface.
 					var further = Rain.Graphics.reliefFurther(along, seen, surface.relief.y)
 					Ez.GPU.writeDepth(Rain.Graphics.reliefDepth(surface.clip, further, distance))
+					lift = further
 				}
 
 				var mapped = normalMap.sample(uv).xyz * 2.0 - 1.0
@@ -279,7 +281,9 @@ module Ship Ez.GPU.Shader
 			base = albedo.sample(uv).xyz * surface.color.xyz
 		}
 
-		return Rain.Graphics.litSurface(base, normal, 0.8, 0.0)
+		var written = Rain.Graphics.litSurface(base, normal, 0.8, 0.0)
+		written.speed.z = lift
+		return written
 	}
 }
 
@@ -293,12 +297,13 @@ module Lit Ez.GPU.Shader
 	var light Rain.Graphics.SceneLight              # Uniform 0 of the fragment stage: the sun and the fog.
 	var sun Rain.Graphics.SunShadowUniforms         # Uniform 1: the shadows of the sun.
 	var view Rain.Graphics.SurfaceView              # Uniform 2: how the camera looks.
-	var colors Ez.GPU.Texture2D                     # Textures 0 to 3: the surfaces.
+	var colors Ez.GPU.Texture2D                     # Textures 0 to 4: the surfaces.
 	var shapes Ez.GPU.Texture2D
 	var glows Ez.GPU.Texture2D
+	var speeds Ez.GPU.Texture2D
 	var depths Ez.GPU.Texture2D
-	var shadowMap Ez.GPU.Texture2D                  # Texture 4: the shadow maps of the sun.
-	var sky Ez.GPU.TextureCube                      # Texture 5: what is far away fades into it.
+	var shadowMap Ez.GPU.Texture2D                  # Texture 5: the shadow maps of the sun.
+	var sky Ez.GPU.TextureCube                      # Texture 6: what is far away fades into it.
 	
 	func vert(index Ez.GPU.VertexIndex) Seen
 	{
@@ -321,7 +326,14 @@ module Lit Ez.GPU.Shader
 		var normal = Rain.Graphics.unpackNormal(shapes.sampleLevel(at, 0.0).xy)
 		var base = colors.sampleLevel(at, 0.0).xyz
 		
-		var reaching = Rain.Graphics.sunReaching(sun, shadowMap, world, normal)
+		# `view.contact.w` is 1 to show the contact shadows alone, white where the sun gets to (`Game -showcontact`).
+		if view.contact.w > 0.5 {
+			var touching = Rain.Graphics.contactReaching(view, depths, light.toSun.xyz, world, normal, 0.5)
+			return Vec4(touching, touching, touching, 1.0)
+		}
+		
+		var lifted = Rain.Graphics.surfaceLifted(view, world, speeds.sampleLevel(at, 0.0).z)
+		var reaching = Rain.Graphics.sunReaching(sun, shadowMap, lifted, normal)
 		if reaching > 0.0 { reaching = reaching * Rain.Graphics.contactReaching(view, depths, light.toSun.xyz, world, normal, 0.5) }
 		var shaded = Rain.Graphics.sunLit(light, base, normal, reaching) + glow.xyz
 		return Vec4(Rain.Graphics.foggedToSky(light, sky, shaded, world), 1.0)
