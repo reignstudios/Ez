@@ -1,0 +1,24 @@
+using Ez.Math
+
+# A stage hands a texture to a function, and reads it with `sample`. It cannot keep one in a local.
+module Lit GPU.Shader
+{
+	struct Surface { var me.position Vec4  var me.uv Vec2 }
+	var albedo GPU.Texture2D
+
+	func vert() Surface
+	{
+		var surface Surface
+		surface.position = Vec4(0.0, 0.0, 0.0, 1.0)
+		surface.uv = Vec2(0.0, 0.0)
+		return surface
+	}
+
+	func frag(surface Surface) Vec4
+	{
+		var picture = albedo
+		return picture.sample(surface.uv)
+	}
+}
+
+init main() { }

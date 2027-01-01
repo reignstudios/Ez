@@ -87,7 +87,7 @@ load(Shaders.Unlit)
 - **A stage only reads it.** A stage that writes it, itself or through a function it calls, is an error. A function no stage reaches may write it, which is how the program sets it on its own side.
 - **Its binding is its position among the uniforms the stage reads**, in the order the module declares them, starting at 0. Each stage counts for itself.
 - **Its layout on the GPU must be its layout in memory.** The GPU reads a uniform by the rules of std140: a `Vec3`, a `Vec4`, a matrix and a struct each start on a multiple of 16 bytes, a `Vec2` on a multiple of 8, a struct's size is a multiple of 16, and a `Bool` takes 4 bytes. A vector takes only its own numbers, so a number after a `Vec3` sits in its fourth place, as it does in memory. A struct whose numbers sit at other offsets under those rules is an error, which names the first byte that differs.
-- A stage cannot reach a variable of another module.
+- A stage cannot reach a variable of another module. A function of another module is handed what it reads: a uniform as any struct, and a texture as a parameter ("Buffers and textures").
 
 ## Buffers and textures
 
@@ -103,6 +103,10 @@ var color = albedo.sample(surface.uv)
 	- **A record's layout on the GPU must be its layout in memory**, as for a uniform. The GPU reads the records by the rules of std430, which are the rules above without the two about a struct: a struct starts where its widest part does. A record that differs is an error.
 - **A variable of the type `GPU.Texture2D` is a picture with its sampler.** A stage reads it with `sample(at)`, where `at` is a `Vec2` from (0, 0) to (1, 1), which gives a `Vec4`.
 - **A stage reads them through these functions only.** Reading a part of one (`models.count`) is an error. Only a compute stage writes a buffer, with `set`.
+- **A function takes a texture as a parameter**, and reads it with `sample`: `func blurred(picture GPU.Texture2D, at Vec2) Vec4`. A stage hands it a texture of its module, and the function may hand it on. That is how a function of another module reads a texture, which it cannot reach by name.
+	- A texture the stage only hands to a function is one the stage reads, with a binding.
+	- A texture is nowhere else: a local, a field or a result that is a texture is an error.
+	- A buffer is not handed to a function yet (planned).
 - **Each has a binding in the stage that reads it**: the textures first and then the buffers, each kind in the order the module declares them, starting at 0. Uniforms count for themselves.
 - **In the program they are ordinary values.** A `Buffer<T>` refers to records in memory and `get` reads one, so a function that reads a buffer runs in the program too. A `Texture2D` has no pixels there, and `sample` gives black.
 - `resources(stage)` counts each ("The shader as a value").

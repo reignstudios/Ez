@@ -1,0 +1,65 @@
+using Ez.Math
+
+# A function a stage calls may take a texture as a parameter, and read it with `sample`. So a function
+# outside the shader module reads a texture of it, which it cannot reach by name.
+
+# The middle of four places round `at`, a function of the program's module.
+func blurred(picture GPU.Texture2D, at Vec2, reach Num) Vec4
+{
+	var sum = picture.sample(Vec2(at.x - reach, at.y)) + picture.sample(Vec2(at.x + reach, at.y))
+	sum += picture.sample(Vec2(at.x, at.y - reach)) + picture.sample(Vec2(at.x, at.y + reach))
+	return sum * 0.25
+}
+
+# A function hands the texture it was handed on to another.
+func toned(picture GPU.Texture2D, at Vec2) Num
+{
+	return blurred(picture, at, 0.01).xyz.length().clamp(0.0, 1.0)
+}
+
+module Lit GPU.Shader
+{
+	struct Camera { var me.transform Mat4 }
+	struct Vertex { var me.position Vec3  var me.uv Vec2 }
+	struct Surface { var me.position Vec4  var me.uv Vec2 }
+
+	var camera Camera
+	var albedo GPU.Texture2D
+	var unused GPU.Texture2D
+	var shade GPU.Texture2D
+
+	func vert(vertex Vertex) Surface
+	{
+		var surface Surface
+		surface.position = camera.transform.transform(Vec4(vertex.position, 1.0))
+		surface.uv = vertex.uv
+		return surface
+	}
+
+	# A function of the shader module takes one too.
+	func both(first GPU.Texture2D, second GPU.Texture2D, at Vec2) Vec4
+	{
+		return first.sample(at) * toned(second, at)
+	}
+
+	func frag(surface Surface) Vec4
+	{
+		return both(albedo, shade, surface.uv) + blurred(albedo, surface.uv, 0.02)
+	}
+}
+
+func check(shader GPU.Shader)
+{
+	# A texture a stage only hands to a function is one it reads: `frag` has two, and `unused` is not one.
+	var frag = shader.resources(GPU.Stage.frag)
+	if frag.samplers != 2 { C.Lib.exit(1) }
+	if shader.resources(GPU.Stage.vert).samplers != 0 { C.Lib.exit(2) }
+
+	# In the program a texture has no pixels, and `sample` gives black.
+	if toned(Lit.shade, Vec2(0.5, 0.5)) != 0.0 { C.Lib.exit(3) }
+}
+
+init main()
+{
+	check(Lit)
+}

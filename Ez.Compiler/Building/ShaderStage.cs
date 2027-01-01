@@ -213,6 +213,8 @@ internal sealed class ShaderStage
 		}
 	}
 
+	private bool isHanded = false; // While the type of a parameter that is handed by reference is checked.
+
 	private void checkType(IrFunction function, IrStatement? statement, IrType type, bool isParameter)
 	{
 		switch (type.kind)
@@ -233,13 +235,21 @@ internal sealed class ShaderStage
 					if (!this.fields.ContainsKey(type.name!)) this.fields[type.name!] = this.lowering.structFields(type)!;
 					return;
 				}
+				// A texture is a variable of the shader module, or what a function is handed: the shader language has it nowhere else.
+				if (this.isLibraryType(type, "Texture2D"))
+				{
+					if (!this.isHanded && !isParameter) throw this.refuse(function, statement, "keep a texture in a local, a field or a result: a function takes it as a parameter, and reads it with `sample(at)`");
+					return;
+				}
 				this.addStruct(function, statement, type);
 				return;
 
 			case IrTypeKind.Pointer:
 				if (!isParameter) throw this.refuse(function, statement, "keep a reference to a value in a local or a field");
 				if (type.target!.kind == IrTypeKind.Pointer) throw this.refuse(function, statement, "take a pointer");
+				this.isHanded = true;
 				this.checkType(function, statement, type.target, false);
+				this.isHanded = false;
 				return;
 
 			case IrTypeKind.Weak: throw this.refuse(function, statement, "hold a weak reference");

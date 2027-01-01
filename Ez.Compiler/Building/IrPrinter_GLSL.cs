@@ -176,7 +176,11 @@ internal sealed class IrPrinter_GLSL
 		{
 			case IrTypeKind.Void: writer.Write("void"); break;
 			case IrTypeKind.Pointer: this.writeType(writer, type.target!); break;
-			case IrTypeKind.Struct: writer.Write(this.structName(type)); break;
+			case IrTypeKind.Struct:
+				// A texture a function is handed, which the shader language takes as a parameter too.
+				if (this.stage.isLibraryType(type, "Texture2D")) writer.Write("sampler2D");
+				else writer.Write(this.structName(type));
+				break;
 			default: writer.Write(numberName(type)); break;
 		}
 	}
@@ -593,13 +597,23 @@ internal sealed class IrPrinter_GLSL
 		}
 		var arguments = statement.arguments!;
 		var receiver = arguments[0].kind == IrValueKind.AddressOf ? arguments[0].place : null;
-		if (receiver == null || receiver.kind != IrPlaceKind.Global || arguments.Length < 2)
+
+		// A texture is also read through a parameter: the function was handed a variable of the stage's module.
+		if (intrinsic == ShaderStage.textureSample && arguments.Length >= 2 && arguments[0].kind == IrValueKind.Read)
+		{
+			var handed = arguments[0].place!;
+			if (handed.kind == IrPlaceKind.Local && this.function.parameters.IndexOf(handed.local!) >= 0) receiver = handed;
+		}
+		if (receiver == null || (receiver.kind != IrPlaceKind.Global && receiver.kind != IrPlaceKind.Local) || arguments.Length < 2)
+			throw this.stage.refuse(this.function, statement, $"call `{intrinsic}` on anything but a variable of its own module, or for `sample` a texture the function was handed");
+		var receiverName = receiver.kind == IrPlaceKind.Local ? identifier(receiver.local!.name) : identifier(receiver.symbol!);
+		if (receiver.kind == IrPlaceKind.Local && intrinsic != ShaderStage.textureSample)
 			throw this.stage.refuse(this.function, statement, $"call `{intrinsic}` on anything but a variable of its own module");
 
 		if (intrinsic == ShaderStage.bufferSet)
 		{
 			if (arguments.Length < 3) throw this.stage.refuse(this.function, statement, "call `set` without a record");
-			writer.Write($"{identifier(receiver.symbol!)}[");
+			writer.Write($"{receiverName}[");
 			this.writeValue(writer, arguments[1], false);
 			writer.Write("] = ");
 			if (arguments[2].kind == IrValueKind.AddressOf) this.writePlace(writer, arguments[2].place!);
@@ -617,7 +631,7 @@ internal sealed class IrPrinter_GLSL
 				this.writePlace(writer, statement.place);
 				writer.Write(" = ");
 			}
-			writer.Write($"atomicAdd({identifier(receiver.symbol!)}[");
+			writer.Write($"atomicAdd({receiverName}[");
 			this.writeValue(writer, arguments[1], false);
 			writer.Write("], ");
 			this.writeValue(writer, arguments[2], false);
@@ -632,7 +646,7 @@ internal sealed class IrPrinter_GLSL
 		if (intrinsic == ShaderStage.bufferGet)
 		{
 			this.writePlace(writer, result);
-			writer.Write($" = {identifier(receiver.symbol!)}[");
+			writer.Write($" = {receiverName}[");
 			this.writeValue(writer, arguments[1], false);
 			writer.WriteLine("];");
 			return;
@@ -641,12 +655,12 @@ internal sealed class IrPrinter_GLSL
 		if (this.stage.shaderName(arguments[1].type) != null && this.stage.shaderName(result.type) != null)
 		{
 			this.writePlace(writer, result);
-			writer.Write($" = texture({identifier(receiver.symbol!)}, ");
+			writer.Write($" = texture({receiverName}, ");
 			this.writeValue(writer, arguments[1], false);
 			writer.WriteLine(");");
 			return;
 		}
-		writer.Write($"{{ vec4 ez_sample = texture({identifier(receiver.symbol!)}, vec2((");
+		writer.Write($"{{ vec4 ez_sample = texture({receiverName}, vec2((");
 		this.writeValue(writer, arguments[1], false);
 		writer.Write(")._x, (");
 		this.writeValue(writer, arguments[1], false);
