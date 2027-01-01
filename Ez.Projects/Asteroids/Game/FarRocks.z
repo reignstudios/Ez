@@ -1,0 +1,92 @@
+using Rain
+using Rain.Graphics
+using Ez.Math
+
+# The rocks of the farthest level of detail: each is a square with a picture of the rock model, out of an
+# atlas that shows the model from every side (`Rain.Graphics.Impostor`). The atlas is drawn by the game
+# itself, in its first frame, with the model and the textures the near rocks are drawn with.
+#
+# The compute stage of the rocks already sorts the rocks in view by their level, so this draws the list
+# of one level, with the number the GPU counted.
+
+def level UInt32 = 2                # The level of detail that is drawn as pictures: the farthest.
+def views UInt32 = 12               # The atlas shows the model from 12 by 12 sides,
+def cellPixels UInt32 = 96          # each in a picture this many pixels wide and high.
+def modelReach Num = 1.11           # No point of the rock model is further from its middle than this.
+
+# Uniform 0 of the vertex stage of `Shaders.FarRock`.
+struct View
+{
+	var me.transform Mat4           # From the world to the screen.
+	var me.camera Vec4              # Where the camera is. `w`: how far the model reaches from its middle, for a rock of size 1.
+	var me.field Vec4               # `x`: the views along a side of the atlas. `y`: half the width of a square, for a rock of size 1.
+	                                # `z`: where the records start in `instances`. `w`: how strongly their kind colors the rocks.
+}
+
+piece Far
+{
+	var me.impostor Impostor
+	var me.bakePipe RenderPipe
+	var me.pipeline GraphicsPipeline
+	
+	init()
+	{
+		me.impostor = Impostor(views, cellPixels, modelReach)
+		me.bakePipe = RenderPipe(Game.Shaders.RockBake, me.impostor.colors)
+		me.pipeline = createPipeline()
+	}
+	
+	# Draws the atlas: the model from every side, its colors and then its normals. `material` holds the
+	# textures of the rock, as the near rocks read them.
+	func me.bake(step RenderStep, rock Mesh3D, material Material)
+	{
+		for what = UInt32.countTo(2) {
+			var pass = me.impostor.begin(step, me.bakePipe, what == 1)
+			
+			var slot UInt32 = 0
+			for texture = material.textures.each() {
+				material.sampler.bindTo(pass, slot, texture)
+				slot += 1
+			}
+			
+			for view = UInt32.countTo(me.impostor.count()) {
+				me.impostor.aim(pass, view)
+				useMesh(step, pass, rock, me.impostor.view(view), Vec4(1, 1, 1, 1), Mat4.identity, what)
+				SDL.drawGPUIndexedPrimitives(pass.renderPass, rock.indexCount, 1, 0, 0, 0)
+			}
+			pass.end()
+		}
+		me.impostor.finish(step)
+	}
+	
+	# Draws the far rocks, in the pass to the window. `rocks` holds their records from `first` on, and
+	# draw `level` of `draws` how many there are. The light and the shadows are uniform 0 and 1 of the
+	# fragment stage, and the shadow maps and the sky texture 2 and 3, as the pass has them for `Shaders.Ship`.
+	# The pipe of the pass and its textures 0 and 1 are others afterwards.
+	func me.draw(step RenderStep, pass RenderPass, transform Mat4, camera Vec3, rocks Buffer, first UInt32, strength Num, draws IndirectDraw)
+	{
+		var view View
+		view.transform = transform
+		view.camera = Vec4(camera, modelReach)
+		view.field = Vec4(Num::views, me.impostor.reach, Num::first, strength)
+		
+		SDL.bindGPUGraphicsPipeline(pass.renderPass, me.pipeline.gpu)
+		rocks.bindTo(pass, 0)
+		me.impostor.bindTo(pass, 0)
+		SDL.pushGPUVertexUniformData(step.commandBuffer, 0, view, UInt32::View.memSize)
+		draws.drawPlain(pass, level)
+	}
+}
+
+# For the window and its depth. Both sides of a square are drawn, and where the picture has no rock the
+# shader draws nothing.
+func createPipeline() out GraphicsPipeline
+{
+	var shaders = MeshShader(Game.Shaders.FarRock)
+	var target = SDL.GPUColorTargetDescription(SDL.getGPUSwapchainTextureFormat(Rain.context.device, Rain.context.window))
+	var targets = SDL.GPUGraphicsPipelineTargetInfo(1, target, depthFormatOf3D(), true)
+	var raster = SDL.GPURasterizerState(SDL.GPUFillMode.fill, SDL.GPUCullMode.none)
+	var depth = SDL.GPUDepthStencilState(SDL.GPUCompareOp.less, true, true, false)
+	var info = SDL.GPUGraphicsPipelineCreateInfo(shaders.vertexShader.gpuShader, shaders.fragmentShader.gpuShader, raster, depth, targets)
+	return GraphicsPipeline(info)
+}

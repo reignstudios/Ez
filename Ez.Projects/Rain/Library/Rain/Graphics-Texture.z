@@ -45,6 +45,15 @@ object Texture @needs(Context)
 		me(describeTarget(width, height, colorFormatOfTarget(), SDL.gpu_textureusage_color_target))
 	}
 	
+	# The same with `levels` levels: the pass draws into the largest, and `RenderTarget.makeLevels` makes
+	# the smaller ones from it, for a shader that reads the texture small.
+	init color(width UInt32, height UInt32, levels UInt32)
+	{
+		var info = describeTarget(width, height, colorFormatOfTarget(), SDL.gpu_textureusage_color_target)
+		info.num_levels = levels
+		me(info)
+	}
+	
 	# An empty texture that a pass draws its depth into, and that a shader reads: a shadow map.
 	# A shader finds the depth, from 0 at the near plane to 1 at the far one, in `x` of what it samples.
 	init depth(width UInt32, height UInt32)

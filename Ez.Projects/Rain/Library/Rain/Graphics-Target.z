@@ -31,6 +31,16 @@ object RenderTarget
 		me.depth = Texture.depth(width, height)
 	}
 
+	# The same, with `levels` levels of the colors: what is drawn once and then read small, as an atlas of
+	# pictures. A pass draws into the largest level, and `makeLevels` makes the smaller ones from it.
+	init(width UInt32, height UInt32, levels UInt32)
+	{
+		me.width = width
+		me.height = height
+		me.color = Texture.color(width, height, levels)
+		me.depth = Texture.depth(width, height)
+	}
+
 	# Colors alone: for a 2D pipe, or one that needs no depth.
 	init color(width UInt32, height UInt32)
 	{
@@ -60,6 +70,14 @@ object RenderTarget
 	{
 		if me.depth != nil { return me.depth.gpu }
 		return nil
+	}
+
+	# Makes the smaller levels of the colors from what was drawn. After the pass that drew has ended.
+	func me.makeLevels(step RenderStep)
+	{
+		var texture = me.colorTexture()
+		if !texture { fault Problem("A render target without colors has no levels to make.") }
+		SDL.generateMipmapsForGPUTexture(step.commandBuffer, texture)
 	}
 
 	# Binds the colors that were drawn as texture `slot` of the fragment stage of another pass.

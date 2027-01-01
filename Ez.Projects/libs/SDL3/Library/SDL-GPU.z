@@ -833,6 +833,7 @@ func bindGPUVertexBuffers(render_pass GPURenderPass*, first_slot UInt32, binding
 func bindGPUIndexBuffer(render_pass GPURenderPass*, binding const GPUBufferBinding*, index_element_size GPUIndexElementSize) @C("SDL_BindGPUIndexBuffer")
 func drawGPUPrimitives(render_pass GPURenderPass*, num_vertices UInt32, num_instances UInt32, first_vertex UInt32, first_instance UInt32) @C("SDL_DrawGPUPrimitives")
 func drawGPUIndexedPrimitives(render_pass GPURenderPass*, num_indices UInt32, num_instances UInt32, first_index UInt32, vertex_offset Int32, first_instance UInt32) @C("SDL_DrawGPUIndexedPrimitives")
+func drawGPUPrimitivesIndirect(render_pass GPURenderPass*, buffer GPUBuffer*, offset UInt32, draw_count UInt32) @C("SDL_DrawGPUPrimitivesIndirect")
 func drawGPUIndexedPrimitivesIndirect(render_pass GPURenderPass*, buffer GPUBuffer*, offset UInt32, draw_count UInt32) @C("SDL_DrawGPUIndexedPrimitivesIndirect")
 
 func acquireGPUCommandBuffer(device GPUDevice*) GPUCommandBuffer* @C("SDL_AcquireGPUCommandBuffer")

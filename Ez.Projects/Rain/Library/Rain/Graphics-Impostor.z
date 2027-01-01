@@ -1,0 +1,181 @@
+using Ez.Math
+
+# An impostor: a model drawn once from every side into an atlas of small pictures, so that far away a
+# square with the fitting picture stands in for the model.
+#
+#	var far = Impostor(12, 96, 1.2)                     # 12 by 12 views of 96 pixels, of a model that reaches 1.2.
+#	var bakePipe = RenderPipe(Shaders.RockBake, far.colors)
+#
+#	if !far.baked {                                     # Once, in a frame, before the pass to the window.
+#		for what = UInt32.countTo(2) {                  # The colors, then the normals.
+#			var pass = far.begin(step, bakePipe, what == 1)
+#			for view = UInt32.countTo(far.count()) {
+#				far.aim(pass, view)                     # The model, drawn with `far.view(view)` as all of its
+#				...                                     # transform. The shader writes the color with 1 in `w`,
+#			}                                           # or the normal in the model's own space, as
+#			pass.end()                                  # `normal * 0.5 + 0.5`, with 1 in `w`.
+#		}
+#		far.finish(step)
+#	}
+#	...
+#	far.bindTo(pass, 0)                                 # The colors as texture 0 and the normals as texture 1.
+#
+# The views are laid out as an octahedron folded flat (`octaWay`), the way to the camera of each view at
+# the middle of its cell. The shader that draws the squares asks the functions below which cell shows the
+# model from where the camera is, and how the square of that cell stands.
+#
+# A view has no perspective, and the picture is flat: it is right from the middle of its cell, and for a
+# thing that is small on the screen.
+
+# --- For a shader, and for the program ---
+
+# -1 or 1: the side of zero a number is on.
+func octaSide(value Num) Num
+{
+	if value < 0.0 { return -1.0 }
+	return 1.0
+}
+
+# The way a place of the square stands for, each of `at` from 0 to 1: the middle is up (+y), the corners
+# are down, and the middles of the edges are level. One long.
+func octaWay(at Vec2) Vec3
+{
+	var x = at.x * 2.0 - 1.0
+	var z = at.y * 2.0 - 1.0
+	var y = 1.0 - x.abs() - z.abs()
+	if y < 0.0 {
+		var folded = octaSide(x) * (1.0 - z.abs())
+		z = octaSide(z) * (1.0 - x.abs())
+		x = folded
+	}
+	var way = Vec3(x, y, z)
+	return way * (1.0 / way.length())
+}
+
+# The other way round: the place of the square that stands for a way, of any length.
+func octaPlace(way Vec3) Vec2
+{
+	var sum = (way.x.abs() + way.y.abs() + way.z.abs()).max(0.000001)
+	var x = way.x / sum
+	var z = way.z / sum
+	if way.y < 0.0 {
+		var folded = octaSide(x) * (1.0 - z.abs())
+		z = octaSide(z) * (1.0 - x.abs())
+		x = folded
+	}
+	return Vec2(x * 0.5 + 0.5, z * 0.5 + 0.5)
+}
+
+# The cell of the atlas that shows a model from `way`: the way from the model to the camera, in the
+# model's own space. `views` is how many cells the atlas has along a side. Both numbers are whole.
+func impostorCell(way Vec3, views Num) Vec2
+{
+	var place = octaPlace(way) * views
+	return Vec2(place.x.floor().clamp(0.0, views - 1.0), place.y.floor().clamp(0.0, views - 1.0))
+}
+
+# The way to the camera a cell was drawn from.
+func impostorWay(cell Vec2, views Num) Vec3
+{
+	return octaWay(Vec2((cell.x + 0.5) / views, (cell.y + 0.5) / views))
+}
+
+# What is to the right in the picture of a cell drawn from `way`. What is up is `way.cross(right)`.
+func impostorRight(way Vec3) Vec3
+{
+	var above = Vec3(0.0, 1.0, 0.0)
+	if way.y.abs() > 0.999 { above = Vec3(0.0, 0.0, 1.0) }
+	var right = above.cross(way)
+	return right * (1.0 / right.length())
+}
+
+# Where in the atlas a corner of the square of a cell reads: `corner` is -1 or 1 each way, to the right and up.
+func impostorAt(cell Vec2, corner Vec2, views Num) Vec2
+{
+	return Vec2((cell.x + corner.x * 0.5 + 0.5) / views, (cell.y + 0.5 - corner.y * 0.5) / views)
+}
+
+# --- For the program ---
+
+object Impostor @needs(Context)
+{
+	var me.colors RenderTarget          # The color of the model in each view. `w` is how much of a pixel it covers,
+	var me.normals RenderTarget         # and the colors and normals are read divided by it.
+	var me.sampler Sampler
+	var me.views UInt32                 # Along a side of the atlas.
+	var me.cell UInt32                  # The pixels of a view, along a side.
+	var me.reach Num                    # Half the width of what a view shows, and so of the square that is drawn.
+	var me.baked Bool                   # Whether `finish` was called: the atlas is drawn.
+	
+	def levels UInt32 = 3               # Of the atlas. A cell is to be divisible by 4.
+	def margin Num = 1.1                # A view shows this much more than the model reaches, so a cell does not bleed into the next.
+	
+	# `views` by `views` pictures of `cell` by `cell` pixels, of a model no point of which is further
+	# than `modelReach` from its middle.
+	init(views UInt32, cell UInt32, modelReach Num)
+	{
+		me.views = views
+		me.cell = cell
+		me.reach = modelReach * margin
+		me.baked = false
+		me.colors = RenderTarget(views * cell, views * cell, levels)
+		me.normals = RenderTarget(views * cell, views * cell, levels)
+		me.sampler = Sampler(Sampler.Filter.linear, Sampler.Edge.clamp) !? { fault Problem("Could not make the sampler of an impostor: `SDL.getError()`") }
+	}
+	
+	# How many views there are.
+	func me.count() UInt32 { return me.views * me.views }
+	
+	# What takes a point of the model to the picture of view `index`: all of the transform the model is
+	# drawn with into the atlas.
+	func me.view(index UInt32) Mat4
+	{
+		var cell = Vec2(Num::(index % me.views), Num::(index / me.views))
+		var way = impostorWay(cell, Num::me.views)
+		var right = impostorRight(way)
+		var up = way.cross(right)
+		var wide = 1.0 / me.reach
+		var deep = -0.5 / me.reach
+		return Mat4(
+			Vec4(right.x * wide, up.x * wide, way.x * deep, 0),
+			Vec4(right.y * wide, up.y * wide, way.y * deep, 0),
+			Vec4(right.z * wide, up.z * wide, way.z * deep, 0),
+			Vec4(0, 0, 0.5, 1))
+	}
+	
+	# Begins the pass that draws every view of the colors, or of the normals, with a pipe that was made
+	# for `colors`. The caller aims at each view, draws the model, and ends the pass.
+	func me.begin(step RenderStep, pipe RenderPipe, normals Bool) out RenderPass
+	{
+		if normals { step.begin(me.normals, true, true) }
+		else { step.begin(me.colors, true, true) }
+		out pass = RenderPass(pipe, step)
+		return pass
+	}
+	
+	# What is drawn next in the pass goes to the cell of view `index`.
+	func me.aim(pass RenderPass, index UInt32)
+	{
+		var x = (index % me.views) * me.cell
+		var y = (index / me.views) * me.cell
+		var viewport = SDL.GPUViewport(x, y, me.cell, me.cell)
+		var scissor = SDL.Rect(C.Int::x, C.Int::y, C.Int::me.cell, C.Int::me.cell)
+		SDL.setGPUViewport(pass.renderPass, viewport)
+		SDL.setGPUScissor(pass.renderPass, scissor)
+	}
+	
+	# After both passes: makes the smaller levels of the atlas.
+	func me.finish(step RenderStep)
+	{
+		me.colors.makeLevels(step)
+		me.normals.makeLevels(step)
+		me.baked = true
+	}
+	
+	# The colors as texture `slot` of the fragment stage of a pass, and the normals as the next.
+	func me.bindTo(pass RenderPass, slot UInt32)
+	{
+		me.colors.bindColorTo(pass, slot, me.sampler)
+		me.normals.bindColorTo(pass, slot + 1, me.sampler)
+	}
+}

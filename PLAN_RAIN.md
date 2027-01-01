@@ -5,6 +5,7 @@ Written 2027-01-01, with Philip. The Asteroids game (`Ez.Projects/Asteroids/PLAN
 ## Where Rain stands
 
 - **Drawing**: passes to the window, with depth, and since 2027-01-01 into a `RenderTarget` (colors, depth, or both), which a shader of a later pass reads. Meshes, instance buffers, compute stages that cull and sort, indirect draws, shaders written in Ez.
+- **Impostors**: `Impostor` bakes a model from every side into an atlas, and Asteroids draws its far rocks from it, since 2027-01-01.
 - **Sky**: `Sky` draws six pictures as a cube behind everything, since 2027-01-01, in Asteroids.
 - **Light**: one sun and fog, from `SceneLight` of Rain, the same for every shader. Shadows from `SunShadows`, four maps fitted to the camera's view, in `Examples/Shadows` and in Asteroids.
 - **Models**: `Mesh3D` from Assimp files. `Examples/Animation` reads bones and animation and prints them; nothing draws a skinned mesh.
@@ -93,8 +94,8 @@ Left open, and found on the way:
 
 After A1. In this order:
 
-1. The bake as a tool: a mesh in, atlases out, as files beside the mesh. Run by the build, so it is automatic for every rock model.
-2. The impostor shader, and far rocks drawn as impostors: one more level in the compute stage that already sorts rocks by size on screen.
+1. **Built 2027-01-01, by the program in place of a tool** (see the approach below). `Impostor` in Rain (`Graphics-Impostor.z`) holds two atlases, the colors and the normals of a model from 12 by 12 sides, with smaller levels, and says how each view stands; the program draws the model into them in its first frame. The bake as files beside the mesh, run by the build, is still open.
+2. **Built 2027-01-01.** The rocks of the farthest level of detail in Asteroids are a square each (`Game/FarRocks.z`, `Shaders.FarRock`, `Shaders.RockBake`), lit, shaded and fogged by Rain as the near rocks are. The level was there already, so the compute stage is unchanged.
 3. Clusters: a group of far rocks baked as one, from the clumps the field's noise makes.
 4. Impostor surfaces, once there is terrain to put them on.
 
@@ -106,6 +107,8 @@ After A1. In this order:
 - **The draw**: one square of two triangles for each rock, without a mesh, as the dust is drawn. The vertex stage turns the way to the camera into the rock's own space (a rock is turned), picks the nearest cell, and stands the square up as the camera of that cell stood, turned as the rock is. The fragment stage reads the two atlases there, throws away what the model did not cover, turns the normal back into the world, and asks Rain for the light, the shadow and the fog as every shader does.
 - **Where**: the rocks of the farthest level of detail, which the compute stage already sorts into a list of their own.
 - **Left for later**: blending the three nearest cells, so a rock does not snap from one view to the next as it turns (it is small on screen at that distance); depth in the atlas, for a picture that is right where two rocks meet; smaller levels of the atlas.
+
+Left open after 1 and 2: the picture snaps from one view to the next as a rock turns, with no blend of the nearest three; the square is flat, through the middle of the rock, so two far rocks that touch cut each other along a straight line; the light is asked about a point on a ball round the rock, not on its true surface; far rocks still throw their shadow as models; a view holds the rock model alone, with one reach given by hand (`FarRocks.modelReach`), since a `Mesh3D` does not know how far it reaches.
 
 ### E. Skinned meshes and active ragdolls
 
@@ -145,6 +148,6 @@ What it will need first: the scene drawn into a target and shown by a pass of it
 
 Suggested: **A1 and A2 first**, since D, F and good-looking E all build on them, and shadows are the most visible gain for what the game already draws. **B next**, as a short break between two large pieces; it makes the demo feel finished for little work. Then **A3 to A5**, then **C**, then **D**, **E** and **F** in the order Philip wants the long-term goals.
 
-**2027-01-01: A, B and C are built.** **G is built too.** Next suggested: **D**, **E** and **F** in the order Philip chooses. **H** waits.
+**2027-01-01: A, B and C are built.** **G is built too, and D as far as its steps 1 and 2.** Next suggested: the rest of **D** (clusters), **E** and **F** in the order Philip chooses. **H** waits.
 
 C is last of the near ones because it is mostly putting together what exists, and its third step (health and gems on screen) is worth more once sound and shadows are in.

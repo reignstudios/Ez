@@ -89,6 +89,16 @@ module Ship Ez.GPU.Shader
 		return Vec3(c.z * b.x - s.z * b.y, s.z * b.x + c.z * b.y, b.z)
 	}
 
+	# Turns `v` back: what `turn` made of it, to what it was.
+	func unturn(v Vec3, by Vec3) Vec3
+	{
+		var c = Vec3(by.x.cos(), by.y.cos(), by.z.cos())
+		var s = Vec3(by.x.sin(), by.y.sin(), by.z.sin())
+		var a = Vec3(c.z * v.x + s.z * v.y, c.z * v.y - s.z * v.x, v.z)
+		var b = Vec3(c.y * a.x - s.y * a.z, a.y, c.y * a.z + s.y * a.x)
+		return Vec3(b.x, c.x * b.y + s.x * b.z, c.x * b.z - s.x * b.y)
+	}
+
 	# A corner of a cube of 36 vertices, from the number of the vertex: six to a face, two faces to an axis.
 	func cubeCorner(vertex Int32) Vec3
 	{
@@ -222,6 +232,145 @@ module Ship Ez.GPU.Shader
 		var shaded = Rain.Graphics.sunLit(light, base, normal, reaching)
 		if surface.mode == 4 { shaded = base }
 		return Vec4(Rain.Graphics.foggedToSky(light, sky, shaded, surface.world), surface.color.w)
+	}
+}
+
+# Draws the rock model into the atlas of its impostor ('FarRocks.z'): its color as the light does not
+# change it, or its normal in the model's own space.
+module RockBake Ez.GPU.Shader
+{
+	struct Surface
+	{
+		var me.position Vec4
+		var me.normal Vec3
+		var me.uv Vec2
+		var me.tangent Vec4
+		var me.mode Int32
+	}
+
+	# `mesh.transform` is the model to the picture of a view. `mesh.field.x` is 0 for the colors and 1 for the normals.
+	var mesh MeshUniforms
+	var albedo Ez.GPU.Texture2D
+	var normalMap Ez.GPU.Texture2D
+
+	func vert(vertex Ship.Vertex) Surface
+	{
+		var surface Surface
+		surface.position = mesh.transform.transform(Vec4(vertex.position, 1.0))
+		surface.normal = vertex.normal
+		surface.uv = vertex.uv
+		surface.tangent = vertex.tangent
+		surface.mode = Int32::mesh.field.x
+		return surface
+	}
+
+	func frag(surface Surface) Vec4
+	{
+		if surface.mode == 0 { return Vec4(albedo.sample(surface.uv).xyz, 1.0) }
+
+		var normal = Ship.unit(surface.normal)
+		var tangent = surface.tangent.xyz - normal * surface.tangent.xyz.dot(normal)
+		if tangent.dot() > 0.000001
+		{
+			tangent = Ship.unit(tangent)
+			var bitangent = normal.cross(tangent) * surface.tangent.w
+			var mapped = normalMap.sample(surface.uv).xyz * 2.0 - 1.0
+			normal = Ship.unit(tangent * mapped.x + bitangent * mapped.y + normal * mapped.z)
+		}
+		return Vec4(normal * 0.5 + 0.5, 1.0)
+	}
+}
+
+# Draws the far rocks: a square for each, with the picture of the rock from where the camera is, out of
+# the atlas of its impostor. Six vertices a rock, without a mesh.
+module FarRock Ez.GPU.Shader
+{
+	struct Surface
+	{
+		var me.position Vec4
+		var me.color Vec4
+		var me.world Vec3
+		var me.uv Vec2
+		var me.axisX Vec3           # The rock's own x, y and z in the world: what turns a normal of the atlas.
+		var me.axisY Vec3
+		var me.axisZ Vec3
+		var me.toward Vec4          # The way the picture was taken from, in the world, as long as the rock's size. `w`: how far the model reaches.
+		var me.offset Vec2          # Where on the square this is, from its middle, for a rock of size 1.
+	}
+
+	var view FarRocks.View
+	var light Rain.Graphics.SceneLight              # Uniform 0 of the fragment stage, as in `Ship`,
+	var sun Rain.Graphics.SunShadowUniforms         # and uniform 1.
+	var instances Ez.GPU.Buffer<Instance>
+	var colors Ez.GPU.Texture2D                     # Texture 0 and 1: the atlas.
+	var normals Ez.GPU.Texture2D
+	var shadowMap Ez.GPU.Texture2D                  # Texture 2 and 3, as in `Ship`.
+	var sky Ez.GPU.TextureCube
+
+	func vert(index Ez.GPU.VertexIndex) Surface
+	{
+		# Two triangles: corners 0 1 2 and 0 2 3 of a square.
+		var corner = Vec2(-1.0, -1.0)
+		if index.vertex == 1 or index.vertex == 2 or index.vertex == 4 { corner.x = 1.0 }
+		if index.vertex == 2 or index.vertex == 4 or index.vertex == 5 { corner.y = 1.0 }
+
+		var surface Surface
+		surface.position = Vec4(2.0, 2.0, 2.0, 1.0)
+		surface.color = Vec4(0.0, 0.0, 0.0, 0.0)
+		surface.world = Vec3(0.0, 0.0, 0.0)
+		surface.uv = Vec2(0.0, 0.0)
+		surface.axisX = Vec3(1.0, 0.0, 0.0)
+		surface.axisY = Vec3(0.0, 1.0, 0.0)
+		surface.axisZ = Vec3(0.0, 0.0, 1.0)
+		surface.toward = Vec4(0.0, 0.0, 0.0, 0.0)
+		surface.offset = Vec2(0.0, 0.0)
+
+		var instance = instances.get(index.instance + Int32::view.field.z)
+		var scale = instance.positionScale.w
+		if scale <= 0.0 { return surface }
+
+		# The picture that shows the rock from where the camera is, as the rock is turned.
+		var by = instance.rotation.xyz
+		var views = view.field.x
+		var toCamera = Ship.unturn(view.camera.xyz - instance.positionScale.xyz, by)
+		var cell = Rain.Graphics.impostorCell(toCamera, views)
+		var way = Rain.Graphics.impostorWay(cell, views)
+		var right = Rain.Graphics.impostorRight(way)
+		var up = way.cross(right)
+
+		# The square stands as the picture was taken, through the middle of the rock.
+		var offset = (right * corner.x + up * corner.y) * view.field.y
+		surface.world = Ship.turn(offset, by) * scale + instance.positionScale.xyz
+		surface.position = view.transform.transform(Vec4(surface.world, 1.0))
+		surface.uv = Rain.Graphics.impostorAt(cell, corner, views)
+		surface.color = Vec4(Ship.kindTint(instance.rotation.w, view.field.w), 1.0)
+		surface.axisX = Ship.turn(Vec3(1.0, 0.0, 0.0), by)
+		surface.axisY = Ship.turn(Vec3(0.0, 1.0, 0.0), by)
+		surface.axisZ = Ship.turn(Vec3(0.0, 0.0, 1.0), by)
+		surface.toward = Vec4(Ship.turn(way, by) * scale, view.camera.w)
+		surface.offset = corner * view.field.y
+		return surface
+	}
+
+	func frag(surface Surface) Vec4
+	{
+		# `w` is how much of the pixel the rock covers, and the color is read as that much of itself.
+		var color = colors.sample(surface.uv)
+		if color.w < 0.5 { Ez.GPU.discard() }
+
+		var read = normals.sample(surface.uv)
+		var own = read.xyz * (1.0 / read.w.max(0.01)) * 2.0 - 1.0
+		var normal = Ship.unit(surface.axisX * own.x + surface.axisY * own.y + surface.axisZ * own.z)
+		var base = color.xyz * (1.0 / color.w) * surface.color.xyz
+
+		# The square goes through the middle of the rock, where the rock itself shades it. The light is
+		# asked about a point on a ball as large as the model instead: about where the rock's surface is.
+		var lift = (surface.toward.w * surface.toward.w - surface.offset.dot()).max(0.0).sqrt()
+		var world = surface.world + surface.toward.xyz * lift
+
+		var reaching = Rain.Graphics.sunReaching(sun, shadowMap, world, normal)
+		var shaded = Rain.Graphics.sunLit(light, base, normal, reaching)
+		return Vec4(Rain.Graphics.foggedToSky(light, sky, shaded, world), 1.0)
 	}
 }
 

@@ -20,6 +20,7 @@ var sparks SmokeTrail.Trail             # What a weak point leaves when it is de
 var shadows SunShadows                  # The shadows of the sun: four maps, for what the camera sees up to `shadowReach`.
 var shadowPipe RenderPipe               # Draws into them.
 var sky Sky                             # Stars and a nebula, behind everything.
+var farRocks FarRocks.Far               # The rocks of the farthest level of detail: a picture each.
 var flatPipe RenderPipe                 # Draws the menu and what is shown while flying, over the world.
 var gui GUI.Resources
 def fogStart Num = 200                  # The dark of space begins to take a thing this far from the camera,
@@ -62,6 +63,7 @@ init main()
 	sparks = SmokeTrail.Trail(Shaders.RockDust, 512)
 	
 	sky = Sky("Media/Sky/Space_", ".png")
+	farRocks = FarRocks.Far()
 	flatPipe = RenderPipe.flat(Rain.Graphics.Shaders.Sprite)
 	gui = GUI.Resources() !? fatal "GUI resources failed"
 	
@@ -241,7 +243,16 @@ func flightLoop()
 		rockBatch.begin()
 		Rocks.submit(rockBatch)
 		rockBatch.upload(step)
-		rockDraw.upload(step, rock.indexCount, 0) # Every level draws the one model for now. The compute stage counts.
+		# The near levels draw the one model for now, and the farthest a square of six vertices for each
+		# rock. The compute stage counts how many rocks each has.
+		for level = UInt32.countTo(Rocks.levels) {
+			if level == FarRocks.level { rockDraw.set(level, 6, 0) }
+			else { rockDraw.set(level, rock.indexCount, 0) }
+		}
+		rockDraw.upload(step)
+		
+		# The pictures of the far rocks are drawn once, in the first frame.
+		if !farRocks.impostor.baked { farRocks.bake(step, rock, material) }
 		
 		var aspRatio =
 			Num::step.width /
@@ -391,10 +402,11 @@ func flightLoop()
 			}
 		}
 		
-		# A draw for each level of detail. Each will have a model and a material of its own; until then
-		# the far levels show the color of a rock's kind more strongly, so the levels can be seen.
+		# A draw for each level of detail that is a model. Each will have a model and a material of its own;
+		# until then the far levels show the color of a rock's kind more strongly, so the levels can be seen.
 		rockVisible.bindTo(pass, 0)
 		for level = UInt32.countTo(Rocks.levels) {
+			if level == FarRocks.level { continue }
 			var strength = Rocks.levelTint(level)
 			useMesh(step, pass, rock, viewProjection, Vec4(1, 1, 1, 1), shipModel, Vec4(1, 0, Num::(level * rockRoom), strength))
 			rockDraw.draw(pass, level)
@@ -416,6 +428,9 @@ func flightLoop()
 		drawParticles(step, pass, smoke, viewProjection, Vec4(1, 1, 1, 1), 0.3)
 		drawParticles(step, pass, debris, viewProjection, Vec4(1, 1, 1, 1), 1.5)
 		drawParticles(step, pass, sparks, viewProjection, Vec4(1, 0.85, 0.2, 1), 0.45)
+		
+		# The rocks of the farthest level, as pictures. Last of what is solid: it draws with a pipe of its own.
+		farRocks.draw(step, pass, viewProjection, flight.camera, rockVisible, FarRocks.level * rockRoom, Rocks.levelTint(FarRocks.level), rockDraw)
 		
 		# The sky fills what nothing solid covers, before the dust, which is see-through.
 		sky.draw(step, pass, view, projection)

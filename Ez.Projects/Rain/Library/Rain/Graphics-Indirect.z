@@ -93,4 +93,11 @@ piece IndirectDraw @needs(Context)
 	{
 		SDL.drawGPUIndexedPrimitivesIndirect(pass.renderPass, me.buffer.gpu, which * byteSize, 1)
 	}
+	
+	# Draw `which` without a mesh: its shader makes the vertices from their numbers, as one that draws a
+	# square for each copy. What `set` gave as the number of indices is the number of vertices.
+	func me.drawPlain(pass RenderPass, which UInt32)
+	{
+		SDL.drawGPUPrimitivesIndirect(pass.renderPass, me.buffer.gpu, which * byteSize, 1)
+	}
 }
