@@ -13,6 +13,7 @@ var crateMesh Mesh3D
 var rockRoom UInt32 = 0                         # How many rocks the two buffers above have room for.
 var rockDraw IndirectDraw                       # A draw for each level, with how many rocks it has, counted on the GPU.
 var dust DustField.Dust
+var laserLights LaserLights.Lights     # The light of the shots, added to what the sun lit.
 var smoke SmokeTrail.Trail
 var lasers SmokeTrail.Trail
 var pirateLasers SmokeTrail.Trail
@@ -91,6 +92,7 @@ init main()
 	shadowPipe = RenderPipe(Shaders.Shadow, shadows.target)
 	
 	dust = DustField.Dust()
+	laserLights = LaserLights.Lights()
 	smoke = SmokeTrail.Trail(Shaders.Smoke, SmokeTrail.smokeCount)
 	lasers = SmokeTrail.Trail(Shaders.Lasers, Laser.capacity)
 	pirateLasers = SmokeTrail.Trail(Shaders.Lasers, Laser.capacity)
@@ -108,6 +110,7 @@ init main()
 	for argument = arguments.each() {
 		if word == "-reach" { contactReach = Num::C.Lib.atof(argument) }
 		if word == "-thick" { contactThick = Num::C.Lib.atof(argument) }
+		if word == "-fog" { LaserLights.setFog(Num::C.Lib.atof(argument)) }
 		word = argument
 		if argument == "-showcontact" { contactAlone = true }
 		if argument == "-play" { Menu.skipTitle() }
@@ -120,6 +123,8 @@ init main()
 		if argument == "-dummylog" { Dummy.report() }
 		if argument == "-nocontact" { contactShown = false }
 		if argument == "-shoot" { shootDummy = true }
+		if argument == "-nolights" { LaserLights.hide() }
+		if argument == "-fire" { Player.fireAlways() }
 	}
 	
 	Sounds.open()
@@ -544,6 +549,14 @@ func flightLoop()
 		shadows.bindTo(lit, 5)
 		sky.bindTo(lit, 6)
 		SDL.drawGPUPrimitives(lit.renderPass, 3, 1, 0, 0)
+		
+		# The light of the shots, added to that of the sun.
+		seen.pushTo(step, 0)
+		surfaces.bindColorTo(lit, 0, nearest)
+		surfaces.bindShapeTo(lit, 1, nearest)
+		surfaces.bindDepthTo(lit, 2, nearest)
+		laserLights.draw(step.commandBuffer, lit.renderPass, lasers.instances.gpu, viewProjection, right, up, Vec3(0.2, 1, 0.25))
+		laserLights.draw(step.commandBuffer, lit.renderPass, pirateLasers.instances.gpu, viewProjection, right, up, Vec3(1, 0.25, 0.12))
 		
 		# The sky fills what nothing solid covers, before the dust, which is see-through.
 		sky.draw(step, lit, view, projection)

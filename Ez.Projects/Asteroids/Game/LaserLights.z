@@ -1,0 +1,81 @@
+# The light of the shots: each lights what is near it, in its own color.
+#
+# A shot is a small light with a short reach, and there are hundreds. The world is drawn into surfaces and
+# lit from them ('Shaders.Lit'), so a light needs no list and no grid: for each shot a square is drawn over
+# the part of the window its light can get to, and each pixel of the square adds what the light gives the
+# surface that is seen there (`Shaders.LaserLight`). What it costs goes by how much of the window the
+# lights cover, not by how many there are. The shots are read from the buffer the GPU keeps them in.
+#
+# The fog a shot flies through glows round it, in the same draw: what is between the camera and the surface
+# the pixel sees. The sum of the light along that way has a closed form, so no pixel walks through the fog.
+#
+# A shot throws no shadow.
+
+struct Draw
+{
+	var me.projection Mat4
+	var me.right Vec4
+	var me.up Vec4
+	var me.color Vec4       # The color of the light, as strong as it is. `w`: how far it gets.
+	var me.fog Vec4         # `x`: how much of the light the fog throws to the camera, 0 for no fog.
+}
+
+var reach Num = 9           # How far the light of a shot gets,
+var strength Num = 3        # and how strong it is right at the shot.
+var fog Num = 0.04          # How much of its light the fog it flies through throws to the camera (`Game -fog 0.1`), 0 for none.
+var shown Bool = true       # `Game -nolights` (`hide`).
+
+piece Lights
+{
+	var me.graphics GraphicsPipeline
+	
+	init()
+	{
+		me.graphics = createGraphics()
+	}
+	
+	# In the pass that lights the window, after the light of the sun: the lights of one pool of shots.
+	# The surfaces and how the camera looks are bound by the program: textures 0 to 2 of the fragment stage
+	# (colors, shapes, depths) and its uniform 0 (`SurfaceView`).
+	func me.draw(command SDL.GPUCommandBuffer*, pass SDL.GPURenderPass*, shots SDL.GPUBuffer*, projection Mat4, right Vec3, up Vec3, color Vec3)
+	{
+		if !shown { return }
+		var draw Draw
+		draw.projection = projection
+		draw.right = Vec4(right.x, right.y, right.z, 0)
+		draw.up = Vec4(up.x, up.y, up.z, 0)
+		draw.color = Vec4(color.x * strength, color.y * strength, color.z * strength, reach)
+		draw.fog = Vec4(fog, 0, 0, 0)
+		SDL.bindGPUGraphicsPipeline(pass, me.graphics.gpu)
+		var buffer = shots
+		SDL.bindGPUVertexStorageBuffers(pass, 0, buffer, 1)
+		SDL.pushGPUVertexUniformData(command, 0, draw, UInt32::Draw.memSize)
+		SDL.drawGPUPrimitives(pass, 6, Laser.capacity, 0, 0)
+	}
+}
+
+# What is drawn is added to what is there, with no depth: the pixel finds its surface itself.
+func createGraphics() out GraphicsPipeline
+{
+	var shaders = MeshShader(Shaders.LaserLight)
+	var target = SDL.GPUColorTargetDescription(SDL.getGPUSwapchainTextureFormat(Rain.context.device, Rain.context.window))
+	target.blend_state.src_color_blendfactor = SDL.GPUBlendFactor.one
+	target.blend_state.dst_color_blendfactor = SDL.GPUBlendFactor.one
+	target.blend_state.color_blend_op = SDL.GPUBlendOp.add
+	target.blend_state.src_alpha_blendfactor = SDL.GPUBlendFactor.zero
+	target.blend_state.dst_alpha_blendfactor = SDL.GPUBlendFactor.one
+	target.blend_state.alpha_blend_op = SDL.GPUBlendOp.add
+	target.blend_state.enable_blend = true
+	
+	var targets = SDL.GPUGraphicsPipelineTargetInfo(1, target, depthFormatOf3D(), true)
+	var raster = SDL.GPURasterizerState(SDL.GPUFillMode.fill, SDL.GPUCullMode.none)
+	var depth = SDL.GPUDepthStencilState(SDL.GPUCompareOp.less, false, false, false)
+	var info = SDL.GPUGraphicsPipelineCreateInfo(shaders.vertexShader.gpuShader, shaders.fragmentShader.gpuShader, raster, depth, targets)
+	return GraphicsPipeline(info)
+}
+
+# No shot lights anything from now on.
+func hide() { shown = false }
+
+# How much the fog glows round a shot, 0 for none.
+func setFog(amount Num) { fog = amount }

@@ -174,9 +174,13 @@ What there is to decide: a shot is a point light with a short reach, and there a
 
 The shape in Rain is one more function beside `sunLit`: what the lights near a point add to it. Shadows from the lasers are not meant.
 
+**Built on 2027-01-01, a fourth way that the surfaces made possible** (`Asteroids/Game/LaserLights.z`, `Shaders.LaserLight`): the world is lit from surfaces since N, so for each shot a square is drawn over what its light can get to, added to what the sun lit, and each pixel of it lights the surface seen there. No grid, no list, no compute stage; the cost goes by how much of the window the lights cover. `Game -nolights` leaves them out, `Game -fire` fires all the time for a test. It is in the game and not in Rain yet: it moves there (a pool of lights any program fills) when a second program wants lights. Not measured: what many shots near the camera cost.
+
 ### J. Volumetric fog
 
 Asked for by Philip on 2027-01-01 as **a stretch goal, not soon**: fog that a laser lights up as it flies through. It follows I, since it reads the same lights. The usual way is a grid of the view (a texture of three dimensions, wide, high and deep) that a compute stage fills with how much light is scattered in each cell, and that every shader reads by where its pixel is. It needs textures of three dimensions in Rain and in Ez's shaders, and a compute stage that writes one.
+
+**A first part built on 2027-01-01**: the fog round a shot glows, in the draw of its light. The light of a point that the fog throws to the camera, summed along the way a pixel looks as far as it sees, has a closed form, so there is no grid and no walk (`Game -fog 0.04`, 0 for none). The fog is the same everywhere and nothing shadows it. Left: fog the sun lights, with the shafts under the clouds of `Landscape`, which does need the grid or a walk.
 
 ### K. Rocks with depth in their surface (SPOM)
 

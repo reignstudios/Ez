@@ -40,6 +40,9 @@ struct Flight
 
 # The ship in the physics world: a box that its engines push and turn, and that whatever it meets pushes
 # back. It is light, so a rock of any size wins.
+var alwaysFires Bool = false         # `Game -fire`: the ship fires all the time, for a test (`fireAlways`).
+func fireAlways() { alwaysFires = true }
+
 def hullWidth = 2.4
 def hullHeight = 0.8
 def hullLength = 2.6
@@ -320,7 +323,7 @@ func steer(ref flight Flight, hull Hull, controls Controls, dt Num)
 	
 	flight.throttle = controls.throttle.value()
 	flight.boosting = controls.boost.isPressed()
-	hull.guns.trigger = controls.fire.isPressed()
+	hull.guns.trigger = controls.fire.isPressed() or alwaysFires
 	hull.guns.motion = flight.velocity
 	if controls.gunMode.justPressed() { hull.guns.switchMode() }
 	

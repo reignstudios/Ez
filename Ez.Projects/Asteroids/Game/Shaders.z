@@ -340,6 +340,87 @@ module Lit Ez.GPU.Shader
 	}
 }
 
+# The light of a shot, added to what the sun lit ('LaserLights.z'): a square over what the light can get
+# to, for each shot of a pool. A pixel of it finds the surface that is seen there and lights it.
+module LaserLight Ez.GPU.Shader
+{
+	struct Lit
+	{
+		var me.position Vec4
+		var me.center Vec3
+		var me.color Vec4
+		var me.fog Num
+	}
+	
+	var draw LaserLights.Draw                       # Uniform 0 of the vertex stage.
+	var seen Rain.Graphics.SurfaceView              # Uniform 0 of the fragment stage: how the camera looks.
+	var instances Ez.GPU.Buffer<Instance>           # The shots.
+	var colors Ez.GPU.Texture2D                     # Textures 0 to 2: the surfaces.
+	var shapes Ez.GPU.Texture2D
+	var depths Ez.GPU.Texture2D
+	
+	func vert(index Ez.GPU.VertexIndex) Lit
+	{
+		# Two triangles: corners 0 1 2 and 0 2 3 of a square.
+		var corner = Vec2(-1.0, -1.0)
+		if index.vertex == 1 or index.vertex == 2 or index.vertex == 4 { corner.x = 1.0 }
+		if index.vertex == 2 or index.vertex == 4 or index.vertex == 5 { corner.y = 1.0 }
+		
+		var shot = instances.get(index.instance).positionScale
+		var wide = draw.color.w * 1.3
+		var lit Lit
+		lit.center = shot.xyz
+		lit.color = draw.color
+		lit.fog = draw.fog.x
+		lit.position = draw.projection.transform(Vec4(shot.xyz + draw.right.xyz * (corner.x * wide) + draw.up.xyz * (corner.y * wide), 1.0))
+		if shot.w <= 0.0 { lit.position = Vec4(2.0, 2.0, 2.0, 1.0) }       # No shot: nothing is drawn.
+		return lit
+	}
+	
+	func frag(lit Lit) Vec4
+	{
+		var at = Rain.Graphics.surfaceAt(seen)
+		var depth = depths.sampleLevel(at, 0.0).x
+		var reach = lit.color.w
+		var added = Vec3(0.0, 0.0, 0.0)
+		
+		# The way the pixel looks, and how far it sees: to its surface, or on and on where there is none.
+		var way = seen.forward.xyz + seen.right.xyz * (at.x * 2.0 - 1.0) + seen.up.xyz * (1.0 - at.y * 2.0)
+		way = way * (1.0 / way.length())
+		var sees = 100000.0
+		
+		if depth < 1.0 {
+			var world = Rain.Graphics.surfacePlace(seen, at, depth)
+			sees = (world - seen.camera.xyz).length()
+			var to = lit.center - world
+			var far = to.length()
+			if far < reach {
+				# Strongest at the shot, and softly to nothing where its reach ends. A surface that looks
+				# away from the shot gets a little of it still, as light that comes round.
+				var near = 1.0 - far / reach
+				var normal = Rain.Graphics.unpackNormal(shapes.sampleLevel(at, 0.0).xy)
+				var facing = (normal.dot(to) / far.max(0.001)).max(0.0) * 0.85 + 0.15
+				added = colors.sampleLevel(at, 0.0).xyz * lit.color.xyz * (near * near * facing)
+			}
+		}
+		
+		# The fog the shot flies through: what of its light the fog throws to the camera, along the way the
+		# pixel looks as far as it sees. The light of a point falls off by the square of how far it is, and
+		# the sum of that along a line is known without steps. `passes` is how near the line gets to the shot.
+		if lit.fog > 0.0 {
+			var shot = lit.center - seen.camera.xyz
+			var along = shot.dot(way)
+			var passes = ((shot.dot() - along * along).max(0.0) + 0.02).sqrt()
+			if passes < reach {
+				var glow = ((sees - along).atan(passes) + along.atan(passes)) / passes
+				var edge = 1.0 - passes / reach
+				added += lit.color.xyz * (lit.fog * glow * edge * edge)
+			}
+		}
+		return Vec4(added, 0.0)
+	}
+}
+
 # Draws the rock model into the atlas of its impostor ('FarRocks.z'): its color as the light does not
 # change it, or its normal in the model's own space.
 module RockBake Ez.GPU.Shader
