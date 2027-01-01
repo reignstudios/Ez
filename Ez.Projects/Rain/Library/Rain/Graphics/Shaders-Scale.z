@@ -278,3 +278,92 @@ module FsrRcas Ez.GPU.Shader
 		return Vec4(color, 1.0)
 	}
 }
+
+# The two ways of smoothing, as one ('Graphics-Scale.z', `temporal`): one triangle over a picture as
+# large as the one it reads. A pixel that stands still on the screen is the mean of itself over many
+# frames, each drawn a part of a pixel aside (TAA): sharp, and with no steps. That mean breaks down
+# where the picture moves, so a pixel that moves is the picture of this frame with the steps taken off
+# (FXAA), more of it the faster it goes. What is written is the picture shown and the mean of the next frame.
+module Temporal Ez.GPU.Shader
+{
+	# Uniform 1 of the fragment stage.
+	struct Frame
+	{
+		var me.before Mat4      # The world to the screen a frame before, drawn to no side.
+		var me.aside Vec4       # `x`, `y`: how far this frame was drawn aside, on the screen from -1 to 1. `z`: 1 once there is a mean.
+		                        # `w`: how much of a still pixel is this frame's.
+		var me.moving Vec4      # `x`, `y`: how wide and high the picture is. `z`: a pixel that goes less than this many pixels
+		                        # in a frame is still, `w`: and one that goes this many is moving.
+	}
+	
+	struct Seen { var me.position Vec4 }
+	
+	var seen SurfaceView            # Uniform 0 of the fragment stage: how the camera looks now.
+	var frame Frame
+	var picture Ez.GPU.Texture2D    # Texture 0: the frame as it was drawn. 1: the same with the steps off its edges.
+	var smooth Ez.GPU.Texture2D
+	var past Ez.GPU.Texture2D       # Texture 2: what this pass wrote a frame before, read smoothed (linear).
+	var depths Ez.GPU.Texture2D     # Texture 3 and 4: the depth and the speed of the surfaces.
+	var speeds Ez.GPU.Texture2D
+	
+	func vert(index Ez.GPU.VertexIndex) Seen
+	{
+		var seen Seen
+		seen.position = screenTriangle(index.vertex)
+		return seen
+	}
+	
+	func frag(drawn Seen) Vec4
+	{
+		var pixel = Ez.GPU.pixel()
+		var at = Vec2(pixel.x / frame.moving.x, pixel.y / frame.moving.y)
+		var soft = smooth.sampleLevel(at, 0.0).xyz
+		if frame.aside.z < 0.5 { return Vec4(soft, 1.0) }
+		var here = picture.sampleLevel(at, 0.0).xyz
+		
+		# How far the pixel went across the screen since the frame before, as `MotionBlur` finds it: by
+		# the camera, from the depth, unless the surface is held to the camera or says how far it went.
+		var speed = speeds.sampleLevel(at, 0.0)
+		var moved = Vec2(0.0, 0.0)
+		# A surface that says so itself went from where it was, drawn to no side, to where it is drawn now: aside.
+		if speed.w > 1.5 { moved = Vec2(speed.x - frame.aside.x * 0.5, speed.y + frame.aside.y * 0.5) }
+		else speed.w < 0.5 {
+			var depth = depths.sampleLevel(at, 0.0).x
+			var far = 50000.0
+			if depth < 1.0 { far = surfaceDistance(seen, depth).min(50000.0) }
+			var way = seen.forward.xyz + seen.right.xyz * (at.x * 2.0 - 1.0 - frame.aside.x) + seen.up.xyz * (1.0 - at.y * 2.0 - frame.aside.y)
+			var was = frame.before.transform(Vec4(seen.camera.xyz + way * far, 1.0))
+			if was.w <= 0.0001 { return Vec4(soft, 1.0) }
+			var steady = Vec2(at.x - frame.aside.x * 0.5, at.y + frame.aside.y * 0.5)
+			moved = steady - Vec2(was.x / was.w * 0.5 + 0.5, 0.5 - was.y / was.w * 0.5)
+		}
+		
+		var from = at - moved
+		if from.x < 0.0 or from.x > 1.0 or from.y < 0.0 or from.y > 1.0 { return Vec4(soft, 1.0) }
+		
+		# The mean is held to what the pixels round this one are now, so what was behind a thing that
+		# moved away does not trail after it.
+		var oneX = 1.0 / frame.moving.x
+		var oneY = 1.0 / frame.moving.y
+		var least = here
+		var most = here
+		for index = Int32.countTo(4) {
+			var x = oneX
+			var y = 0.0
+			if index == 1 { x = -oneX }
+			if index >= 2 { x = 0.0 }
+			if index == 2 { y = oneY }
+			if index == 3 { y = -oneY }
+			var near = picture.sampleLevel(at + Vec2(x, y), 0.0).xyz
+			least = Vec3(least.x.min(near.x), least.y.min(near.y), least.z.min(near.z))
+			most = Vec3(most.x.max(near.x), most.y.max(near.y), most.z.max(near.z))
+		}
+		var old = past.sampleLevel(from, 0.0).xyz
+		old = Vec3(old.x.max(least.x).min(most.x), old.y.max(least.y).min(most.y), old.z.max(least.z).min(most.z))
+		var mean = old + (here - old) * frame.aside.w
+		
+		var pixels = Vec2(moved.x * frame.moving.x, moved.y * frame.moving.y).length()
+		var much = ((pixels - frame.moving.z) / (frame.moving.w - frame.moving.z).max(0.0001)).clamp(0.0, 1.0)
+		return Vec4(mean + (soft - mean) * much, 1.0)
+	}
+}

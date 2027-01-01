@@ -23,6 +23,22 @@ using Ez.Math
 #
 # `smooth` takes the steps off the edges first, in the picture as it was drawn (FXAA). It holds for a
 # window that is drawn as it is too.
+#
+# `temporal` smooths a pixel that stands still over many frames instead (TAA), which is sharper, and
+# blends to `smooth` for a pixel by how fast it moves across the screen, where the mean of many frames
+# breaks down: from `stillBelow` pixels in a frame to `movingAbove`. Each frame is then drawn a part of
+# a pixel aside, so the program hands its projection through `aside`, and `show` takes the surfaces:
+#
+#	scale.begin(step)
+#	var steady = projection.transform(view)         # The world to the screen, drawn to no side.
+#	projection = scale.aside(step, projection)      # Draw everything with this one.
+#	...
+#	var seen = SurfaceView(view, projection, ...)
+#	seen.toScreen = steady                          # For `MotionBlur` and `show`, after the light.
+#	scale.show(step, surfaces, nearest, seen)
+#
+# A surface that writes its own speed measures it from where it was a frame before drawn to no side
+# (`steady` of that frame) to where it is drawn now.
 
 # What a pass of the render scale is handed: how large the picture is that it reads, and the one it writes.
 struct ScaleSizes
@@ -46,6 +62,18 @@ object RenderScale @needs(Context)
 	var me.sharpness Num @public    # Of `fsr1`.
 	var me.smoothed Texture?        # The picture after FXAA, when another pass reads it.
 	var me.grown Texture?           # The picture as large as the window, between the two passes of FSR 1.
+	var me.temporal Bool @public    # TAA where the picture is still, FXAA where it moves.
+	var me.stillBelow Num @public   # In pixels a frame.
+	var me.movingAbove Num @public
+	var me.fresh Num @public        # How much of a still pixel is this frame's: less is smoother, and slower to follow a change.
+	var me.pastFirst Texture?       # What `temporal` wrote: one is read and the other written, in turn.
+	var me.pastSecond Texture?
+	var me.second Bool              # The second is the one to write.
+	var me.known Bool               # Once there is a frame before.
+	var me.before Mat4              # Its world to the screen.
+	var me.frame UInt32
+	var me.offset Vec2              # How far this frame is drawn aside, on the screen from -1 to 1.
+	var me.temporalPipe RenderPipe
 	var me.smoothPipe RenderPipe
 	var me.growPipe RenderPipe
 	var me.sharpPipe RenderPipe
@@ -78,6 +106,18 @@ object RenderScale @needs(Context)
 		me.smoothed = nil
 		me.grown = nil
 		me.smoothPipe = RenderPipe.flat(Shaders.Fxaa)
+		me.temporalPipe = RenderPipe.flat(Shaders.Temporal)
+		me.temporal = false
+		me.stillBelow = 0.25
+		me.movingAbove = 2
+		me.fresh = 0.1
+		me.pastFirst = nil
+		me.pastSecond = nil
+		me.second = false
+		me.known = false
+		me.before = Mat4.identity
+		me.frame = 0
+		me.offset = Vec2(0, 0)
 		me.growPipe = RenderPipe.flat(Shaders.FsrEasu)
 		me.sharpPipe = RenderPipe.flat(Shaders.FsrRcas)
 	}
@@ -101,7 +141,7 @@ object RenderScale @needs(Context)
 		if width >= step.width and height >= step.height {
 			width = step.width
 			height = step.height
-			if !me.smooth { return }
+			if !me.smooth and !me.temporal { return }
 		}
 		
 		if me.picture == nil or me.width != width or me.height != height or me.fullWidth != step.width or me.fullHeight != step.height {
@@ -109,6 +149,9 @@ object RenderScale @needs(Context)
 			if me.picture == nil or me.width != width or me.height != height {
 				me.picture = Texture(describeTarget(width, height, format, SDL.gpu_textureusage_color_target))
 				me.smoothed = Texture(describeTarget(width, height, format, SDL.gpu_textureusage_color_target))
+				me.pastFirst = Texture(describeTarget(width, height, format, SDL.gpu_textureusage_color_target))
+				me.pastSecond = Texture(describeTarget(width, height, format, SDL.gpu_textureusage_color_target))
+				me.known = false
 			}
 			if me.grown == nil or me.fullWidth != step.width or me.fullHeight != step.height {
 				me.grown = Texture(describeTarget(step.width, step.height, format, SDL.gpu_textureusage_color_target))
@@ -124,6 +167,96 @@ object RenderScale @needs(Context)
 			step.drawSmaller(picture.gpu, width, height)
 			me.scaled = true
 		}
+	}
+	
+	# For `temporal`, after `begin`: the projection of this frame, which draws it a part of a pixel aside,
+	# another part every frame. Without `temporal` it is the projection as it was handed.
+	func me.aside(step RenderStep, projection Mat4) Mat4
+	{
+		me.offset = Vec2(0, 0)
+		if !me.temporal or !me.scaled { return projection }
+		me.frame += 1
+		var which = me.frame % 8 + 1
+		me.offset = Vec2((part(which, 2) - 0.5) * 2.0 / Num::step.width, (part(which, 3) - 0.5) * 2.0 / Num::step.height)
+		
+		# A point is as far aside on the screen as `offset`, whatever its depth.
+		var moved = projection
+		moved.x.x += me.offset.x * moved.x.w
+		moved.y.x += me.offset.x * moved.y.w
+		moved.z.x += me.offset.x * moved.z.w
+		moved.w.x += me.offset.x * moved.w.w
+		moved.x.y += me.offset.y * moved.x.w
+		moved.y.y += me.offset.y * moved.y.w
+		moved.z.y += me.offset.y * moved.z.w
+		moved.w.y += me.offset.y * moved.w.w
+		return moved
+	}
+	
+	# Number `index` of a row of numbers from 0 to 1 that fills the room evenly, whatever its length (Halton).
+	func part(index UInt32, base UInt32) Num
+	{
+		var result Num = 0
+		var share Num = 1
+		var left = index
+		for left > 0 {
+			share = share / Num::base
+			result += share * Num::(left % base)
+			left = left / base
+		}
+		return result
+	}
+	
+	# The same as `show(step)`, with `temporal`: `surfaces` is the target of surfaces the frame was drawn
+	# from, `nearest` a sampler that takes the one pixel asked for, and `seen` the `SurfaceView` of the
+	# frame, whose `toScreen` is the world to the screen drawn to no side.
+	func me.show(step RenderStep, surfaces RenderTarget, nearest Sampler, seen SurfaceView)
+	{
+		if !me.scaled or !me.temporal {
+			me.show(step)
+			return
+		}
+		ref picture = me.picture
+		ref smoothed = me.smoothed
+		ref first = me.pastFirst
+		ref second = me.pastSecond
+		if !picture or !smoothed or !first or !second { return }
+		
+		# The steps off the edges, for what moves.
+		step.drawInto(smoothed.gpu)
+		me.draw(step, me.smoothPipe, picture.gpu, ScaleSizes(me.width, me.height, me.width, me.height))
+		
+		var read = first.gpu
+		var written = second.gpu
+		if !me.second {
+			read = second.gpu
+			written = first.gpu
+		}
+		me.second = !me.second
+		
+		step.drawInto(written)
+		step.begin(me.temporalPipe, false, false)
+		var pass = RenderPass(me.temporalPipe, step, false)
+		var frame Shaders.Temporal.Frame
+		frame.before = me.before
+		frame.aside = Vec4(me.offset.x, me.offset.y, 0, me.fresh)
+		if me.known { frame.aside.z = 1 }
+		frame.moving = Vec4(Num::me.width, Num::me.height, me.stillBelow, me.movingAbove)
+		seen.pushTo(step, 0)
+		SDL.pushGPUFragmentUniformData(step.commandBuffer, 1, frame, GPU.sizeof(Shaders.Temporal.Frame))
+		nearest.bindTo(pass, 0, picture.gpu)
+		nearest.bindTo(pass, 1, smoothed.gpu)
+		me.sampler.bindTo(pass, 2, read)
+		surfaces.bindDepthTo(pass, 3, nearest)
+		surfaces.bindSpeedTo(pass, 4, nearest)
+		SDL.drawGPUPrimitives(pass.renderPass, 3, 1, 0, 0)
+		pass.end()
+		step.drawToWindow()
+		me.before = seen.toScreen
+		me.known = true
+		
+		me.scaled = false
+		step.drawFull()
+		me.grow(step, written)
 	}
 	
 	# Ends what `begin` began, and draws the picture to the window, as large as it.
@@ -147,14 +280,30 @@ object RenderScale @needs(Context)
 			from = smoothed.gpu
 		}
 		if !larger { return }
-		
-		if me.how == How.fsr1 {
+		me.grow(step, from)
+	}
+	
+	# Draws `from`, which is as large as the picture, to the window: as large as it.
+	func me.grow(step RenderStep, from SDL.GPUTexture*)
+	{
+		ref grown = me.grown
+		if !grown { return }
+		var larger = me.width < step.width or me.height < step.height
+		if larger and me.how == How.fsr1 {
 			step.drawInto(grown.gpu)
 			me.draw(step, me.growPipe, from, ScaleSizes(me.width, me.height, step.width, step.height))
 			step.drawToWindow()
 			var sizes = ScaleSizes(step.width, step.height, step.width, step.height)
 			sizes.large.z = me.sharpness.clamp(0, 1)
 			me.draw(step, me.sharpPipe, grown.gpu, sizes)
+			return
+		}
+		
+		# As large as the window already: sharpened alone, which the mean of many frames wants.
+		if me.how == How.fsr1 {
+			var sizes = ScaleSizes(step.width, step.height, step.width, step.height)
+			sizes.large.z = me.sharpness.clamp(0, 1)
+			me.draw(step, me.sharpPipe, from, sizes)
 			return
 		}
 		
