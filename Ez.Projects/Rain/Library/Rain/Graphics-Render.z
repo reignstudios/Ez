@@ -36,7 +36,9 @@ piece RenderPipe
 		var depthFormat = SDL.GPUTextureFormat.invalid
 		if target.color != nil { colorFormat = colorFormatOfTarget() }
 		if target.depth != nil { depthFormat = depthFormatOf3D() }
-		me.pipeline = graphicsPipeOf(shader, colorFormat, depthFormat)
+		var colors UInt32 = 1
+		if target.second != nil { colors = 2 }
+		me.pipeline = graphicsPipeOf(shader, colorFormat, depthFormat, colors)
 	}
 	
 	# A pipe for 2D: `RenderPipe.flat(Shaders.Sprite)`. No depth, and both faces are drawn.
@@ -55,6 +57,12 @@ piece RenderPipe
 	# `invalid` as the format of the colors or of the depth is a pipe without them.
 	func graphicsPipeOf(shader Ez.GPU.Shader, colorFormat SDL.GPUTextureFormat, depthFormat SDL.GPUTextureFormat) out GraphicsPipeline
 	{
+		return graphicsPipeOf(shader, colorFormat, depthFormat, 1)
+	}
+	
+	# `colors` is how many textures of colors the fragment stage writes, each of `colorFormat`.
+	func graphicsPipeOf(shader Ez.GPU.Shader, colorFormat SDL.GPUTextureFormat, depthFormat SDL.GPUTextureFormat, colors UInt32) out GraphicsPipeline
+	{
 		var meshShader = MeshShader(shader)
 		var vertShader = meshShader.vertexShader.gpuShader
 		var fragShader = meshShader.fragmentShader.gpuShader
@@ -64,9 +72,10 @@ piece RenderPipe
 		if useDepth { cull = SDL.GPUCullMode.back }
 		
 		var pipeTargetCount UInt32 = 0
-		if colorFormat != SDL.GPUTextureFormat.invalid { pipeTargetCount = 1 }
-		var pipeTargetDescs = Block<SDL.GPUColorTargetDescription>(1)
+		if colorFormat != SDL.GPUTextureFormat.invalid { pipeTargetCount = colors }
+		var pipeTargetDescs = Block<SDL.GPUColorTargetDescription>(2)
 		pipeTargetDescs.items[0] = SDL.GPUColorTargetDescription(colorFormat)
+		pipeTargetDescs.items[1] = SDL.GPUColorTargetDescription(colorFormat)
 
 		var vertexBuffers = Block<SDL.GPUVertexBufferDescription>(1)
 		var vertexAttributes = Block<SDL.GPUVertexAttribute>(Count::(shader.vertexInputCount() + 1))
@@ -117,6 +126,7 @@ tuple RenderStep
 	var me.colorTargetInfo SDL.GPUColorTargetInfo
 	var me.depthTargetInfo SDL.GPUDepthStencilTargetInfo
 	var me.colorCount UInt32            # 0 when what is drawn to has no colors: a target of depth alone.
+	var me.secondTexture SDL.GPUTexture*    # The second texture of colors of a target that has one, with `colorCount` 2.
 	
 	init()
 	{
@@ -128,6 +138,7 @@ tuple RenderStep
 		me.colorTargetInfo = SDL.GPUColorTargetInfo(nil)
 		me.depthTargetInfo = SDL.GPUDepthStencilTargetInfo(nil)
 		me.colorCount = 0
+		me.secondTexture = nil
 		
 		me.device = context.device
 		me.commandBuffer = SDL.acquireGPUCommandBuffer(context.device)
@@ -176,6 +187,8 @@ tuple RenderStep
 	func me.begin(target RenderTarget, clearColor Bool, clearDepth Bool)
 	{
 		me.aim(target.colorTexture(), target.depthTexture(), clearColor, clearDepth)
+		me.secondTexture = target.secondTexture()
+		if me.secondTexture { me.colorCount = 2 }
 	}
 	
 	# `nil` for a texture is a pass without it.
@@ -184,6 +197,7 @@ tuple RenderStep
 		me.colorTargetInfo = SDL.GPUColorTargetInfo(color)
 		me.depthTargetInfo = SDL.GPUDepthStencilTargetInfo(depth)
 		me.colorCount = 0
+		me.secondTexture = nil
 		if color { me.colorCount = 1 }
 		
 		if clearColor {
@@ -224,7 +238,15 @@ tuple RenderPass
 	init(pipe RenderPipe, step RenderStep)
 	{
 		me.vertexLayout = pipe.vertexLayout
-		if step.depthTargetInfo.texture { me.renderPass = SDL.beginGPURenderPass(step.commandBuffer, step.colorTargetInfo, step.colorCount, step.depthTargetInfo) }
+		if step.colorCount == 2 {
+			# Two textures of colors, begun the same way: the second is cleared when the first is.
+			var both = Block<SDL.GPUColorTargetInfo>(2)
+			both.items[0] = step.colorTargetInfo
+			both.items[1] = step.colorTargetInfo
+			both.items[1].texture = step.secondTexture
+			me.renderPass = SDL.beginGPURenderPass(step.commandBuffer, both.items, 2, step.depthTargetInfo)
+		}
+		else step.depthTargetInfo.texture { me.renderPass = SDL.beginGPURenderPass(step.commandBuffer, step.colorTargetInfo, step.colorCount, step.depthTargetInfo) }
 		else { me.renderPass = SDL.beginGPURenderPass(step.commandBuffer, step.colorTargetInfo, step.colorCount, nil) }
 		SDL.bindGPUGraphicsPipeline(me.renderPass, pipe.pipeline.gpu)
 	}

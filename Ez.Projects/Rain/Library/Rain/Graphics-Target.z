@@ -18,6 +18,7 @@
 object RenderTarget
 {
 	var me.color Texture?
+	var me.second Texture?      # A second texture of colors, which one pass draws together with the first.
 	var me.depth Texture?
 	var me.width UInt32
 	var me.height UInt32
@@ -29,6 +30,7 @@ object RenderTarget
 		me.height = height
 		me.color = Texture.color(width, height)
 		me.depth = Texture.depth(width, height)
+		me.second = nil
 	}
 
 	# The same, with `levels` levels of the colors: what is drawn once and then read small, as an atlas of
@@ -39,6 +41,19 @@ object RenderTarget
 		me.height = height
 		me.color = Texture.color(width, height, levels)
 		me.depth = Texture.depth(width, height)
+		me.second = nil
+	}
+
+	# Two textures of colors and depth: what a surface is before it is lit. The fragment stage of a pipe made
+	# for it gives back a struct of two fields, the first for `color` and the second for `second`, and a
+	# later pass reads all three as textures: what the surface is, which way it faces, and how far it is.
+	init surfaces(width UInt32, height UInt32)
+	{
+		me.width = width
+		me.height = height
+		me.color = Texture.color(width, height)
+		me.depth = Texture.depth(width, height)
+		me.second = Texture.color(width, height)
 	}
 
 	# Colors alone: for a 2D pipe, or one that needs no depth.
@@ -48,6 +63,7 @@ object RenderTarget
 		me.height = height
 		me.color = Texture.color(width, height)
 		me.depth = nil
+		me.second = nil
 	}
 
 	# Depth alone: a shadow map.
@@ -57,12 +73,19 @@ object RenderTarget
 		me.height = height
 		me.color = nil
 		me.depth = Texture.depth(width, height)
+		me.second = nil
 	}
 
 	# The texture of the GPU itself, or `nil` when the target has none of that kind.
 	func me.colorTexture() SDL.GPUTexture*
 	{
 		if me.color != nil { return me.color.gpu }
+		return nil
+	}
+
+	func me.secondTexture() SDL.GPUTexture*
+	{
+		if me.second != nil { return me.second.gpu }
 		return nil
 	}
 
@@ -85,6 +108,14 @@ object RenderTarget
 	{
 		var texture = me.colorTexture()
 		if !texture { fault Problem("A render target without colors was bound as a texture of colors.") }
+		sampler.bindTo(pass, slot, texture)
+	}
+
+	# The same for the second texture of colors.
+	func me.bindSecondTo(pass RenderPass, slot UInt32, sampler Sampler)
+	{
+		var texture = me.secondTexture()
+		if !texture { fault Problem("A render target without a second texture of colors was bound as one.") }
 		sampler.bindTo(pass, slot, texture)
 	}
 

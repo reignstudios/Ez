@@ -1,0 +1,442 @@
+using Rain
+using Rain.Graphics
+using Ez.Math
+
+# Deferred rendering: the scene of `Shadows`, drawn in two steps.
+#
+# First every box is drawn into three textures of a `RenderTarget.surfaces`, with no light at all: what
+# color the surface has, which way it faces, and how far from the camera it is. Then one triangle covers
+# the window, and for each pixel the `Light` shader reads the three, works out where in the world the
+# pixel is from its depth, and lights it: the sun, the shadows of `SunShadows`, and contact shadows.
+#
+# So a surface is lit once, however many boxes were drawn over each other there, and what lights it needs
+# nothing from the boxes but those three textures.
+#
+# A contact shadow is the small shadow where two things touch, which the maps of the sun are too coarse
+# for: from the pixel a short way is walked toward the sun through the depth texture, and a step that
+# lies behind what the camera sees there is in shadow.
+#
+# - 1 shows the lit picture, 2 the colors, 3 the ways the surfaces face, 4 the depth, 5 the contact shadows alone.
+# - X turns the contact shadows off and on, M the shadow maps of the sun.
+#
+#	-show 3         What is shown at the start.
+#	-contact 0      Without contact shadows.
+#	-reach 0.8      How far a contact shadow is looked for, in the world.
+#	-thick 1.5      How thick a thing is taken to be: the depth texture says where a thing begins, not where it ends.
+#	-maps 0         Without the shadow maps of the sun: the contact shadows alone.
+#	-time 2         Stands the clock still at this many seconds: for two pictures to compare.
+
+# --- Shaders --- #
+
+# A vertex of the boxes: the mesh is made for `Surface` and is drawn with it and with `Depth`.
+struct Vertex { var me.position Vec3  var me.normal Vec3 }
+
+# Draws a box into the textures of the surfaces: its color, and the way it faces.
+module Surface Ez.GPU.Shader
+{
+	# Uniform 0 of the vertex stage: the box to the screen, the box to the world, and its color.
+	struct Draw { var me.transform Mat4  var me.model Mat4  var me.color Vec4 }
+	struct Seen { var me.position Vec4  var me.color Vec4  var me.normal Vec3 }
+	
+	# What the fragment stage writes: the first field into the first texture of colors, the second into the second.
+	struct Written { var me.color Vec4  var me.normal Vec4 }
+	
+	var draw Draw
+	
+	func vert(vertex Vertex) Seen
+	{
+		var seen Seen
+		seen.position = draw.transform.transform(Vec4(vertex.position, 1.0))
+		seen.color = draw.color
+		seen.normal = draw.model.transform(Vec4(vertex.normal, 0.0)).xyz
+		return seen
+	}
+	
+	func frag(seen Seen) Written
+	{
+		# A texture holds 0 to 1, so the way a surface faces, -1 to 1 each way, is halved and lifted.
+		var normal = seen.normal * (1.0 / seen.normal.length().max(0.0001))
+		var written Written
+		written.color = Vec4(seen.color.xyz, 1.0)
+		written.normal = Vec4(normal * 0.5 + 0.5, 1.0)
+		return written
+	}
+}
+
+# Lights every pixel of the window from the textures of the surfaces.
+module Light Ez.GPU.Shader
+{
+	# Uniform 2 of the fragment stage: how the camera looks.
+	struct View
+	{
+		var me.toScreen Mat4    # The world to the screen.
+		var me.camera Vec4      # Where the camera is. `w`: what is shown, 1 to 5.
+		var me.right Vec4       # The way a pixel looks is `forward`, plus `right` and `up` by where it is on the screen, from -1 to 1.
+		var me.up Vec4
+		var me.forward Vec4
+		var me.depth Vec4       # `x` and `y`: the two numbers of the projection that a depth is made with. `z` and `w`: the size of the window.
+		var me.contact Vec4     # `x`: how far a contact shadow is looked for, 0 for none. `y`: in how many steps. `z`: how thick a thing is taken to be. `w`: 1 with the maps of the sun, 0 without.
+	}
+	
+	struct Seen { var me.position Vec4 }
+	
+	var sun SunShadowUniforms       # Uniform 0 of the fragment stage: `shadows.pushTo(step, 0)`.
+	var light SceneLight            # Uniform 1.
+	var view View                   # Uniform 2.
+	var colors Ez.GPU.Texture2D     # Textures 0, 1 and 2: the surfaces.
+	var normals Ez.GPU.Texture2D
+	var depths Ez.GPU.Texture2D
+	var shadowMap Ez.GPU.Texture2D  # Texture 3: `shadows.bindTo(pass, 3)`.
+	
+	func vert(index Ez.GPU.VertexIndex) Seen
+	{
+		# Three corners, two of them far off the screen.
+		var x = -1.0
+		var y = -1.0
+		if index.vertex == 1 { x = 3.0 }
+		if index.vertex == 2 { y = 3.0 }
+		var seen Seen
+		seen.position = Vec4(x, y, 0.0, 1.0)
+		return seen
+	}
+	
+	# How far in front of the camera a depth of the texture is.
+	func distanceOf(depth Num) Num { return view.depth.y / (depth + view.depth.x) }
+	
+	# How much of the sun gets to a place past what is near it: 1 for all, 0 for none. From the place a
+	# short way is walked toward the sun, and each step is looked up in the depth of the window: a step that
+	# lies behind what the camera sees there, and not far behind, is in the shadow of that.
+	func contactReaching(world Vec3, normal Vec3, speck Num) Num
+	{
+		if view.contact.x <= 0.0 { return 1.0 }
+		if normal.dot(light.toSun.xyz) <= 0.0 { return 1.0 }     # It faces away from the sun, and is dark as it is.
+		var steps = view.contact.y
+		var stride = view.contact.x / steps
+		var from = world + normal * 0.03
+		var reaching = 1.0
+		var step = 0.0
+		for step < steps {
+			var place = from + light.toSun.xyz * (stride * (step + speck))
+			var onScreen = view.toScreen.transform(Vec4(place, 1.0))
+			var at = Vec2(onScreen.x / onScreen.w * 0.5 + 0.5, 0.5 - onScreen.y / onScreen.w * 0.5)
+			if at.x > 0.0 and at.x < 1.0 and at.y > 0.0 and at.y < 1.0 {
+				var seenThere = distanceOf(depths.sampleLevel(at, 0.0).x)
+				var behind = onScreen.w - seenThere
+				if behind > 0.02 and behind < view.contact.z { reaching = 0.0 }
+			}
+			step += 1.0
+		}
+		return reaching
+	}
+	
+	func frag(seen Seen) Vec4
+	{
+		var pixel = Ez.GPU.pixel()
+		var at = Vec2(pixel.x / view.depth.z, pixel.y / view.depth.w)
+		var depth = depths.sampleLevel(at, 0.0).x
+		var shown = view.camera.w
+		
+		# Nothing was drawn here: the sky.
+		if depth >= 1.0 { return Vec4(0.55, 0.68, 0.82, 1.0) }
+		
+		var base = colors.sampleLevel(at, 0.0).xyz
+		var normal = normals.sampleLevel(at, 0.0).xyz * 2.0 - 1.0
+		normal = normal * (1.0 / normal.length().max(0.0001))
+		
+		# Where in the world the pixel is: along the way it looks, as far as its depth says.
+		var distance = distanceOf(depth)
+		var way = view.forward.xyz + view.right.xyz * (at.x * 2.0 - 1.0) + view.up.xyz * (1.0 - at.y * 2.0)
+		var world = view.camera.xyz + way * distance
+		
+		if shown > 1.5 and shown < 2.5 { return Vec4(base, 1.0) }
+		if shown > 2.5 and shown < 3.5 { return Vec4(normal * 0.5 + 0.5, 1.0) }
+		if shown > 3.5 and shown < 4.5 { return Vec4(Vec3(distance * 0.02, distance * 0.02, distance * 0.02), 1.0) }
+		
+		var speck = surfaceSpeck()
+		var touching = contactReaching(world, normal, speck)
+		if shown > 4.5 { return Vec4(Vec3(touching, touching, touching), 1.0) }
+		
+		var reaching = touching
+		if view.contact.w > 0.5 { reaching = reaching * sunReaching(sun, shadowMap, world, normal) }
+		return Vec4(sunLit(light, base, normal, reaching), 1.0)
+	}
+}
+
+# Draws a box as the sun sees it. Only the depth is kept, so the fragment stage has nothing to say.
+module Depth Ez.GPU.Shader
+{
+	struct Draw { var me.transform Mat4 }
+	struct Surface { var me.position Vec4 }
+	
+	var draw Draw
+	
+	func vert(vertex Vertex) Surface
+	{
+		var surface Surface
+		surface.position = draw.transform.transform(Vec4(vertex.position, 1.0))
+		return surface
+	}
+	
+	func frag(surface Surface) Vec4 { return Vec4(0.0, 0.0, 0.0, 0.0) }
+}
+
+# --- Rendering --- #
+
+def floorLength Num = 220             # How long the floor is.
+
+var surfacePipe RenderPipe
+var lightPipe RenderPipe
+var shadowPipe RenderPipe
+var surfaces RenderTarget
+var shadows SunShadows
+var cube Mesh3D
+var nearest Sampler
+
+ref camera Camera3D!
+var now Num = 0
+var shown Int32 = 1
+var contact Bool = true
+var reach Num = 0.8
+var thick Num = 1.5
+var maps Bool = true
+var stoodAt Num = -1
+
+# ---
+
+init main()
+{
+	var arguments = Ez.OS.arguments()
+	var word = ""
+	for argument = arguments.each() {
+		var number = Num::C.Lib.atof(argument)
+		if word == "-show" { shown = Int32::number }
+		if word == "-contact" { contact = number > 0.5 }
+		if word == "-reach" { reach = number }
+		if word == "-thick" { thick = number }
+		if word == "-maps" { maps = number > 0.5 }
+		if word == "-time" { stoodAt = number }
+		word = argument
+	}
+	
+	Rain.open("Deferred", 1280, 720, 0)
+	
+	# The textures of the surfaces are as large as the window is when the program starts.
+	var size = Rain.context.getViewSize()
+	surfaces = RenderTarget.surfaces(UInt32::size.width, UInt32::size.height)
+	surfacePipe = RenderPipe(Surface, surfaces)
+	lightPipe = RenderPipe.flat(Light)
+	nearest = Sampler(Sampler.Filter.nearest) !? { fault Problem("Could not make a sampler: `SDL.getError()`") }
+	
+	shadows = SunShadows(2048, 4, 12, 180)
+	shadowPipe = RenderPipe(Depth, shadows.target)
+	
+	makeCube()
+	camera = Camera3D(0.3)
+	if !camera { return }
+	run()
+}
+
+func run()
+{
+	var quit = Input.KeyBind("Quit")
+	quit.map(Input.Key.escape)
+	quit.map(Events.WindowEvent.quit)
+	var lit = Input.KeyBind("Lit")
+	lit.map(Input.Key.num1)
+	var colors = Input.KeyBind("Colors")
+	colors.map(Input.Key.num2)
+	var normals = Input.KeyBind("Normals")
+	normals.map(Input.Key.num3)
+	var depths = Input.KeyBind("Depth")
+	depths.map(Input.Key.num4)
+	var touches = Input.KeyBind("Contact alone")
+	touches.map(Input.Key.num5)
+	var toggle = Input.KeyBind("Contact")
+	toggle.map(Input.Key.x)
+	var toggleMaps = Input.KeyBind("Shadow maps")
+	toggleMaps.map(Input.Key.m)
+	
+	for {
+		Events.update()
+		if quit.justPressed() { return }
+		if lit.justPressed() { shown = 1 }
+		if colors.justPressed() { shown = 2 }
+		if normals.justPressed() { shown = 3 }
+		if depths.justPressed() { shown = 4 }
+		if touches.justPressed() { shown = 5 }
+		if toggle.justPressed() { contact = !contact }
+		if toggleMaps.justPressed() { maps = !maps }
+		
+		now = SDL.getTicks() / 1000.0
+		if stoodAt >= 0 { now = stoodAt }
+		
+		var along = (now * 0.25).sin() * 12.0
+		if !camera { return }
+		camera.lookFrom(Vec3(4, 7, 20 - along), Vec3(0, 0, -12 - along))
+		
+		render()
+	}
+}
+
+func render()
+{
+	var step = RenderStep() !? return
+	
+	var turn = now * 0.2
+	var toSun = Vec3(turn.cos(), 1.1, turn.sin())
+	var toScreen = camera.viewPort.viewProjectionMatrix
+	var viewMatrix = camera.viewPort.viewMatrix
+	var projection = camera.viewPort.projectionMatrix
+	var eye = camera.place.position
+	shadows.fit(viewMatrix, projection, toSun)
+	
+	# Into the shadow maps, from the sun.
+	for index = Int32.countTo(shadows.count)
+	{
+		var map = shadows.begin(step, shadowPipe, index)
+		cube.bindTo(map)
+		drawBoxes(step, map, shadows.clip(index), false)
+		map.end()
+	}
+	
+	# Into the textures of the surfaces, from the camera: no light yet.
+	step.begin(surfaces, true, true)
+	var pass = RenderPass(surfacePipe, step)
+	cube.bindTo(pass)
+	drawBoxes(step, pass, toScreen, true)
+	pass.end()
+	
+	# Then one triangle over the window, which lights each pixel from those textures.
+	step.begin(lightPipe, true, false)
+	var lighting = RenderPass(lightPipe, step, false)
+	shadows.pushTo(step, 0)
+	
+	var light = SceneLight(eye, toSun)
+	light.sunColor = Vec4(1.0, 0.96, 0.88, 0)
+	light.toSun.w = 0.3
+	light.pushTo(step, 1)
+	
+	var view Light.View
+	view.toScreen = toScreen
+	view.camera = Vec4(eye, Num::shown)
+	view.right = Vec4(Vec3(viewMatrix.x.x, viewMatrix.y.x, viewMatrix.z.x) * (1.0 / projection.x.x), 0)
+	view.up = Vec4(Vec3(viewMatrix.x.y, viewMatrix.y.y, viewMatrix.z.y) * (1.0 / projection.y.y), 0)
+	view.forward = Vec4(Vec3(viewMatrix.x.z, viewMatrix.y.z, viewMatrix.z.z) * -1.0, 0)
+	view.depth = Vec4(projection.z.z, projection.w.z, Num::surfaces.width, Num::surfaces.height)
+	view.contact = Vec4(0, 12, thick, 0)
+	if contact { view.contact.x = reach }
+	if maps { view.contact.w = 1 }
+	SDL.pushGPUFragmentUniformData(step.commandBuffer, 2, view, GPU.sizeof(Light.View))
+	
+	surfaces.bindColorTo(lighting, 0, nearest)
+	surfaces.bindSecondTo(lighting, 1, nearest)
+	surfaces.bindDepthTo(lighting, 2, nearest)
+	shadows.bindTo(lighting, 3)
+	SDL.drawGPUPrimitives(lighting.renderPass, 3, 1, 0, 0)
+	lighting.end()
+	
+	step.submit()
+}
+
+# The scene, drawn the same way for the sun and for the camera: `view` is the world to what is drawn into.
+func drawBoxes(step RenderStep, pass RenderPass, view Mat4, lit Bool)
+{
+	# The floor: from behind the camera to `floorLength` ahead of that.
+	var middle = 36 - floorLength * 0.5
+	drawBox(step, pass, view, lit, Vec3(0, -0.5, middle), Basis3D(), Vec3(14, 0.5, floorLength * 0.5), Vec4(0.62, 0.66, 0.58, 1))
+	
+	# Near the camera: a box that turns, a pillar, a wall, and two boxes on each other.
+	drawBox(step, pass, view, lit, Vec3(0, 1, 0), Basis3D.aroundY(now * 0.5), Vec3(1, 1, 1), Vec4(0.9, 0.35, 0.3, 1))
+	drawBox(step, pass, view, lit, Vec3(-6, 2.5, -3), Basis3D(), Vec3(0.6, 2.5, 0.6), Vec4(0.95, 0.8, 0.35, 1))
+	drawBox(step, pass, view, lit, Vec3(-3, 1, 6), Basis3D.aroundY(0.3), Vec3(3, 1, 0.25), Vec4(0.4, 0.6, 0.9, 1))
+	drawBox(step, pass, view, lit, Vec3(6, 0.75, -5), Basis3D(), Vec3(0.75, 0.75, 0.75), Vec4(0.5, 0.8, 0.5, 1))
+	drawBox(step, pass, view, lit, Vec3(6, 2, -5), Basis3D.aroundY(0.6), Vec3(0.5, 0.5, 0.5), Vec4(0.8, 0.5, 0.8, 1))
+	
+	# Small stones on the floor between them: what a contact shadow is for.
+	for index = Int32.countTo(28)
+	{
+		var across Num = ((Num::index * 0.618034) - (Num::index * 0.618034).floor()) * 10.0 - 5.0
+		var down Num = 9.0 - Num::index * 0.9
+		var half Num = 0.08 + Num::(index % 3) * 0.04
+		drawBox(step, pass, view, lit, Vec3(across, half, down), Basis3D.aroundY(Num::index * 1.3), Vec3(half, half, half), Vec4(0.7, 0.68, 0.62, 1))
+	}
+	
+	# A plate that floats above the floor, tumbles, and goes up and down.
+	var height = 3.5 + now.sin() * 1.0
+	drawBox(step, pass, view, lit, Vec3(5, height, 4), Basis3D(Quat.euler(0.5, now * 0.7, 0.3)), Vec3(1.5, 0.15, 1.5), Vec4(0.35, 0.8, 0.85, 1))
+	
+	# Down the floor: pillars to both sides, taller the further they are.
+	for index = Int32.countTo(16)
+	{
+		var far Num = -14.0 - Num::index * 10.0
+		var tall Num = 1.5 + Num::index * 0.35
+		var side Num = -8
+		if index % 2 == 1 { side = 8 }
+		drawBox(step, pass, view, lit, Vec3(side, tall, far), Basis3D.aroundY(Num::index * 0.4), Vec3(1, tall, 1), Vec4(0.85, 0.7, 0.5, 1))
+		drawBox(step, pass, view, lit, Vec3(-side * 0.4, 0.5, far - 5.0), Basis3D.aroundY(Num::index * 0.7), Vec3(0.5, 0.5, 0.5), Vec4(0.55, 0.7, 0.85, 1))
+	}
+}
+
+# The cube goes from -1 to 1, so `size` is half of what the box measures.
+func drawBox(step RenderStep, pass RenderPass, view Mat4, lit Bool, position Vec3, basis Basis3D, size Vec3, color Vec4)
+{
+	var model = Mat4(position, basis, size)
+	if lit {
+		var draw Surface.Draw
+		draw.transform = view.transform(model)
+		draw.model = model
+		draw.color = color
+		SDL.pushGPUVertexUniformData(step.commandBuffer, 0, draw, GPU.sizeof(Surface.Draw))
+	}
+	else {
+		var draw Depth.Draw
+		draw.transform = view.transform(model)
+		SDL.pushGPUVertexUniformData(step.commandBuffer, 0, draw, GPU.sizeof(Depth.Draw))
+	}
+	SDL.drawGPUIndexedPrimitives(pass.renderPass, cube.indexCount, 1, 0, 0, 0)
+}
+
+# --- The mesh --- #
+
+# A cube with a normal for each face: four vertices to a face, so an edge is sharp.
+func makeCube()
+{
+	var vertices = Block<Vertex>(24)
+	var indices = Block<UInt16>(36)
+	
+	face(vertices.items, indices.items, 0, Vec3( 1, 0, 0), Vec3(0, 1, 0), Vec3(0, 0, 1))
+	face(vertices.items, indices.items, 1, Vec3(-1, 0, 0), Vec3(0, 0, 1), Vec3(0, 1, 0))
+	face(vertices.items, indices.items, 2, Vec3(0,  1, 0), Vec3(0, 0, 1), Vec3(1, 0, 0))
+	face(vertices.items, indices.items, 3, Vec3(0, -1, 0), Vec3(1, 0, 0), Vec3(0, 0, 1))
+	face(vertices.items, indices.items, 4, Vec3(0, 0,  1), Vec3(1, 0, 0), Vec3(0, 1, 0))
+	face(vertices.items, indices.items, 5, Vec3(0, 0, -1), Vec3(0, 1, 0), Vec3(1, 0, 0))
+	
+	cube = Mesh3D(Surface, vertices.items, 24, indices.items, 36)
+}
+
+# One face: `normal` is the way it looks, and `right` and `up` lie in it, so that the corners go round
+# against the clock when the face is seen from outside.
+func face(vertices Vertex[], indices UInt16[], index UInt32, normal Vec3, right Vec3, up Vec3)
+{
+	var first = index * 4
+	vertices[first] = corner(normal - right - up, normal)
+	vertices[first + 1] = corner(normal + right - up, normal)
+	vertices[first + 2] = corner(normal + right + up, normal)
+	vertices[first + 3] = corner(normal - right + up, normal)
+	
+	var at = index * 6
+	indices[at] = UInt16::first
+	indices[at + 1] = UInt16::(first + 1)
+	indices[at + 2] = UInt16::(first + 2)
+	indices[at + 3] = UInt16::first
+	indices[at + 4] = UInt16::(first + 2)
+	indices[at + 5] = UInt16::(first + 3)
+}
+
+func corner(position Vec3, normal Vec3) Vertex
+{
+	var vertex Vertex
+	vertex.position = position
+	vertex.normal = normal
+	return vertex
+}
