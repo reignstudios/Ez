@@ -14,6 +14,8 @@ var rockRoom UInt32 = 0                         # How many rocks the two buffers
 var rockDraw IndirectDraw                       # A draw for each level, with how many rocks it has, counted on the GPU.
 var dust DustField.Dust
 var blur MotionBlur                     # Smears what moves across the screen, by how the camera moved.
+var scale RenderScale                   # Draws the world smaller than a large window, and shows it as large: no higher than 1080 pixels.
+                                        # `Game -scale 0.5`: at that part of the window's size, whatever the window. `-scale 1`: as large as the window.
 var blurred Num = 1                     # `Game -blur 0`: the share of a frame's motion that is blurred, 0 for none.
 var haze Haze.Haze                      # The haze of the field, lit by the sun: the shadows of the rocks stand in it.
 var marks Marks.Marks                   # The marks shots leave on what they hit, drawn into the surfaces.
@@ -106,6 +108,7 @@ init main()
 	marks = Marks.Marks()
 	haze = Haze.Haze()
 	blur = MotionBlur()
+	scale = RenderScale()
 	smoke = SmokeTrail.Trail(Shaders.Smoke, SmokeTrail.smokeCount)
 	lasers = SmokeTrail.Trail(Shaders.Lasers, Laser.capacity)
 	pirateLasers = SmokeTrail.Trail(Shaders.Lasers, Laser.capacity)
@@ -125,6 +128,7 @@ init main()
 		if word == "-thick" { contactThick = Num::C.Lib.atof(argument) }
 		if word == "-marks" { Marks.setSize(Num::C.Lib.atof(argument)) }
 		if word == "-blur" { blurred = Num::C.Lib.atof(argument) }
+		if word == "-scale" { scale.fixed = Num::C.Lib.atof(argument) }
 		if word == "-gems" { gemsAhead = UInt32::C.Lib.atof(argument) }
 		if word == "-stir" { stirSpeed = Num::C.Lib.atof(argument) }
 		if word == "-spin" { stirSpin = Num::C.Lib.atof(argument) }
@@ -319,6 +323,7 @@ func flightLoop()
 		
 		# Nothing to draw to this frame, such as a minimized window.
 		var step = RenderStep() !? continue
+		scale.begin(step)   # From here the step is as large as the world is drawn, which the window may be larger than.
 		Dummy.upload(step)
 		
 		var burst = Vec3.zero
@@ -616,6 +621,7 @@ func flightLoop()
 		
 		# The picture of the world to the window, blurred by how it moved.
 		blur.show(step, surfaces, nearest, seen, blurred)
+		scale.show(step)
 		viewBefore = viewProjection
 		
 		# The menu and what is shown while flying, over the world.

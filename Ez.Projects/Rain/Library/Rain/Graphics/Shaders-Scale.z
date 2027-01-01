@@ -1,0 +1,28 @@
+using Ez.Math
+
+# The render scale ('Graphics-Scale.z'): one triangle over the window. A pixel of the window reads the
+# picture, which is smaller, where it is: the sampler smooths between the four pixels round it (bilinear).
+module Upscale Ez.GPU.Shader
+{
+	# Uniform 0 of the fragment stage.
+	struct Window { var me.size Vec4 }      # `x` and `y`: how wide and high the window is, in pixels.
+	
+	struct Seen { var me.position Vec4 }
+	
+	var window Window
+	var picture Ez.GPU.Texture2D    # Texture 0: the frame as it was drawn, smaller than the window.
+	
+	func vert(index Ez.GPU.VertexIndex) Seen
+	{
+		var seen Seen
+		seen.position = screenTriangle(index.vertex)
+		return seen
+	}
+	
+	func frag(drawn Seen) Vec4
+	{
+		var pixel = Ez.GPU.pixel()
+		var at = Vec2(pixel.x / window.size.x, pixel.y / window.size.y)
+		return Vec4(picture.sampleLevel(at, 0.0).xyz, 1.0)
+	}
+}

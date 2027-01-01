@@ -125,8 +125,11 @@ tuple RenderStep
 	var me.windowTexture SDL.GPUTexture*    # What is drawn to for the window: its texture, or that of a still (`Run`).
 	var me.still Bool
 	var me.shownTexture SDL.GPUTexture*     # What `windowTexture` is when nothing else was asked for (`drawToWindow`).
-	var me.width UInt32
+	var me.width UInt32                     # How large what is drawn to for the window is: the window, or less (`drawSmaller`).
 	var me.height UInt32
+	var me.fullTexture SDL.GPUTexture*      # What `drawSmaller` took the place of, and how large it is: `nil` when nothing.
+	var me.fullWidth UInt32
+	var me.fullHeight UInt32
 	
 	var me.colorTargetInfo SDL.GPUColorTargetInfo
 	var me.depthTargetInfo SDL.GPUDepthStencilTargetInfo
@@ -175,6 +178,9 @@ tuple RenderStep
 		me.still = Run.stillDue()
 		if me.still { me.windowTexture = Run.stillTexture(me.width, me.height) }
 		me.shownTexture = me.windowTexture
+		me.fullTexture = nil
+		me.fullWidth = me.width
+		me.fullHeight = me.height
 	}
 	
 	# What is drawn to the window from now on goes into `picture` in place of it: a texture of the
@@ -183,6 +189,30 @@ tuple RenderStep
 	
 	# Ends `drawInto`: what is drawn to the window goes there again.
 	func me.drawToWindow() { me.windowTexture = me.shownTexture }
+	
+	# What is drawn for the window from now on goes into `picture`, which is smaller than the window: the
+	# step is `width` by `height` until `drawFull`, so what sizes itself by the step is as large as the
+	# picture, and `drawInto` and `drawToWindow` go on as before (`RenderScale`).
+	func me.drawSmaller(picture SDL.GPUTexture*, width UInt32, height UInt32)
+	{
+		if me.fullTexture { return }
+		me.fullTexture = me.shownTexture
+		me.shownTexture = picture
+		me.windowTexture = picture
+		me.width = width
+		me.height = height
+	}
+	
+	# Ends `drawSmaller`: the step is as large as the window again, and draws to it.
+	func me.drawFull()
+	{
+		if !me.fullTexture { return }
+		me.shownTexture = me.fullTexture
+		me.windowTexture = me.fullTexture
+		me.fullTexture = nil
+		me.width = me.fullWidth
+		me.height = me.fullHeight
+	}
 	
 	# The passes that follow draw to the window. A pipe with depth gets a depth texture of the size that is
 	# drawn to, so a window that was resized needs nothing from the program here.
@@ -241,7 +271,7 @@ tuple RenderStep
 	func me.submit()
 	{
 		if me.still {
-			Run.saveStill(me.commandBuffer, me.width, me.height)
+			Run.saveStill(me.commandBuffer, me.fullWidth, me.fullHeight)
 			return
 		}
 		SDL.submitGPUCommandBuffer(me.commandBuffer)

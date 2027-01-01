@@ -1,0 +1,107 @@
+using Ez.Math
+
+# The render scale: the world is drawn smaller than the window and shown as large as it, so a large
+# window costs no more than a small one. What comes after stays as sharp as the window: the menu.
+#
+# By itself the world is drawn no higher than `most` pixels (1080): a window of that height or less is
+# drawn as it is, one of 1440 at 0.75 of its size and one of 2160 (4K) at half. `fixed` is a scale that
+# holds for every window, 1 for none.
+#
+#	var scale = RenderScale()
+#
+#	var step = RenderStep() !? continue
+#	scale.begin(step)               # First: from here the step is as wide and high as what is drawn.
+#	...                             # The world, all of it: `step.width` and `step.height` size its targets.
+#	scale.show(step)                # The picture to the window, as large as it.
+#	...                             # What stays sharp: the menu.
+#
+# Between the two the step draws into a picture of its own in place of the window, so a pass that shows
+# a picture itself (`MotionBlur`) goes between them as it is. With a scale of 1 both do nothing.
+#
+# The picture is made as large as the window by the sampler alone for now (bilinear).
+object RenderScale @needs(Context)
+{
+	var me.picture Texture?
+	var me.width UInt32 @public     # How large the world was drawn in the last frame.
+	var me.height UInt32 @public
+	var me.fullWidth UInt32         # The window the picture was made for.
+	var me.fullHeight UInt32
+	var me.scaled Bool              # Between `begin` and `show`, when the world is drawn smaller.
+	var me.pipe RenderPipe
+	var me.sampler Sampler
+	var me.most UInt32 @public      # The world is drawn no higher than this, in pixels.
+	var me.fixed Num @public        # A scale for every window, from above 0 to 1. 0: by `most`.
+	
+	init()
+	{
+		me.picture = nil
+		me.width = 0
+		me.height = 0
+		me.fullWidth = 0
+		me.fullHeight = 0
+		me.scaled = false
+		me.pipe = RenderPipe.flat(Shaders.Upscale)
+		me.sampler = Sampler(Sampler.Filter.linear, Sampler.Edge.clamp) !? { fault Problem("Could not make the sampler of the render scale: `SDL.getError()`") }
+		me.most = 1080
+		me.fixed = 0
+	}
+	
+	# The scale for a window that is `height` pixels high.
+	func me.scaleOf(height UInt32) Num
+	{
+		if me.fixed > 0 { return me.fixed.min(1) }
+		if height <= me.most { return 1 }
+		return Num::me.most / Num::height
+	}
+	
+	# What the step draws to the window from now on goes into the picture, and the step is as large as
+	# the picture, until `show`.
+	func me.begin(step RenderStep)
+	{
+		me.scaled = false
+		var scale = me.scaleOf(step.height)
+		var width = UInt32::(Num::step.width * scale + 0.5).max(1)
+		var height = UInt32::(Num::step.height * scale + 0.5).max(1)
+		if width >= step.width and height >= step.height {
+			me.width = step.width
+			me.height = step.height
+			return
+		}
+		
+		if me.picture == nil or me.width != width or me.height != height or me.fullWidth != step.width or me.fullHeight != step.height {
+			if me.picture == nil or me.width != width or me.height != height {
+				var format = SDL.getGPUSwapchainTextureFormat(context.device, context.window)
+				me.picture = Texture(describeTarget(width, height, format, SDL.gpu_textureusage_color_target))
+			}
+			me.width = width
+			me.height = height
+			me.fullWidth = step.width
+			me.fullHeight = step.height
+			Log.info("Render scale: the world is drawn `width` x `height` for a window of `step.width` x `step.height`")
+		}
+		ref picture = me.picture
+		if picture {
+			step.drawSmaller(picture.gpu, width, height)
+			me.scaled = true
+		}
+	}
+	
+	# Ends what `begin` began, and draws the picture to the window, as large as it.
+	func me.show(step RenderStep)
+	{
+		if !me.scaled { return }
+		me.scaled = false
+		step.drawFull()
+		step.begin(me.pipe, false, false)
+		var pass = RenderPass(me.pipe, step, false)
+		
+		var window Shaders.Upscale.Window
+		window.size = Vec4(Num::step.width, Num::step.height, 0, 0)
+		SDL.pushGPUFragmentUniformData(step.commandBuffer, 0, window, GPU.sizeof(Shaders.Upscale.Window))
+		
+		ref picture = me.picture
+		if picture { me.sampler.bindTo(pass, 0, picture) }
+		SDL.drawGPUPrimitives(pass.renderPass, 3, 1, 0, 0)
+		pass.end()
+	}
+}
