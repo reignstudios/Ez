@@ -5,7 +5,8 @@ using Ez.Math
 module Upscale Ez.GPU.Shader
 {
 	# Uniform 0 of the fragment stage.
-	struct Window { var me.size Vec4 }      # `x` and `y`: how wide and high the window is, in pixels.
+	struct Window { var me.size Vec4 }      # `x` and `y`: how wide and high the window is, in pixels. `z`: 1 to color the picture by its `w`:
+	                                        # green where that is 0 and red where it is 1 (`RenderScale.shown`).
 	
 	struct Seen { var me.position Vec4 }
 	
@@ -23,7 +24,9 @@ module Upscale Ez.GPU.Shader
 	{
 		var pixel = Ez.GPU.pixel()
 		var at = Vec2(pixel.x / window.size.x, pixel.y / window.size.y)
-		return Vec4(picture.sampleLevel(at, 0.0).xyz, 1.0)
+		var read = picture.sampleLevel(at, 0.0)
+		if window.size.z > 0.5 { return Vec4(read.xyz * 0.3 + Vec3(read.w, 1.0 - read.w, 0.0) * 0.7, 1.0) }
+		return Vec4(read.xyz, 1.0)
 	}
 }
 
@@ -295,7 +298,7 @@ module Temporal Ez.GPU.Shader
 		var me.moving Vec4      # `x`, `y`: how wide and high the picture is. `z`: a pixel that goes less than this many pixels
 		                        # in a frame is still, `w`: and one that goes this many is moving.
 		var me.reads Vec4       # `x`: 1 when `w` of the speed of a surface says how it moves, as `MotionBlur` reads it.
-		                        # `y`: 1 to show which pixels are still (green) and which move (red).
+		                        # `z`: a pixel whose mean is this far from the colors round it now has changed, and is moving.
 	}
 	
 	struct Seen { var me.position Vec4 }
@@ -352,26 +355,29 @@ module Temporal Ez.GPU.Shader
 		var oneY = 1.0 / frame.moving.y
 		var least = here
 		var most = here
-		for index = Int32.countTo(4) {
-			var x = oneX
-			var y = 0.0
-			if index == 1 { x = -oneX }
-			if index >= 2 { x = 0.0 }
-			if index == 2 { y = oneY }
-			if index == 3 { y = -oneY }
+		for index = Int32.countTo(9) {
+			var x = (Num::(index % 3) - 1.0) * oneX
+			var y = (Num::(index / 3) - 1.0) * oneY
 			var near = picture.sampleLevel(at + Vec2(x, y), 0.0).xyz
 			least = Vec3(least.x.min(near.x), least.y.min(near.y), least.z.min(near.z))
 			most = Vec3(most.x.max(near.x), most.y.max(near.y), most.z.max(near.z))
 		}
-		var old = past.sampleLevel(from, 0.0).xyz
+		var kept = past.sampleLevel(from, 0.0).xyz
+		var old = kept
 		old = Vec3(old.x.max(least.x).min(most.x), old.y.max(least.y).min(most.y), old.z.max(least.z).min(most.z))
-		var mean = old + (here - old) * frame.aside.w
-		
 		var pixels = Vec2(moved.x * frame.moving.x, moved.y * frame.moving.y).length()
 		var much = ((pixels - frame.moving.z) / (frame.moving.w - frame.moving.z).max(0.0001)).clamp(0.0, 1.0)
-		var shown = mean + (soft - mean) * much
-		# For a look at which is which: green where the mean of many frames is shown, red where the frame alone is.
-		if frame.reads.y > 0.5 { return Vec4(shown * 0.3 + Vec3(much, 1.0 - much, 0.0) * 0.7, 1.0) }
-		return Vec4(shown, 1.0)
+		
+		# A pixel whose mean is far from what is round it now has changed, however it was said to move:
+		# something that moves by itself and does not say so, such as grass in the wind, or what came out
+		# from behind a thing. It is moving too.
+		var changed = (kept - old).length()
+		much = much.max(((changed - frame.reads.z * 0.5) / (frame.reads.z * 0.5).max(0.0001)).clamp(0.0, 1.0))
+		# A still pixel takes little of each frame, so it does not flicker with where the frame was drawn;
+		# one that begins to move takes more, so it follows.
+		var mean = old + (here - old) * (frame.aside.w + (0.2 - frame.aside.w).max(0.0) * much)
+		
+		# `w` is how much of it is the frame alone, for a look at which is which (`Upscale`).
+		return Vec4(mean + (soft - mean) * much, much)
 	}
 }

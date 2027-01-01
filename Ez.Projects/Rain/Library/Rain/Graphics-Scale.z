@@ -46,7 +46,8 @@ using Ez.Math
 #	-bilinear       Made larger by the sampler alone.
 #	-sharp 0.8      `sharpness`.
 #	-notaa          Without `temporal`, and `-fxaa`: with `smooth` then.
-#	-still 0.25     `stillBelow`, `-moving 2`: `movingAbove`, `-fresh 0.1`: `fresh`.
+#	-still 0.25     `stillBelow`, `-moving 2`: `movingAbove`, `-fresh 0.04`: `fresh`.
+#	-changed 0.06   `changed`: how far a pixel's mean may be from the colors round it before it is taken to move.
 #	-showtaa        `shown`: green where a pixel is the mean of many frames, red where it is this frame's alone.
 
 # What a pass of the render scale is handed: how large the picture is that it reads, and the one it writes.
@@ -73,6 +74,7 @@ object RenderScale @needs(Context)
 	var me.grown Texture?           # The picture as large as the window, between the two passes of FSR 1.
 	var me.temporal Bool @public    # TAA where the picture is still, FXAA where it moves.
 	var me.speeds Bool @public      # `w` of the speed of a surface says how it moves.
+	var me.changed Num @public      # A pixel whose mean of many frames is this far from the colors round it now is moving, whatever its speed.
 	var me.shown Bool @public       # Colors the picture by which it is: green where still, red where moving.
 	var me.stillBelow Num @public   # In pixels a frame.
 	var me.movingAbove Num @public
@@ -121,9 +123,10 @@ object RenderScale @needs(Context)
 		me.temporal = true
 		me.speeds = true
 		me.shown = false
+		me.changed = 0.06
 		me.stillBelow = 0.25
 		me.movingAbove = 2
-		me.fresh = 0.1
+		me.fresh = 0.04
 		me.pastFirst = nil
 		me.pastSecond = nil
 		me.second = false
@@ -144,12 +147,14 @@ object RenderScale @needs(Context)
 			if asked == 3 { me.stillBelow = number }
 			if asked == 4 { me.movingAbove = number }
 			if asked == 5 { me.fresh = number }
+			if asked == 6 { me.changed = number }
 			asked = 0
 			if argument == "-scale" { asked = 1 }
 			if argument == "-sharp" { asked = 2 }
 			if argument == "-still" { asked = 3 }
 			if argument == "-moving" { asked = 4 }
 			if argument == "-fresh" { asked = 5 }
+			if argument == "-changed" { asked = 6 }
 			if argument == "-fxaa" { me.smooth = true }
 			if argument == "-bilinear" { me.how = How.bilinear }
 			if argument == "-notaa" { me.temporal = false }
@@ -211,7 +216,7 @@ object RenderScale @needs(Context)
 		me.offset = Vec2(0, 0)
 		if !me.temporal or !me.scaled { return projection }
 		me.frame += 1
-		var which = me.frame % 8 + 1
+		var which = me.frame % 16 + 1
 		me.offset = Vec2((part(which, 2) - 0.5) * 2.0 / Num::step.width, (part(which, 3) - 0.5) * 2.0 / Num::step.height)
 		
 		# A point is as far aside on the screen as `offset`, whatever its depth.
@@ -279,7 +284,7 @@ object RenderScale @needs(Context)
 		frame.moving = Vec4(Num::me.width, Num::me.height, me.stillBelow, me.movingAbove)
 		frame.reads = Vec4(0, 0, 0, 0)
 		if me.speeds { frame.reads.x = 1 }
-		if me.shown { frame.reads.y = 1 }
+		frame.reads.z = me.changed
 		seen.pushTo(step, 0)
 		SDL.pushGPUFragmentUniformData(step.commandBuffer, 1, frame, GPU.sizeof(Shaders.Temporal.Frame))
 		nearest.bindTo(pass, 0, picture.gpu)
@@ -329,7 +334,8 @@ object RenderScale @needs(Context)
 		ref grown = me.grown
 		if !grown { return }
 		var larger = me.width < step.width or me.height < step.height
-		if larger and me.how == How.fsr1 {
+		var colored = me.shown and me.temporal     # Then by the sampler alone, which colors it.
+		if larger and me.how == How.fsr1 and !colored {
 			step.drawInto(grown.gpu)
 			me.draw(step, me.growPipe, from, ScaleSizes(me.width, me.height, step.width, step.height))
 			step.drawToWindow()
@@ -340,7 +346,7 @@ object RenderScale @needs(Context)
 		}
 		
 		# As large as the window already: sharpened alone, which the mean of many frames wants.
-		if me.how == How.fsr1 {
+		if me.how == How.fsr1 and !colored {
 			var sizes = ScaleSizes(step.width, step.height, step.width, step.height)
 			sizes.large.z = me.sharpness.clamp(0, 1)
 			me.draw(step, me.sharpPipe, from, sizes)
@@ -351,6 +357,7 @@ object RenderScale @needs(Context)
 		var pass = RenderPass(me.pipe, step, false)
 		var window Shaders.Upscale.Window
 		window.size = Vec4(Num::step.width, Num::step.height, 0, 0)
+		if colored { window.size.z = 1 }
 		SDL.pushGPUFragmentUniformData(step.commandBuffer, 0, window, GPU.sizeof(Shaders.Upscale.Window))
 		me.sampler.bindTo(pass, 0, from)
 		SDL.drawGPUPrimitives(pass.renderPass, 3, 1, 0, 0)
