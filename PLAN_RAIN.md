@@ -299,6 +299,19 @@ What they share, and what is worth doing first: cascades that are **squares roun
 
 **Squares round the camera, done 2027-01-01** (`SunShadows.fit`, `shadowCascade`): a cascade is a square of twice its reach with the camera in its middle, as deep along the sun, and a point is in the first cascade that reaches as far as the point is from the camera, every way alike. A pixel of a map is no larger than before (the square round a slice of the view was about 2.4 times its reach wide). Philip had seen shadows shimmer at their edges and come and go while the camera turned. Before that, the same day: what is nearer the sun than a map begins is pressed onto its beginning in the game's shadow shaders, in place of being cut. Checked by stills of `Shadows`, `Deferred`, `Landscape` and the game (`Game -turn` turns the camera where it is); not seen in motion. **The copies of the rocks throw shadows, done 2027-01-01** (`Rocks.submitShadows`, `shadowBatch`): Philip found the popping that was left to be the rocks that are put to the other side of the field. The maps now hold each rock and each copy of it across the camera that lies above the widest map, eight places at most: about 2780 places for 1024 rocks, so the maps cost about 2.7 times the vertices they did. A rock that goes round changes places with a copy of itself. **A shadow fades out** over the last quarter of the reach of the last cascade (`sunReaching`), where it ended at an edge. Checked by stills; the cost was not measured.
 
+## Where it stands (2027-01-01, evening)
+
+Every track has at least a first part built, and Philip has flown all of it. What a later session finds left, each in its own track above:
+
+- **H, motion blur**: the turning of a rock, and the pirates, crates and the dummy, blur as things that stand still; the far rocks too. The tiles of Guertin. What is see-through.
+- **I and J, lights and haze**: the lights of shots and gems and the haze are in the game and not in a light grid; nothing of them is measured. The grain of the haze is not smoothed over frames. Lights throw no shadows.
+- **L, marks**: the depth is not changed, so the relief of K does not see a dent; a mark goes with the rock that breaks.
+- **P, grass**: the single sample dithered view, the far ring seam (waits for Philip's ring meshes), blade shadows that do not bend, surface grass that shifts in place of leaning.
+- **O, shadows**: cached or virtual maps.
+- **M, distance**, and the clusters of **D**: kept open by Philip.
+- **Tools**: `Rain.Run` (see `TODO.md`, "Named runs") has one still for a run, no still of one texture of the surfaces, and reads its arguments by hand.
+- **Ez.Library**: `Quat.invert()` is the same turn negated, not the turn back (`inverse()`): a name to change.
+
 ## Order
 
 Suggested: **A1 and A2 first**, since D, F and good-looking E all build on them, and shadows are the most visible gain for what the game already draws. **B next**, as a short break between two large pieces; it makes the demo feel finished for little work. Then **A3 to A5**, then **C**, then **D**, **E** and **F** in the order Philip wants the long-term goals.
