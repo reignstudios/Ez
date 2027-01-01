@@ -1,0 +1,225 @@
+using Rain
+using Rain.Graphics
+using Ez.Math
+
+# The title screen, the pause menu, and what is shown on screen while flying.
+#
+# The game is in one of three states. On the title screen and while paused the world stands still and is
+# drawn behind the menu. The menu is one panel for both: on the title screen its first button starts the
+# game, and while paused it goes on with it.
+#
+# - The mouse clicks a button.
+# - Up and down (the arrows, W and S, the pad of a gamepad) choose one, and Enter, Space or A press it.
+# - Escape or Start pauses, and goes on again.
+
+enum State { title  playing  paused }
+
+var state State = State.title
+
+# What a button asked for, until `take()` hands it to the game.
+enum Choice { none  play  quit }
+
+var chosen Choice = Choice.none
+var selected Int = 0                # The button the keys are on: 0 the first, 1 the second.
+
+def panelWidth Num = 320
+def panelHeight Num = 210
+def away Num = -10000               # Where a panel is while it is not shown: nowhere on the screen.
+def barWidth Num = 200              # The health of the ship, when it is whole.
+
+entity Screen
+{
+	var me.place Place2D                    # The root: the bottom left corner of the window.
+
+	var me.panel as GUI.Panel
+	{
+		var it.title as GUI.Label { }
+		var it.hint as GUI.Label { }
+
+		var it.play as GUI.Button
+		{
+			func it.pressed() { chosen = Choice.play }
+			var it.name as GUI.Label { }
+		}
+
+		var it.quit as GUI.Button
+		{
+			func it.pressed() { chosen = Choice.quit }
+			var it.name as GUI.Label { }
+		}
+	}
+
+	init()
+	{
+		me.panel.bounds.set(Vec2(away, away), Vec2(panelWidth, panelHeight))
+		me.panel.mesh.color = Color.slate
+
+		me.panel.title.text.size = 4.0
+		me.panel.title.bounds.set(Vec2(20, 158), Vec2(280, 32))
+
+		me.panel.play.bounds.set(Vec2(60, 92), Vec2(200, 40))
+		me.panel.play.name.text.size = 2.0
+		me.panel.play.name.bounds.set(Vec2(16, 12), Vec2(160, 16))
+
+		me.panel.quit.bounds.set(Vec2(60, 40), Vec2(200, 40))
+		me.panel.quit.name.text.size = 2.0
+		me.panel.quit.name.text.text = "Quit"
+		me.panel.quit.name.bounds.set(Vec2(16, 12), Vec2(160, 16))
+
+		me.panel.hint.text.text = "Arrows, Enter or gamepad"
+		me.panel.hint.text.color = Color(0.6, 0.65, 0.75)
+		me.panel.hint.bounds.set(Vec2(16, 12), Vec2(288, 16))
+	}
+
+	# Puts the panel in the middle of the view with the words of `state`, or away while the game is played.
+	func me.show(viewSize ViewSize)
+	{
+		if state == State.playing {
+			me.panel.bounds.offset = Vec2(away, away)
+			return
+		}
+
+		me.panel.bounds.offset = Vec2(((viewSize.width - panelWidth) * 0.5).floor(), ((viewSize.height - panelHeight) * 0.5).floor())
+		if state == State.title {
+			me.panel.title.text.text = "ASTEROIDS"
+			me.panel.play.name.text.text = "Start"
+		}
+		else {
+			me.panel.title.text.text = "PAUSED"
+			me.panel.play.name.text.text = "Go on"
+		}
+
+		# In the middle of the panel.
+		me.panel.title.bounds.offset.x = ((panelWidth - GUI.widthOf(me.panel.title.text)) * 0.5).floor()
+	}
+
+	# After `GUI.update`, which colors the buttons by the mouse: the button the mouse moves onto is the one
+	# the keys are on, and that one is lit.
+	func me.light()
+	{
+		if Input.mouseDelta.dot() > 0 {     # A mouse that rests on a button leaves the keys their choice.
+			if me.panel.play.input.hovered { selected = 0 }
+			if me.panel.quit.input.hovered { selected = 1 }
+		}
+
+		if !me.panel.play.input.pressed {
+			me.panel.play.mesh.color = Color.azure
+			if selected == 0 { me.panel.play.mesh.color = Color.sky }
+		}
+		if !me.panel.quit.input.pressed {
+			me.panel.quit.mesh.color = Color.azure
+			if selected == 1 { me.panel.quit.mesh.color = Color.sky }
+		}
+	}
+}
+
+# What is shown while flying: how whole the ship is, the gems it took, and whether it is locked onto something.
+entity Display
+{
+	var me.place Place2D
+
+	var me.panel as GUI.Panel
+	{
+		var it.bar as GUI.Panel { }
+		var it.gems as GUI.Label { }
+		var it.lock as GUI.Label { }
+	}
+
+	init()
+	{
+		me.panel.bounds.set(Vec2(away, away), Vec2(barWidth + 4, 16))
+		me.panel.mesh.color = Color(0.08, 0.09, 0.11)
+
+		me.panel.bar.bounds.set(Vec2(2, 2), Vec2(barWidth, 12))
+
+		me.panel.gems.text.size = 2.0
+		me.panel.gems.bounds.set(Vec2(0, 26), Vec2(barWidth, 16))
+
+		me.panel.lock.text.size = 2.0
+		me.panel.lock.text.color = Color(1, 0.55, 0.1)
+		me.panel.lock.bounds.set(Vec2(0, 50), Vec2(barWidth, 16))
+	}
+
+	# `damage` is from 0, whole, to 1, destroyed.
+	func me.show(damage Num, gems UInt32, locked Bool)
+	{
+		if state == State.title {
+			me.panel.bounds.offset = Vec2(away, away)
+			return
+		}
+		me.panel.bounds.offset = Vec2(20, 20)
+
+		# Green while whole, through yellow, to red.
+		var whole = (1.0 - damage).clamp(0.0, 1.0)
+		me.panel.bar.bounds.size.x = (barWidth * whole).floor()
+		me.panel.bar.mesh.color = Color((2.0 - whole * 2.0).min(1.0) * 0.9, (whole * 2.0).min(1.0) * 0.8, 0.15)
+
+		me.panel.gems.text.text = "Gems `gems`"
+
+		if locked { me.panel.lock.text.text = "Locked" }
+		else { me.panel.lock.text.text = "" }
+	}
+}
+
+# The keys and buttons of the menu.
+object Controls
+{
+	var me.up Input.KeyBind
+	var me.down Input.KeyBind
+	var me.press Input.KeyBind
+	var me.pause Input.KeyBind
+
+	init()
+	{
+		me.up = Input.KeyBind("Menu up")
+		me.up.map(Input.Key.up)
+		me.up.map(Input.Key.w)
+		me.up.map(Input.Gamepad.dpadUp)
+
+		me.down = Input.KeyBind("Menu down")
+		me.down.map(Input.Key.down)
+		me.down.map(Input.Key.s)
+		me.down.map(Input.Gamepad.dpadDown)
+
+		me.press = Input.KeyBind("Menu press")
+		me.press.map(Input.Key.enter)
+		me.press.map(Input.Key.spacebar)
+		me.press.map(Input.Gamepad.buttonA)
+
+		me.pause = Input.KeyBind("Pause")
+		me.pause.map(Input.Key.escape)
+		me.pause.map(Input.Gamepad.start)
+	}
+}
+
+# Each frame, after the events: what the keys do to the menu. True when the game is to end.
+func update(controls Controls) Bool
+{
+	if state == State.playing {
+		if controls.pause.justPressed() {
+			state = State.paused
+			selected = 0
+		}
+		chosen = Choice.none
+		return false
+	}
+
+	if controls.up.justPressed() { selected = 0 }
+	if controls.down.justPressed() { selected = 1 }
+	if controls.press.justPressed() {
+		if selected == 0 { chosen = Choice.play }
+		else { chosen = Choice.quit }
+	}
+
+	# Escape goes on with a game that is paused. On the title screen it does nothing: Quit is a button.
+	if controls.pause.justPressed() and state == State.paused { chosen = Choice.play }
+
+	var choice = chosen
+	chosen = Choice.none
+	if choice == Choice.quit { return true }
+	if choice == Choice.play { state = State.playing }
+	return false
+}
+
+# Starts in the game, without the title screen.
+func skipTitle() { state = State.playing }

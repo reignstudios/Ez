@@ -9,6 +9,7 @@ Written 2027-01-01, with Philip. The Asteroids game (`Ez.Projects/Asteroids/PLAN
 - **Models**: `Mesh3D` from Assimp files. `Examples/Animation` reads bones and animation and prints them; nothing draws a skinned mesh.
 - **Physics**: `Rain.Physics` on Box3D: boxes and balls, layers, rays, knocks. No joints, no height field, no mesh shapes, though Box3D has all three and the bindings name them.
 - **GUI**: `Rain.Graphics.GUI` with `Examples/GUI/Menu`, `Title` and `Panels`, made by the editor tool.
+- **Menu**: Asteroids has a title screen, a pause menu and health, gems and lock on screen since 2027-01-01, from `Rain.GUI`.
 - **Sound**: `Rain.Audio` since 2027-01-01: WAV files, 32 voices with volume and pitch, sounds at a place of the world. No music, no other file format.
 
 ## Philip's long-term goals
@@ -75,9 +76,17 @@ Open: music and file formats other than WAV; Ez cannot hand a callback to C, so 
 
 ### C. Menu and title screen
 
-1. States in the game: title, playing, paused, with the world drawn behind the menu.
-2. The title screen and a pause menu from the GUI examples, flown with the gamepad.
-3. Health, gems and the lock shown on screen, which the game lacks anyway.
+1. **Built 2027-01-01.** States in the game: title, playing, paused, with the world drawn behind the menu (`Asteroids/Game/Menu.z`). The world stands still in the two that are not playing; on the title screen the camera goes round the ship. `Game -play` starts without the title screen.
+2. **Built 2027-01-01.** The title screen and a pause menu from the GUI examples, flown with the gamepad: one panel of `Rain.GUI` with two buttons, for both. The mouse clicks; the arrows, W and S or the pad choose, and Enter, Space or A press; Escape or Start pauses and goes on. Escape no longer ends the game: Quit is a button.
+3. **Built 2027-01-01.** Health, gems and the lock shown on screen, which the game lacks anyway: a bar from green to red, "Gems 12", and "Locked".
+
+Left open, and found on the way:
+
+- **Which button the keys are on is the game's own code.** `Rain.GUI` knows the mouse only, so the menu keeps a number and colors its buttons itself after `GUI.update`. Focus that moves with the keys and the gamepad belongs in `Rain.GUI` once a second menu wants it.
+- **Nothing hides a control.** A panel that is not shown is put far off the screen. A way to say that a node and what is in it are not there, for drawing and for the mouse, is wanted.
+- **No see-through rectangles**: the flat pipe does not blend, so the world cannot be dimmed behind the menu.
+- **Not checked by hand**: the screens were looked at in screenshots in all three states. No key, mouse click or gamepad button was pressed on them by anyone yet.
+- No options (volume, keys), no game over: a ship that is destroyed comes back as before.
 
 ### D. Impostors
 

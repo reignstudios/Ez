@@ -19,10 +19,15 @@ var debris SmokeTrail.Trail
 var sparks SmokeTrail.Trail             # What a weak point leaves when it is destroyed.
 var shadows SunShadows                  # The shadows of the sun: four maps, for what the camera sees up to `shadowReach`.
 var shadowPipe RenderPipe               # Draws into them.
+var flatPipe RenderPipe                 # Draws the menu and what is shown while flying, over the world.
+var gui GUI.Resources
 def shadowSize UInt32 = 2048            # One map is this many pixels wide and high.
 def shadowFirst Num = 30                # The sharpest map is for what is this near the camera,
 def shadowReach Num = 400               # and nothing further away than this has a shadow: the fog has it by then.
 def shadowAbove Num = 300               # A rock this far toward the sun from what is seen still shades it.
+def titleTurn Num = 0.15                # On the title screen the camera goes round the ship this fast,
+def titleDistance Num = 14              # and this far from it.
+def titleAside Num = 7                  # It looks this far past the ship, so the menu does not cover it.
 def impactSize Num = 1.5                # How much larger the smoke of a shot that lands is than a puff of the trail.
 
 init main()
@@ -53,6 +58,15 @@ init main()
 	debris = SmokeTrail.Trail(Shaders.RockDust, RockDust.capacity)
 	sparks = SmokeTrail.Trail(Shaders.RockDust, 512)
 	
+	flatPipe = RenderPipe.flat(Rain.Graphics.Shaders.Sprite)
+	gui = GUI.Resources() !? fatal "GUI resources failed"
+	
+	# `Game -play` starts in the game, without the title screen.
+	var arguments = Ez.OS.arguments()
+	for argument = arguments.each() {
+		if argument == "-play" { Menu.skipTitle() }
+	}
+	
 	Sounds.open()
 	flightLoop()
 	Audio.close() # The plays end before the sounds are destroyed.
@@ -70,8 +84,7 @@ func flightLoop()
 	var controls = Player.Controls()
 	
 	var quit = Input.KeyBind("Quit")
-	quit.map(Input.Key.escape)
-	quit.map(Events.WindowEvent.quit)       # The close button of the window.
+	quit.map(Events.WindowEvent.quit)       # The close button of the window. Escape pauses ('Menu.z').
 	
 	var fullscreen = Input.KeyBind("Fullscreen")
 	fullscreen.map(Input.Key.tab)
@@ -92,7 +105,13 @@ func flightLoop()
 	Rocks.scatter(flight.camera)
 	Crates.stack(flight.position + flight.basis.z * 60.0)
 	ref hull = Player.Hull(flight.position)
-	var gemsShown UInt32 = 0            # The count in the title of the window, until there is text on the screen.
+	var gemsShown UInt32 = 0            # The count in the title of the window.
+	
+	# The menu and what is shown while flying ('Menu.z').
+	ref screen = Menu.Screen()
+	ref display = Menu.Display()
+	var menu = Menu.Controls()
+	GUI.layout()    # Or the first frame has every control at the origin, under the mouse when that is there.
 	
 	# Game loop.
 	for {
@@ -108,36 +127,60 @@ func flightLoop()
 			}
 		}
 		
-		if moreRocks.justPressed() {
+		# The menu: the mouse and the keys, against where its buttons were drawn last.
+		var viewSize = Rain.context.getViewSize()
+		var wasPlaying = Menu.state == Menu.State.playing
+		screen.show(viewSize)
+		display.show(flight.damage, hull.miner.gems, hull.lock.isLocked())
+		GUI.update()
+		screen.light()
+		if Menu.update(menu) { break }
+		
+		# On the title screen and while paused the world stands still.
+		var playing = Menu.state == Menu.State.playing
+		
+		if playing and wasPlaying and moreRocks.justPressed() {
 			Rocks.scatter(flight.camera)
 			fitRocks(Rocks.alive)
 			Log.info("Rocks: `Rocks.alive`")
 		}
 		
 		var now = SDL.getTicks()
-		var dt = Num.min(0.05, (now - previous) / 1000.0)
+		var passed = Num.min(0.05, (now - previous) / 1000.0)
 		previous = now
+		var dt = passed
+		if !playing { dt = 0 }
 		
 		# The engines are set, the world moves everything, and the ship and the camera are where that
 		# leaves them.
-		Player.steer(flight, hull, controls, dt)
-		Pirates.comeBack(dt, flight.position)
-		Pirates.think(dt, flight.position, flight.velocity, flight.deadFor <= 0)
-		Guns.think(dt)
-		Pirates.wrapAround(flight.camera)
-		Spawns.wrapAround(flight.camera)
-		Rocks.wrapAround(flight.camera)
-		Physics.update(dt)
-		Rain.updatePlaces() # The mounts of the guns follow their ships.
-		Player.target(flight, hull, controls, dt)
-		Player.follow(flight, hull, dt)
-		if flight.deadFor <= 0 {
-			var knocked = Player.knockDamage(hull)
-			if knocked > 0 { Sounds.knock(flight.position, knocked) }
-			flight.damage += knocked
+		if playing {
+			Player.steer(flight, hull, controls, dt)
+			Pirates.comeBack(dt, flight.position)
+			Pirates.think(dt, flight.position, flight.velocity, flight.deadFor <= 0)
+			Guns.think(dt)
+			Pirates.wrapAround(flight.camera)
+			Spawns.wrapAround(flight.camera)
+			Rocks.wrapAround(flight.camera)
+			Physics.update(dt)
+			Rain.updatePlaces() # The mounts of the guns follow their ships.
+			Player.target(flight, hull, controls, dt)
+			Player.follow(flight, hull, dt)
+			if flight.deadFor <= 0 {
+				var knocked = Player.knockDamage(hull)
+				if knocked > 0 { Sounds.knock(flight.position, knocked) }
+				flight.damage += knocked
+			}
+			Gems.update(dt)
 		}
 		
-		Gems.update(dt)
+		# On the title screen the camera goes round the ship.
+		if Menu.state == Menu.State.title {
+			var round = Num::now / 1000.0 * titleTurn
+			flight.camera = flight.position + Vec3(round.cos() * titleDistance, titleDistance * 0.3, round.sin() * titleDistance)
+			flight.cameraLook = flight.position + Vec3(-round.sin(), 0, round.cos()) * titleAside   # The ship is beside the menu.
+			flight.cameraUp = Vec3(0, 1, 0)
+		}
+		
 		if hull.miner.gems != gemsShown {
 			if hull.miner.gems > gemsShown { Sounds.take() }
 			gemsShown = hull.miner.gems
@@ -147,7 +190,8 @@ func flightLoop()
 		var view = Mat4.lookAt(flight.camera, flight.cameraLook, Norm3D(flight.cameraUp))
 		
 		# The camera is the ear: the first row of the view is its right side.
-		Sounds.frame(dt, flight.camera, Vec3(view.x.x, view.y.x, view.z.x), flight.throttle, flight.boosting, flight.deadFor <= 0)
+		# The engine is not heard while the world stands still.
+		Sounds.frame(passed, flight.camera, Vec3(view.x.x, view.y.x, view.z.x), flight.throttle, flight.boosting, playing and flight.deadFor <= 0)
 		
 		# Nothing to draw to this frame, such as a minimized window.
 		var step = RenderStep() !? continue
@@ -157,14 +201,16 @@ func flightLoop()
 		var impact = Vec3.zero
 		var impactMotion = Vec3.zero
 		var playerHits UInt32 = 0
-		var removed = updateHits(shots, dt, true, hull.body.handle, playerHits, burst, radius, impact, impactMotion)
+		var removed UInt32 = 0
+		if playing { removed = updateHits(shots, dt, true, hull.body.handle, playerHits, burst, radius, impact, impactMotion) }
 		
 		# The pirates' shots. One rock's dust is shown in a frame: the player's when both broke one.
 		var pirateBurst = Vec3.zero
 		var pirateRadius Num = 0.0
 		var pirateImpact = Vec3.zero
 		var pirateImpactMotion = Vec3.zero
-		var pirateRemoved = updateHits(pirateShots, dt, false, hull.body.handle, playerHits, pirateBurst, pirateRadius, pirateImpact, pirateImpactMotion)
+		var pirateRemoved UInt32 = 0
+		if playing { pirateRemoved = updateHits(pirateShots, dt, false, hull.body.handle, playerHits, pirateBurst, pirateRadius, pirateImpact, pirateImpactMotion) }
 		if radius <= 0 {
 			burst = pirateBurst
 			radius = pirateRadius
@@ -173,7 +219,8 @@ func flightLoop()
 		# The player's ship is destroyed at a damage of 1. It is gone for a while then, and comes back
 		# at a spawn point, any.
 		flight.damage += Num::playerHits * Player.shotDamage
-		if flight.deadFor > 0 {
+		if !playing { }
+		else flight.deadFor > 0 {
 			flight.deadFor -= dt
 			if flight.deadFor <= 0 { Player.comeBack(flight, hull, Spawns.random(flight.position, 0)) }
 		}
@@ -365,6 +412,12 @@ func flightLoop()
 		
 		dust.draw(step.commandBuffer, pass.renderPass, viewProjection, right, up, environment)
 		pass.end()
+		
+		# The menu and what is shown while flying, over the world.
+		step.begin(flatPipe, false, false)
+		var flat = RenderPass(flatPipe, step, false)
+		GUI.draw(gui, step, flat, viewSize)
+		flat.end()
 		
 		step.submit()
 	}
