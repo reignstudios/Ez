@@ -404,10 +404,28 @@ module Ground Ez.GPU.Shader
 			var over = foot.y - groundDrawn(groundHeights, Vec2(foot.x, foot.z), surface.cell, surface.rim, draw.ground)
 			var step = 0.0
 			var walked = surface.lift / rises
-			for step < 5.0 and (over > 0.04 or over < -0.04) {
-				# On, while it is over the ground, and back, where the walk has gone under it: under the
-				# ground the pixel would lie behind its neighbours, as a step in the ground with a dark edge.
-				walked = (walked + over / rises.max(0.12)).max(0.0)
+			
+			# The walk keeps the last place it was over the ground and the last it was under it. Between
+			# two such places the next one is where a straight line between them meets the ground, which
+			# closes in on it and cannot swing from side to side; before there are two it goes on by how
+			# far over the ground it is. A walk that ends a stride off the ground shows as bands.
+			var last = walked
+			var lastOver = over
+			var under = 0.0
+			var underOver = 0.0
+			var bounded = false
+			for step < 6.0 and (over > 0.015 or over < -0.015) {
+				if over > 0.0 {
+					last = walked
+					lastOver = over
+				}
+				else {
+					under = walked
+					underOver = over
+					bounded = walked > last
+				}
+				if bounded { walked = last + (under - last) * (lastOver / (lastOver - underOver).max(0.0001)) }
+				else { walked = (walked + over / rises.max(0.12)).max(0.0) }
 				foot = surface.world - way * walked
 				over = foot.y - groundDrawn(groundHeights, Vec2(foot.x, foot.z), surface.cell, surface.rim, draw.ground)
 				step += 1.0
@@ -415,15 +433,17 @@ module Ground Ez.GPU.Shader
 			
 			# Still over the ground: the ground is not as the triangle has it, as where grass ends at rock
 			# that lies lower. On in longer and longer strides until the way is under the ground, and then
-			# half a stride back. Only a way that stays over the ground for all of it has met none.
+			# between the last two places as above. Only a way that stays over the ground has met none.
 			if over > 0.08 {
 				var stride = 0.4
 				var strides = 0.0
 				for strides < 9.0 and over > 0.0 {
+					last = walked
+					lastOver = over
 					walked += stride
 					foot = surface.world - way * walked
 					over = foot.y - groundDrawn(groundHeights, Vec2(foot.x, foot.z), surface.cell, surface.rim, draw.ground)
-					if over > 0.0 { stride = stride * 1.5 }
+					stride = stride * 1.5
 					strides += 1.0
 				}
 				if over > 0.0 {
@@ -431,8 +451,23 @@ module Ground Ez.GPU.Shader
 					foot = level
 				}
 				else {
-					walked -= stride * 0.5
-					foot = surface.world - way * walked
+					under = walked
+					underOver = over
+					var nearing = 0.0
+					for nearing < 3.0 and (over > 0.015 or over < -0.015) {
+						walked = last + (under - last) * (lastOver / (lastOver - underOver).max(0.0001))
+						foot = surface.world - way * walked
+						over = foot.y - groundDrawn(groundHeights, Vec2(foot.x, foot.z), surface.cell, surface.rim, draw.ground)
+						if over > 0.0 {
+							last = walked
+							lastOver = over
+						}
+						else {
+							under = walked
+							underOver = over
+						}
+						nearing += 1.0
+					}
 				}
 			}
 			var footOnScreen = draw.transform.transform(Vec4(foot, 1.0))
