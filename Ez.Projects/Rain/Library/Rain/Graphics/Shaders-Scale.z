@@ -298,6 +298,7 @@ module Temporal Ez.GPU.Shader
 		var me.moving Vec4      # `x`, `y`: how wide and high the picture is. `z`: a pixel that goes less than this many pixels
 		                        # in a frame is still, `w`: and one that goes this many is moving.
 		var me.reads Vec4       # `x`: 1 when `w` of the speed of a surface says how it moves, as `MotionBlur` reads it.
+		                        # `y`: 1 when `x` and `y` of the speed are how far a surface went by itself, on top of the camera's part.
 		                        # `z`: a pixel whose mean is this far from the colors round it now has changed, and is moving.
 	}
 	
@@ -344,6 +345,7 @@ module Temporal Ez.GPU.Shader
 			if was.w <= 0.0001 { return Vec4(soft, 1.0) }
 			var steady = Vec2(at.x - frame.aside.x * 0.5, at.y + frame.aside.y * 0.5)
 			moved = steady - Vec2(was.x / was.w * 0.5 + 0.5, 0.5 - was.y / was.w * 0.5)
+			if frame.reads.y > 0.5 { moved = moved + speeds.sampleLevel(at, 0.0).xy }
 		}
 		
 		var from = at - moved

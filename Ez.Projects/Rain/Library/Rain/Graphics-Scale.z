@@ -37,7 +37,9 @@ using Ez.Math
 #
 # A surface that writes its own speed (`w` of it 2, as `MotionBlur` reads it) measures it from where it
 # was a frame before drawn to no side, to where it is drawn now. `speeds` is false for a program whose
-# surfaces keep something else in the `w` of their speed: every pixel then moves as the camera does.
+# surfaces keep something else in the `w` of their speed: every pixel then moves as the camera does,
+# and with `added` a surface writes in `x` and `y` of its speed how far it went across the screen by
+# itself since the frame before, on top of that: half of what it went on a screen from -1 to 1, y down.
 #
 # A `RenderScale` is made as Rain draws by itself: FSR 1 and `temporal`. The arguments of the program
 # change it, for a look at each part, in every program that has one:
@@ -74,6 +76,7 @@ object RenderScale @needs(Context)
 	var me.grown Texture?           # The picture as large as the window, between the two passes of FSR 1.
 	var me.temporal Bool @public    # TAA where the picture is still, FXAA where it moves.
 	var me.speeds Bool @public      # `w` of the speed of a surface says how it moves.
+	var me.added Bool @public       # `x` and `y` of the speed of a surface are how far it went by itself, whatever its `w`.
 	var me.changed Num @public      # A pixel whose mean of many frames is this far from the colors round it now is moving, whatever its speed.
 	var me.shown Bool @public       # Colors the picture by which it is: green where still, red where moving.
 	var me.stillBelow Num @public   # In pixels a frame.
@@ -124,6 +127,7 @@ object RenderScale @needs(Context)
 		me.speeds = true
 		me.shown = false
 		me.changed = 0.06
+		me.added = false
 		me.stillBelow = 0.25
 		me.movingAbove = 2
 		me.fresh = 0.04
@@ -284,6 +288,7 @@ object RenderScale @needs(Context)
 		frame.moving = Vec4(Num::me.width, Num::me.height, me.stillBelow, me.movingAbove)
 		frame.reads = Vec4(0, 0, 0, 0)
 		if me.speeds { frame.reads.x = 1 }
+		if me.added { frame.reads.y = 1 }
 		frame.reads.z = me.changed
 		seen.pushTo(step, 0)
 		SDL.pushGPUFragmentUniformData(step.commandBuffer, 1, frame, GPU.sizeof(Shaders.Temporal.Frame))

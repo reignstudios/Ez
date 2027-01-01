@@ -71,6 +71,7 @@ struct Draw
 	var me.size Vec4            # What `ImpostorSurface.size()` gives,
 	var me.far Vec4             # and `ImpostorSurface.far(parallax)`.
 	var me.broken Vec4          # `x`: how far the wind moves the grass of the surface. `y`: over 0.5, the tile is turned in patches. `z`: the time. `w`: how large the turned tile is.
+	var me.past Vec4            # `x`: the time a frame before, for how far the wind moved a blade since (`RenderScale.added`).
 }
 
 # A number from 0 to 1 for a place, as chance has it.
@@ -189,7 +190,7 @@ module GrassBake Ez.GPU.Shader
 # The blades themselves, near the camera.
 module Blades Ez.GPU.Shader
 {
-	struct Surface { var me.position Vec4  var me.world Vec3  var me.normal Vec3  var me.color Vec4 }
+	struct Surface { var me.position Vec4  var me.world Vec3  var me.normal Vec3  var me.color Vec4  var me.went Vec2 }
 	
 	var draw Draw
 	var heights Ez.GPU.Texture2D    # Texture 0 of the vertex stage, read as its nearest pixel,
@@ -208,13 +209,26 @@ module Blades Ez.GPU.Shader
 		# The wind bends a blade from its root: its tip goes furthest, and a blade that leans is lighter.
 		var gust = 0.0
 		var up = (vertex.position.y / draw.size.w).clamp(0.0, 1.5)
+		var before = surface.world      # Where the wind had it a frame before.
 		if draw.broken.x > 0.0 {
 			gust = groundGust(root, draw.broken.z)
 			var leans = gust * draw.broken.x * up * up
+			var leaned = groundGust(root, draw.past.x) * draw.broken.x * up * up
+			before = Vec3(surface.world.x + 0.87 * leaned, surface.world.y - leaned.abs() * 0.3, surface.world.z + 0.5 * leaned)
 			surface.world = Vec3(surface.world.x + 0.87 * leans, surface.world.y - leans.abs() * 0.3, surface.world.z + 0.5 * leans)
 		}
-		if !grassGrows(under) { surface.world = Vec3(root.x, height, root.y) }
+		if !grassGrows(under) {
+			surface.world = Vec3(root.x, height, root.y)
+			before = surface.world
+		}
 		surface.position = draw.transform.transform(Vec4(surface.world, 1.0))
+		
+		# How far the wind moved it across the screen since, for the smoothing over frames: the camera's part is found there.
+		var was = draw.transform.transform(Vec4(before, 1.0))
+		surface.went = Vec2(0.0, 0.0)
+		if surface.position.w > 0.0001 and was.w > 0.0001 {
+			surface.went = Vec2((surface.position.x / surface.position.w - was.x / was.w) * 0.5, (was.y / was.w - surface.position.y / surface.position.w) * 0.5)
+		}
 		surface.normal = vertex.normal
 		surface.color = Vec4(grassColor(vertex.color.xyz, under) * (1.0 + gust * 0.22 * up), 1.0)
 		return surface
@@ -224,7 +238,10 @@ module Blades Ez.GPU.Shader
 	{
 		if fadePart(surface.world, draw) > surfaceSpeck() { Ez.GPU.discard() }
 		var normal = surface.normal * (1.0 / surface.normal.length().max(0.0001))
-		return litSurface(surface.color.xyz, normal, 0.9, 0.0)
+		var written = litSurface(surface.color.xyz, normal, 0.9, 0.0)
+		written.speed.x = surface.went.x
+		written.speed.y = surface.went.y
+		return written
 	}
 }
 
@@ -929,6 +946,7 @@ var knockouts Int32 = 0
 var stoodAnew Int32 = 0
 var hitAt Num = -1                      # When a rock is thrown at it by itself, in seconds: for a test.
 var clock Num = 0
+var clockBefore Num = 0                 # What it was in the frame drawn before.
 def standing Int32 = 45                 # The animations it stands as and crouches to.
 def crouching Int32 = 18
 var creatureAhead Num = 30              # How far ahead of the camera it is stood,
@@ -1130,7 +1148,8 @@ init main()
 	surfaces = RenderTarget.surfaces(UInt32::size.width, UInt32::size.height)
 	litPipe = RenderPipe.flat(Lit)
 	scale = RenderScale()
-	scale.speeds = false    # `w` of the speed of a surface is how much of its contact shadow is left out here.
+	scale.speeds = false    # `w` of the speed of a surface is how much of its contact shadow is left out here,
+	scale.added = true      # and `x` and `y` how far it went by itself: a blade in the wind.
 	groundPipe = RenderPipe(Ground, surfaces)
 	bladePipe = RenderPipe(Blades, surfaces)
 	bakePipe = RenderPipe(GrassBake, surface.colors)
@@ -1378,6 +1397,8 @@ func render()
 	draw.fade = Vec4(fadeNear, fadeFar, grassThins, grassEnds)
 	draw.place = Vec4(0, 0, 0, softens)
 	draw.broken = Vec4(windy, varied, clock, sized)
+	draw.past = Vec4(clockBefore, 0, 0, 0)
+	clockBefore = clock
 	if shown == 1 { draw.fade = Vec4(-2, -1, grassThins, grassEnds) }             # Every pixel is past the blades,
 	if shown == 2 { draw.fade = Vec4(100000, 200000, grassThins, grassEnds) }     # or none is.
 	
