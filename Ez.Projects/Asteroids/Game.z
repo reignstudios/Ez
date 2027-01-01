@@ -17,6 +17,12 @@ var lasers SmokeTrail.Trail
 var pirateLasers SmokeTrail.Trail
 var debris SmokeTrail.Trail
 var sparks SmokeTrail.Trail             # What a weak point leaves when it is destroyed.
+var shadows SunShadows                  # The shadows of the sun: four maps, for what the camera sees up to `shadowReach`.
+var shadowPipe RenderPipe               # Draws into them.
+def shadowSize UInt32 = 2048            # One map is this many pixels wide and high.
+def shadowFirst Num = 30                # The sharpest map is for what is this near the camera,
+def shadowReach Num = 400               # and nothing further away than this has a shadow: the fog has it by then.
+def shadowAbove Num = 300               # A rock this far toward the sun from what is seen still shades it.
 def impactSize Num = 1.5                # How much larger the smoke of a shot that lands is than a puff of the trail.
 
 init main()
@@ -35,6 +41,10 @@ init main()
 	Physics.open(Vec3.zero)
 	crateMesh = Crates.cubeMesh()
 	rockDraw = IndirectDraw(Rocks.levels, true)
+	
+	shadows = SunShadows(shadowSize, 4, shadowFirst, shadowReach)
+	shadows.above = shadowAbove
+	shadowPipe = RenderPipe(Shaders.Shadow, shadows.target)
 	
 	dust = DustField.Dust()
 	smoke = SmokeTrail.Trail(Shaders.Smoke, SmokeTrail.smokeCount)
@@ -225,10 +235,42 @@ func flightLoop()
 		var sparkCount UInt32 = 0
 		if Rocks.takePlate() { sparkCount = 24 }
 		RockDust.update(sparks, step.commandBuffer, dt, sparkCount, Rocks.plateSize, Rocks.plateAt, Rocks.plateWay)
+		
+		# The shadows: the ships, the crates and the rocks as the sun sees them, into each of its maps.
+		var environment = Environment.FragmentUniforms(flight.camera)
+		shadows.fit(view, projection, environment.lightDirection.xyz * -1.0)
+		for index = Int32.countTo(shadows.count)
+		{
+			var map = shadows.begin(step, shadowPipe, index)
+			var toMap = shadows.clip(index)
+			rockBatch.bindTo(map, 0)
+			
+			if flight.deadFor <= 0 {
+				useMesh(step, map, mesh, toMap, Vec4(0, 0, 0, 0), shipModel, 0)
+				SDL.drawGPUIndexedPrimitives(map.renderPass, mesh.indexCount, 1, 0, 0, 0)
+			}
+			all pirate Pirates.Pirate {
+				useMesh(step, map, mesh, toMap, Vec4(0, 0, 0, 0), Mat4(pirate.place.position, pirate.place.basis), 0)
+				SDL.drawGPUIndexedPrimitives(map.renderPass, mesh.indexCount, 1, 0, 0, 0)
+			}
+			all crate Crates.Crate {
+				useMesh(step, map, crateMesh, toMap, Vec4(0, 0, 0, 0), Mat4(crate.place.position, crate.place.basis, Vec3(Crates.halfSize)), 0)
+				SDL.drawGPUIndexedPrimitives(map.renderPass, crateMesh.indexCount, 1, 0, 0, 0)
+			}
+			
+			# Every rock, in one draw: the shader leaves out the ones that are not in this map. `toMap.x`
+			# is as long as 2 over the width of the map.
+			var perUnit = Vec3(toMap.x.x, toMap.y.x, toMap.z.x).length()
+			useMesh(step, map, rock, toMap, Vec4(0, 0, 0, 0), shipModel, Vec4(1, rockReach * perUnit, 0, 0))
+			SDL.drawGPUIndexedPrimitives(map.renderPass, rock.indexCount, rockBatch.count, 0, 0, 0)
+			map.end()
+		}
+		
 		var pass = material.begin(step, true, true)
 		rockBatch.bindTo(pass, 0)
+		shadows.bindTo(pass, 2)
+		shadows.pushTo(step, 1)
 		
-		var environment = Environment.FragmentUniforms(flight.camera)
 		SDL.pushGPUFragmentUniformData(step.commandBuffer, 0, environment, UInt32::Environment.FragmentUniforms.memSize)
 		
 		if flight.deadFor <= 0 {

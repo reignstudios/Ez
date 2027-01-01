@@ -72,9 +72,11 @@ module Ship Ez.GPU.Shader
 	# For rocks, `z` is where their records start in `instances`, and `w` how strongly their kind colors them.
 	var mesh MeshUniforms
 	var light Environment.FragmentUniforms
+	var sun Rain.Graphics.SunShadowUniforms         # Uniform 1 of the fragment stage.
 	var instances Ez.GPU.Buffer<Instance>
 	var albedo Ez.GPU.Texture2D
 	var normalMap Ez.GPU.Texture2D
+	var shadowMap Ez.GPU.Texture2D                  # Texture 2: the shadow maps of the sun.
 
 	# Turns `v` about x, then y, then z, by the angles of `by`.
 	func turn(v Vec3, by Vec3) Vec3
@@ -191,6 +193,32 @@ module Ship Ez.GPU.Shader
 
 	func unit(v Vec3) Vec3 { return v * (1.0 / v.length()) }
 
+	# 1 when the light got as far as `depth` at a place of the shadow maps, and 0 when something was nearer the sun.
+	func tap(at Vec2, depth Num) Num
+	{
+		if shadowMap.sample(at).x < depth { return 0.0 }
+		return 1.0
+	}
+
+	# Three places side by side.
+	func taps(at Vec2, depth Num, reach Num) Num
+	{
+		return tap(Vec2(at.x - reach, at.y), depth) + tap(at, depth) + tap(Vec2(at.x + reach, at.y), depth)
+	}
+
+	# How much of the sun reaches a point, from 0 to 1: nine places of the map, a pixel apart, so the edge
+	# of a shadow is a little soft.
+	func sunAt(world Vec3, normal Vec3) Num
+	{
+		var place = Rain.Graphics.shadowPlace(sun, world, normal)
+		if place.w > 0.5 { return 1.0 }
+
+		var at = Vec2(place.x, place.y)
+		var reach = sun.toSun.w
+		var sum = taps(Vec2(at.x, at.y - reach), place.z, reach) + taps(at, place.z, reach) + taps(Vec2(at.x, at.y + reach), place.z, reach)
+		return sum / 9.0
+	}
+
 	func frag(surface Surface) Vec4
 	{
 		if surface.mode == 3 { return surface.color }
@@ -198,6 +226,8 @@ module Ship Ez.GPU.Shader
 		var toLight = unit(-light.lightDirection.xyz)
 		var normal = unit(surface.normal)
 		var base = surface.color.xyz
+		var sunlit = 1.0
+		if surface.mode != 4 { sunlit = sunAt(surface.world, normal) }
 
 		if surface.mode == 1
 		{
@@ -213,7 +243,7 @@ module Ship Ez.GPU.Shader
 			base = albedo.sample(surface.uv).xyz * surface.color.xyz
 		}
 
-		var diffuse = normal.dot(toLight).max(0.0)
+		var diffuse = normal.dot(toLight).max(0.0) * sunlit
 		var distance = (surface.world - light.cameraPositionFogDistance.xyz).length()
 		var fog = (distance - light.cameraPositionFogDistance.w) / light.fogColorFogFalloff.w.max(0.0001)
 
@@ -222,6 +252,47 @@ module Ship Ez.GPU.Shader
 		if surface.mode == 4 { shaded = base }
 		return Vec4(shaded.lerp(light.fogColorFogFalloff.xyz, fog.clamp(0.0, 1.0)), surface.color.w)
 	}
+}
+
+# Draws what throws a shadow into a shadow map of the sun: depth alone, as the sun sees it.
+module Shadow Ez.GPU.Shader
+{
+	struct Surface { var me.position Vec4 }
+
+	# `mesh.transform` is the world to the map. `mesh.field.x` says what is drawn, as in `Ship`: 0 one
+	# thing, placed by `mesh.model`, and 1 the rocks, one record of `instances` each, all of them.
+	# `field.y` is how far a rock of size 1 reaches, as a part of the map's width: a rock that is
+	# not in the map is not drawn.
+	var mesh MeshUniforms
+	var instances Ez.GPU.Buffer<Instance>
+
+	func vert(vertex Ship.Vertex, index Ez.GPU.VertexIndex) Surface
+	{
+		var surface Surface
+		if mesh.field.x == 0.0
+		{
+			surface.position = mesh.transform.transform(mesh.model.transform(Vec4(vertex.position, 1.0)))
+			return surface
+		}
+
+		var instance = instances.get(index.instance)
+		var scale = instance.positionScale.w
+		var middle = mesh.transform.transform(Vec4(instance.positionScale.xyz, 1.0))
+		var reach = 1.0 + scale * mesh.field.y
+		var off = middle.x.abs().max(middle.y.abs())
+		if scale <= 0.0 { off = reach + 1.0 }
+		if off > reach
+		{
+			surface.position = Vec4(2.0, 2.0, 2.0, 1.0)
+			return surface
+		}
+
+		var world = Ship.turn(vertex.position, instance.rotation.xyz) * scale + instance.positionScale.xyz
+		surface.position = mesh.transform.transform(Vec4(world, 1.0))
+		return surface
+	}
+
+	func frag(surface Surface) Vec4 { return Vec4(0.0, 0.0, 0.0, 0.0) }
 }
 
 # The lasers: each flies straight until it is too old or the program takes it away.

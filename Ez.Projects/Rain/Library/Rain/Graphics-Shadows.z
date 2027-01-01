@@ -108,7 +108,7 @@ object SunShadows
 	var me.count Int32              # How many cascades: 1 to 4.
 	var me.first Num                # How far from the camera the first cascade ends,
 	var me.reach Num                # and the last: nothing further away has a shadow.
-	var me.above Num                # A thing this far toward the sun from what is seen still throws its shadow into view.
+	var me.above Num @public        # A thing this far toward the sun from what is seen still throws its shadow into view. 100 at first.
 	var me.uniforms SunShadowUniforms
 	var me.clip0 Mat4
 	var me.clip1 Mat4
