@@ -87,7 +87,7 @@ piece Ragdoll
 				var turn = turnOf(node)
 				var along = Vec3(node.y.x, node.y.y, node.y.z)
 				var middle = node.w.xyz + at + along * (1.0 / along.length().max(0.0001)) * (length * 0.5)
-				var body = capsuleBody(middle, half, radius, Kind.moving, density)
+				var body = capsuleBody(middle, half, radius, Kind.moving, density, Layers(), shapes.friction)
 				B3.bodySetTransform(body.id(), B3.Vec3(middle.x, middle.y, middle.z), B3.Quat(B3.Vec3(turn.x, turn.y, turn.z), turn.w))
 				me.bodies[Count::index] = body
 				me.has[Count::index] = true
@@ -274,6 +274,7 @@ piece RagdollShapes
 	var me.radii List<Num>
 	var me.heights List<Num>
 	var me.masses List<Num>
+	var me.friction Num             # How every bone holds on what it lies on: 0.8, so that feet do not slide.
 	var me.cone Num
 	var me.twist Num
 	
@@ -283,6 +284,7 @@ piece RagdollShapes
 		me.radii = List<Num>()
 		me.heights = List<Num>()
 		me.masses = List<Num>()
+		me.friction = 0.8
 		me.cone = 0
 		me.twist = 0
 	}

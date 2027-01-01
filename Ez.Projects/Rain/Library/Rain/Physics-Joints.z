@@ -14,7 +14,10 @@ using Ez.Math
 func capsuleBody(position Vec3, halfLength Num, radius Num, kind Kind) BodyHandle { return capsuleBody(position, halfLength, radius, kind, 1, Layers()) }
 func capsuleBody(position Vec3, halfLength Num, radius Num, kind Kind, density Num) BodyHandle { return capsuleBody(position, halfLength, radius, kind, density, Layers()) }
 
-func capsuleBody(position Vec3, halfLength Num, radius Num, kind Kind, density Num, layers Layers) BodyHandle
+func capsuleBody(position Vec3, halfLength Num, radius Num, kind Kind, density Num, layers Layers) BodyHandle { return capsuleBody(position, halfLength, radius, kind, density, layers, 0.3) }
+
+# `friction` is how it holds on what it lies on: 0.3 unless said, 1 for what should not slide.
+func capsuleBody(position Vec3, halfLength Num, radius Num, kind Kind, density Num, layers Layers, friction Num) BodyHandle
 {
 	var id = emptyBody(position, kind)
 	var capsule B3.Capsule
@@ -23,6 +26,7 @@ func capsuleBody(position Vec3, halfLength Num, radius Num, kind Kind, density N
 	capsule.radius = radius
 	
 	var shape = shapeOf(density, layers)
+	shape.baseMaterial.friction = friction
 	B3.createCapsuleShape(id, shape, capsule)
 	return BodyHandle(id)
 }

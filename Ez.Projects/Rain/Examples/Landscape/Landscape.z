@@ -37,6 +37,9 @@ using Ez.Math
 #	-rocks 60       How many rocks are falling at a time.
 #	-sun 0.55       Where the sun stands, as an angle round y,
 #	-sunhigh 0.55   and how high: low for long shadows.
+#	-creature 0     Without the creature.
+#	-ahead 30       How far ahead of the camera the creature is stood: near with `-speed 0` to watch it.
+#	-hit 3          Throws a rock at the creature by itself after this many seconds (the H key throws one).
 
 # --- Shaders --- #
 
@@ -213,6 +216,76 @@ module RockDepth Ez.GPU.Shader
 	{
 		var surface Surface
 		surface.position = rock.transform.transform(rock.model.transform(Vec4(vertex.position, 1.0)))
+		return surface
+	}
+	
+	func frag(surface Surface) Vec4 { return Vec4(0.0, 0.0, 0.0, 0.0) }
+}
+
+# A vertex of the creature, which its bones move, and what it is drawn with: uniform 0 of the vertex stage.
+struct SkinVertex { var me.position Vec3  var me.normal Vec3  var me.uv Vec2  var me.bones Vec4  var me.weights Vec4 }
+struct SkinDraw { var me.transform Mat4 }
+
+# The creature, in the light and the shadows of the hills. Its bones stand in the world already (they are
+# where the bodies of its ragdoll are), so it has no place of its own. It is colored by bone: the materials
+# of a model file are not read yet.
+module Creature Ez.GPU.Shader
+{
+	struct Surface { var me.position Vec4  var me.world Vec3  var me.normal Vec3  var me.tint Vec3 }
+	
+	var draw SkinDraw
+	var bones Ez.GPU.Buffer<SkinBone>   # Buffer 0 of the vertex stage: `pose.bindTo(pass, 0)`.
+	var light SceneLight                # Uniform 0 of the fragment stage,
+	var sun SunShadowUniforms           # and uniform 1.
+	var shadowMap Ez.GPU.Texture2D      # Texture 0 of the fragment stage.
+	
+	func vert(vertex SkinVertex) Surface
+	{
+		var place = Vec4(vertex.position, 1.0)
+		var facing = Vec4(vertex.normal, 0.0)
+		var first = bones.get(Int32::vertex.bones.x).matrix
+		var second = bones.get(Int32::vertex.bones.y).matrix
+		var third = bones.get(Int32::vertex.bones.z).matrix
+		var fourth = bones.get(Int32::vertex.bones.w).matrix
+		var moved = first.transform(place) * vertex.weights.x + second.transform(place) * vertex.weights.y + third.transform(place) * vertex.weights.z + fourth.transform(place) * vertex.weights.w
+		var turned = first.transform(facing) * vertex.weights.x + second.transform(facing) * vertex.weights.y + third.transform(facing) * vertex.weights.z + fourth.transform(facing) * vertex.weights.w
+		
+		var surface Surface
+		surface.world = moved.xyz
+		surface.position = draw.transform.transform(Vec4(moved.xyz, 1.0))
+		surface.normal = turned.xyz
+		
+		var most = vertex.bones.x
+		var weight = vertex.weights.x
+		if vertex.weights.y > weight { most = vertex.bones.y  weight = vertex.weights.y }
+		if vertex.weights.z > weight { most = vertex.bones.z  weight = vertex.weights.z }
+		if vertex.weights.w > weight { most = vertex.bones.w }
+		surface.tint = Vec3(0.55 + 0.3 * (most * 2.1).sin(), 0.5 + 0.25 * (most * 3.3 + 1.0).sin(), 0.45 + 0.25 * (most * 4.7 + 2.0).sin())
+		return surface
+	}
+	
+	func frag(surface Surface) Vec4
+	{
+		var normal = surface.normal * (1.0 / surface.normal.length().max(0.0001))
+		var reaching = sunReaching(sun, shadowMap, surface.world, normal)
+		return Vec4(fogged(light, sunLit(light, surface.tint, normal, reaching), surface.world), 1.0)
+	}
+}
+
+# The creature as the sun sees it.
+module CreatureDepth Ez.GPU.Shader
+{
+	struct Surface { var me.position Vec4 }
+	
+	var draw SkinDraw
+	var bones Ez.GPU.Buffer<SkinBone>
+	
+	func vert(vertex SkinVertex) Surface
+	{
+		var place = Vec4(vertex.position, 1.0)
+		var moved = bones.get(Int32::vertex.bones.x).matrix.transform(place) * vertex.weights.x + bones.get(Int32::vertex.bones.y).matrix.transform(place) * vertex.weights.y + bones.get(Int32::vertex.bones.z).matrix.transform(place) * vertex.weights.z + bones.get(Int32::vertex.bones.w).matrix.transform(place) * vertex.weights.w
+		var surface Surface
+		surface.position = draw.transform.transform(Vec4(moved.xyz, 1.0))
 		return surface
 	}
 	
@@ -486,6 +559,120 @@ func drawRocks(step RenderStep, pass RenderPass, transform Mat4, lit Bool)
 
 # --- The tile --- #
 
+# --- The creature --- #
+
+# A creature stands on the ground ahead of the camera: the player of FloppyFliers as a ragdoll
+# (`Physics.Ragdoll`), its joints pulled toward an animation and the whole of it stood upright. A rock that
+# comes near knocks it out: for a while nothing stands it up and its joints are weak, and it lies where it
+# falls. Then it gets the pull back. One that the camera has left behind is stood anew ahead.
+var creatureModel Text = "D:/Projects/FloppyFliers/Gameplay/Player/TestRagdoll.glb"
+var creatures Bool = true
+var creaturePipe RenderPipe
+var creatureDepthPipe RenderPipe
+var creatureMeshes List<Mesh3D>
+var skeleton Skeleton
+var pose SkinPose                       # Where the bodies are: what is drawn.
+var wanted SkinPose                     # What the animation wants.
+var doll Physics.Ragdoll
+var shapes Physics.RagdollShapes
+var knockedOut Num = 0                  # How long it is still knocked out, in seconds.
+var knockouts Int32 = 0
+var stoodAnew Int32 = 0
+var hitAt Num = -1                      # When a rock is thrown at it by itself, in seconds: for a test.
+var clock Num = 0
+def standing Int32 = 45                 # The animations it stands as and crouches to.
+def crouching Int32 = 18
+var creatureAhead Num = 30              # How far ahead of the camera it is stood,
+def creatureBehind Num = 70             # and how far away it is left behind.
+
+func creatureShapes()
+{
+	shapes = Physics.RagdollShapes()
+	shapes.add("Hips", 0.15, 0.3, 0.5)
+	shapes.add("Chest", 0.15, 0.5, 0.5)
+	shapes.add("Neck", 0.08, 0.16, 0.1)
+	shapes.add("Head", 0.15, 0.3, 0.25)
+	shapes.add("Arm_Upper_L", 0.06, 0.3, 0.2)
+	shapes.add("Arm_Upper_R", 0.06, 0.3, 0.2)
+	shapes.add("Arm_Lower_L", 0.05, 0.3, 0.2)
+	shapes.add("Arm_Lower_R", 0.05, 0.3, 0.2)
+	shapes.add("Hand_L", 0.0566, 0.2104, 0.1)
+	shapes.add("Hand_R", 0.0566, 0.2104, 0.1)
+	shapes.add("Leg_Upper_L", 0.08, 0.5, 0.4)
+	shapes.add("Leg_Upper_R", 0.08, 0.5, 0.4)
+	shapes.add("Leg_Lower_L", 0.07, 0.4105, 0.4)
+	shapes.add("Leg_Lower_R", 0.07, 0.4105, 0.4)
+	shapes.add("Foot_L", 0.0562, 0.3467, 0.2)
+	shapes.add("Foot_R", 0.0562, 0.3467, 0.2)
+}
+
+# Stands the creature on the ground ahead of the camera, a little to the side of its way.
+func standCreature(way Vec3)
+{
+	var place = at + way * creatureAhead + Vec3(-way.z, 0, way.x) * 1.5
+	place.y = heights.heightAt(place.x, place.z) + 0.05
+	solid.follow(place.x, place.z)
+	pose.set(skeleton, standing, 0)
+	doll = Physics.Ragdoll(skeleton, pose, place, shapes)
+	knockedOut = 0
+	stoodAnew += 1
+}
+
+func moveCreature(dt Num, way Vec3)
+{
+	clock += dt
+	var hips = doll.at(2)
+	if Vec2(hips.x - at.x, hips.z - at.z).length() > creatureBehind or hips.y < -20 {
+		standCreature(way)
+		hips = doll.at(2)
+	}
+	
+	if hitAt >= 0 and clock >= hitAt {
+		# A rock thrown at its chest from the side of the camera.
+		hitAt = -1
+		var from = at + (doll.at(3) - at) * 0.6 + Vec3(0, 2, 0)
+		ref thrown = Physics.Body3D(Physics.ballBody(from, 0.5, Physics.Kind.moving))
+		var toward = doll.at(3) - from
+		thrown.setVelocity(toward * (22 / toward.length().max(0.001)))
+		thrown.setFast(true)
+		bodies += 1
+	}
+	
+	# A rock that is at it knocks it out.
+	all body Physics.Body3D {
+		if knockedOut <= 0 and (body.place.position - doll.at(3)).length() < bodySize(body) + 0.45 {
+			knockedOut = 5
+			knockouts += 1
+		}
+	}
+	knockedOut = (knockedOut - dt).max(0)
+	
+	# From standing to crouching and back, slowly.
+	wanted.set(skeleton, standing, 0)
+	wanted.blend(skeleton, crouching, 0, 0.5 - 0.5 * (clock * 0.8).cos())
+	if knockedOut > 0 {
+		doll.drive(skeleton, wanted, 1.5, 1)
+	}
+	else {
+		doll.drive(skeleton, wanted, 20, 1)
+		doll.pin(skeleton, wanted, 2, Vec3(0, 1, 0), 0.5, 0, dt)
+	}
+}
+
+func creatureLeans() Num { return doll.leans(wanted, 2, Vec3(0, 1, 0)) }
+
+func drawCreature(step RenderStep, pass RenderPass, transform Mat4)
+{
+	var draw SkinDraw
+	draw.transform = transform
+	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, draw, GPU.sizeof(SkinDraw))
+	pose.bindTo(pass, 0)
+	for index = Int32.countTo(Int32::creatureMeshes.count) {
+		creatureMeshes[Count::index].bindTo(pass)
+		SDL.drawGPUIndexedPrimitives(pass.renderPass, creatureMeshes[Count::index].indexCount, 1, 0, 0, 0)
+	}
+}
+
 # A number from 0 to 1 that is the same for the same `seed`, and unlike that of the next.
 func chance(seed Num) Num
 {
@@ -564,6 +751,10 @@ init main()
 		if word == "-sun" { sunTurn = number }
 		if word == "-sunhigh" { sunHigh = number }
 		if word == "-color" { colored = number }
+		if word == "-creature" { creatures = number > 0.5 }
+		if word == "-hit" { hitAt = number }
+		if word == "-ahead" { creatureAhead = number }
+		if word == "-model" { creatureModel = argument }
 		word = argument
 	}
 	
@@ -593,6 +784,17 @@ init main()
 		var burst Burst
 		burst.age = burstTime
 		bursts.add(burst)
+	}
+	
+	if creatures {
+		creaturePipe = RenderPipe(Creature)
+		creatureDepthPipe = RenderPipe(CreatureDepth, shadows.target)
+		for index = UInt32.countTo(meshCount(creatureModel)) { creatureMeshes.add(Mesh3D(creatureModel, Creature, index)) }
+		skeleton = Skeleton(creatureModel)
+		pose = SkinPose(skeleton)
+		wanted = SkinPose(skeleton)
+		creatureShapes()
+		standCreature(Vec3(heading.cos(), 0, heading.sin()))
 	}
 	
 	camera = Camera3D(0.3)
@@ -629,10 +831,15 @@ func run()
 	var byNormal = Input.KeyBind("Normals")
 	byNormal.map(Input.Key.n)
 	
+	var throw = Input.KeyBind("Throw")
+	throw.map(Input.Key.h)
+	var untilReport Num = 0.5
+	
 	var previous = SDL.getTicks()
 	for {
 		Events.update()
 		if quit.justPressed() { return }
+		if throw.justPressed() { hitAt = 0 }
 		if both.justPressed() { shown = 0 }
 		if farAlone.justPressed() { shown = 1 }
 		if bladesAlone.justPressed() { shown = 2 }
@@ -657,7 +864,16 @@ func run()
 		
 		solid.follow(at.x, at.z)
 		moveRocks(dt)
+		if creatures { moveCreature(dt, way) }
 		Physics.update(dt)
+		if creatures { doll.move(skeleton, pose) }
+		
+		untilReport -= dt
+		if untilReport <= 0 and creatures {
+			untilReport = 1
+			var hips = doll.at(2)
+			Log.info("CREATURE at `clock` s: hips `hips.y - heights.heightAt(hips.x, hips.z)` over the ground, leans `creatureLeans()`, `(Vec2(hips.x - at.x, hips.z - at.z)).length()` from the camera, knocked out `knockouts` times, stood `stoodAnew` times")
+		}
 		
 		if !camera { return }
 		camera.lookFrom(at, at + way * 30 - Vec3(0, above * 0.9, 0))
@@ -699,6 +915,7 @@ func render()
 {
 	var step = RenderStep() !? return
 	if !surface.baked { bake(step) }
+	if creatures { pose.upload(step) }
 	
 	var toScreen = camera.viewPort.viewProjectionMatrix
 	var draw Draw
@@ -732,6 +949,12 @@ func render()
 		var rockMap = shadows.beginMore(step, rockDepthPipe, index)
 		drawRocks(step, rockMap, shadows.clip(index), false)
 		rockMap.end()
+		
+		if creatures {
+			var creatureMap = shadows.beginMore(step, creatureDepthPipe, index)
+			drawCreature(step, creatureMap, shadows.clip(index))
+			creatureMap.end()
+		}
 	}
 	draw.transform = toScreen
 	
@@ -792,6 +1015,17 @@ func render()
 	shadows.bindTo(rockPass, 0)
 	drawRocks(step, rockPass, toScreen, true)
 	rockPass.end()
+	
+	# The creature, the same way.
+	if creatures {
+		step.begin(groundPipe, false, false)
+		var creaturePass = RenderPass(creaturePipe, step)
+		light.pushTo(step, 0)
+		shadows.pushTo(step, 1)
+		shadows.bindTo(creaturePass, 0)
+		drawCreature(step, creaturePass, toScreen)
+		creaturePass.end()
+	}
 	
 	step.submit()
 }
