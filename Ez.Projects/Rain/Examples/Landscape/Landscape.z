@@ -694,9 +694,17 @@ module Lit Ez.GPU.Shader
 		# Clouds: their shadows roll over the world. A noise lies on a level far overhead and moves with
 		# the time, and a place is in the shadow of what the noise is where its way to the sun meets that
 		# level. `sunColor.w`: how much of the sun a cloud takes. `view.camera.w`: the time.
-		if light.sunColor.w > 0.0 { reaching = reaching * (1.0 - clouded(world) * light.sunColor.w) }
+		# A cloud takes the sun itself, all of it: under one nothing throws a shadow of the sun. What a cloud
+		# lets through comes from all of the sky at once, so it has no way and no shadow: it is added evenly,
+		# less of it the more of the sun a cloud takes (`sunColor.w`).
+		var under = Vec3(0.0, 0.0, 0.0)
+		if light.sunColor.w > 0.0 {
+			var cloud = clouded(world)
+			reaching = reaching * (1.0 - cloud)
+			under = base * light.sunColor.xyz * (cloud * (1.0 - light.sunColor.w) * 0.6)
+		}
 		var far = (world - view.camera.xyz).length()
-		return Vec4(fogged(light, sunLit(light, base, normal, reaching) + glow, world) + shafts(far), 1.0)
+		return Vec4(fogged(light, sunLit(light, base, normal, reaching) + under + glow, world) + shafts(far), 1.0)
 	}
 	
 	# How much a place is in the shadow of a cloud, from 0 to 1.
