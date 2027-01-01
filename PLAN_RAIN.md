@@ -114,8 +114,25 @@ After A, for shadows on it. It does not wait on E.
 3. Grass and foliage as in the reference.
 4. Round a sphere, for moons. To be designed with Philip.
 
+### G. Skybox
+
+Asked for by Philip on 2027-01-01. Small, and it builds on what A made.
+
+1. A cube texture in Rain and in Ez's shaders (`GPU.TextureCube`, read with a direction), loaded from six pictures or one cross.
+2. The sky as a pass behind everything: a triangle over the screen, at the far depth, that reads the cube along the way each pixel looks.
+3. In Asteroids: stars and a nebula in place of black, and the fog fades to the sky where it fades to black today.
+4. Later: the light in shadow taken from the sky, so shaded sides have its color.
+
+### H. Motion blur
+
+Asked for by Philip on 2027-01-01 as a reference for later, **not to be attempted soon**: it needs more of compute and of putting passes together than Rain has. His reference is `D:\Projects\JetLeague\addons\godot-motion-blur` (read only), which does it well in Godot, after Guertin (`guertin`, `pre_blur_processing`).
+
+What it will need first: the scene drawn into a target and shown by a pass of its own (a target in place of the window, D1 of "left open" under A); a target that holds how each pixel moved, written by every shader from where its point was the frame before; passes that shrink and spread that (the tiles of the method); and the blur itself over the picture, by depth.
+
 ## Order
 
 Suggested: **A1 and A2 first**, since D, F and good-looking E all build on them, and shadows are the most visible gain for what the game already draws. **B next**, as a short break between two large pieces; it makes the demo feel finished for little work. Then **A3 to A5**, then **C**, then **D**, **E** and **F** in the order Philip wants the long-term goals.
+
+**2027-01-01: A, B and C are built.** Next suggested: **G**, which is short and shows at once, then **D**, **E** and **F** in the order Philip chooses. **H** waits.
 
 C is last of the near ones because it is mostly putting together what exists, and its third step (health and gems on screen) is worth more once sound and shadows are in.
