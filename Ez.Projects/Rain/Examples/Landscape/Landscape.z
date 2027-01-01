@@ -1,5 +1,6 @@
 using Rain
 using Rain.Graphics
+using Rain.Physics
 using Ez.Math
 
 # Grass on ground without end: a `Terrain3D` with an impostor surface of grass laid over it.
@@ -18,6 +19,11 @@ using Ez.Math
 #
 # Grass grows where the color of the ground is green, and not on rock, snow or water (`grassGrows`).
 #
+# Rocks fall from the sky. A falling rock is a place and a speed that the program moves itself, and it asks
+# the heights where the ground is (`Terrain3DHeights.heightAt`): no physics. One that comes down far from
+# the camera bursts there. One that comes down near it becomes a body of `Rain.Physics` a moment before it
+# lands, and bounces and rolls over the ground (`Physics.Terrain3DGround`) until the camera has left it behind.
+#
 # - The camera flies by itself, over the ground. Left and right turn it, up and down change how high it flies.
 # - 1 shows both, 2 the surface alone, 3 the blades alone. N colors by the way the grass faces.
 #
@@ -28,6 +34,7 @@ using Ez.Math
 #	-height 7       how high over the ground,
 #	-heading 0.6    and which way, as an angle round y.
 #	-show 0         What is shown at first: 0 both, 1 the surface alone, 2 the blades alone.
+#	-rocks 60       How many rocks are falling at a time.
 #	-sun 0.55       Where the sun stands, as an angle round y,
 #	-sunhigh 0.55   and how high: low for long shadows.
 
@@ -156,6 +163,62 @@ module GroundDepth Ez.GPU.Shader
 	func frag(surface Surface) Vec4 { return Vec4(0.0, 0.0, 0.0, 0.0) }
 }
 
+# A vertex of a rock, and what a rock is drawn with: uniform 0 of the vertex stage.
+struct RockVertex { var me.position Vec3  var me.normal Vec3 }
+struct RockDraw
+{
+	var me.transform Mat4       # The world to the screen, or to a map of the shadows.
+	var me.model Mat4           # The rock to the world.
+	var me.color Vec4           # `w`: 1 for a burst, which glows by itself.
+}
+
+# A rock, in the light and the shadows of the hills.
+module Rocks Ez.GPU.Shader
+{
+	struct Surface { var me.position Vec4  var me.world Vec3  var me.normal Vec3  var me.color Vec4 }
+	
+	var rock RockDraw
+	var light SceneLight            # Uniform 0 of the fragment stage,
+	var sun SunShadowUniforms       # and uniform 1.
+	var shadowMap Ez.GPU.Texture2D  # Texture 0 of the fragment stage.
+	
+	func vert(vertex RockVertex) Surface
+	{
+		var surface Surface
+		var world = rock.model.transform(Vec4(vertex.position, 1.0))
+		surface.world = world.xyz
+		surface.position = rock.transform.transform(world)
+		surface.normal = rock.model.transform(Vec4(vertex.normal, 0.0)).xyz
+		surface.color = rock.color
+		return surface
+	}
+	
+	func frag(surface Surface) Vec4
+	{
+		if surface.color.w > 0.5 { return Vec4(fogged(light, surface.color.xyz, surface.world), 1.0) }
+		var normal = surface.normal * (1.0 / surface.normal.length().max(0.0001))
+		var reaching = sunReaching(sun, shadowMap, surface.world, normal)
+		return Vec4(fogged(light, sunLit(light, surface.color.xyz, normal, reaching), surface.world), 1.0)
+	}
+}
+
+# A rock as the sun sees it.
+module RockDepth Ez.GPU.Shader
+{
+	struct Surface { var me.position Vec4 }
+	
+	var rock RockDraw
+	
+	func vert(vertex RockVertex) Surface
+	{
+		var surface Surface
+		surface.position = rock.transform.transform(rock.model.transform(Vec4(vertex.position, 1.0)))
+		return surface
+	}
+	
+	func frag(surface Surface) Vec4 { return Vec4(0.0, 0.0, 0.0, 0.0) }
+}
+
 # The ground, and on it the grass as a surface.
 module Ground Ez.GPU.Shader
 {
@@ -274,6 +337,10 @@ var groundPipe RenderPipe
 var bladePipe RenderPipe
 var bakePipe RenderPipe
 var shadowPipe RenderPipe
+var rockPipe RenderPipe
+var rockDepthPipe RenderPipe
+var rockMesh Mesh3D
+var solid Physics.Terrain3DGround
 var shadows SunShadows
 var sunTurn Num = 0.55                  # Where the sun stands, as an angle round y,
 var sunHigh Num = 0.55                  # and how high: the `y` of the way to it, beside 1 along the ground.
@@ -287,6 +354,135 @@ ref camera Camera3D!
 var at Vec3
 
 func skyColor() Vec3 { return Vec3(0.62, 0.74, 0.86) }
+
+# --- The rocks --- #
+
+# A rock that falls: the program moves it, and asks the heights where the ground is.
+struct Rock { var me.place Vec3  var me.velocity Vec3  var me.size Num  var me.turn Num }
+
+# Where a rock came down far away: a glow that swells and is gone.
+struct Burst { var me.place Vec3  var me.size Num  var me.age Num }
+
+var rockCount Int32 = 60                # How many rocks are falling at a time.
+def burstCount Int32 = 24               # How many bursts there are at most,
+def burstTime Num = 0.5                 # and how long one is seen.
+def nearReach Num = 90                  # A rock that comes down this near the camera becomes a body,
+def mostBodies Int32 = 60               # while there are fewer than this many.
+def leftBehind Num = 170                # A body this far from the camera is taken away.
+var rocks List<Rock>
+var bursts List<Burst>
+var nextBurst Int32 = 0
+var bodies Int32 = 0
+var started Num = 0                     # Counts the rocks, so that each starts elsewhere.
+var burstsSeen Int32 = 0
+var bodiesMade Int32 = 0
+
+# A rock at its start: high over the ground, somewhere round the camera, on its way down at a slant.
+func rockStart() Rock
+{
+	started += 1
+	var turn = chance(started * 1.37) * 6.283185
+	var reach = 20 + chance(started * 2.11 + 5) * 230
+	var rock Rock
+	rock.place = Vec3(at.x + turn.cos() * reach, 0, at.z + turn.sin() * reach)
+	rock.place.y = heights.heightAt(rock.place.x, rock.place.z) + 120 + chance(started * 3.7 + 1) * 260
+	rock.velocity = Vec3((chance(started * 4.3 + 2) - 0.5) * 24, -25 - chance(started * 5.9 + 3) * 25, (chance(started * 6.1 + 4) - 0.5) * 24)
+	rock.size = 0.8 + chance(started * 7.7 + 6) * chance(started * 8.3 + 7) * 3.2
+	rock.turn = turn
+	return rock
+}
+
+# How large a body is: it is a ball of density 1, so its mass says.
+func bodySize(body Physics.Body3D) Num
+{
+	return (body.mass() * 0.2387324).pow(1.0 / 3.0)
+}
+
+func moveRocks(dt Num)
+{
+	for index = Int32.countTo(rockCount) {
+		var rock = rocks[Count::index]
+		rock.velocity.y -= 10 * dt
+		rock.place = rock.place + rock.velocity * dt
+		rock.turn += dt * 1.5
+		
+		var ground = heights.heightAt(rock.place.x, rock.place.z)
+		var over = rock.place.y - rock.size - ground
+		var away = Vec2(rock.place.x - at.x, rock.place.z - at.z).length()
+		if over < 6 and away < nearReach and bodies < mostBodies {
+			# Near the camera: from here on it is a body, with the speed it has.
+			ref body = Physics.Body3D(Physics.ballBody(rock.place, rock.size, Physics.Kind.moving))
+			body.setVelocity(rock.velocity)
+			body.setSpin(Vec3(1.5, 0.5, 1))
+			body.setFast(true)
+			bodies += 1
+			bodiesMade += 1
+			rock = rockStart()
+		}
+		else over <= 0 {
+			var burst Burst
+			burst.place = Vec3(rock.place.x, ground, rock.place.z)
+			burst.size = rock.size
+			burst.age = 0
+			bursts[Count::nextBurst] = burst
+			nextBurst = (nextBurst + 1) % burstCount
+			burstsSeen += 1
+			rock = rockStart()
+		}
+		rocks[Count::index] = rock
+	}
+	
+	for index = Int32.countTo(burstCount) {
+		var burst = bursts[Count::index]
+		burst.age += dt
+		bursts[Count::index] = burst
+	}
+	
+	all body Physics.Body3D {
+		var from = body.place.position - at
+		if from.length() > leftBehind or body.place.position.y < -20 {
+			free body
+			bodies -= 1
+		}
+	}
+}
+
+# Every rock, body and burst, with the pipe of `pass`. `lit` is false for a map of the shadows, which a burst is not in.
+func drawRocks(step RenderStep, pass RenderPass, transform Mat4, lit Bool)
+{
+	var draw RockDraw
+	draw.transform = transform
+	draw.color = Vec4(0.62, 0.56, 0.5, 0)
+	rockMesh.bindTo(pass)
+	
+	for index = Int32.countTo(rockCount) {
+		var rock = rocks[Count::index]
+		var basis = Basis3D(Vec3(rock.turn.cos(), 0, -rock.turn.sin()), Vec3(0, 1, 0), Vec3(rock.turn.sin(), 0, rock.turn.cos()))
+		draw.model = Mat4(rock.place, basis, Vec3(rock.size, rock.size, rock.size))
+		SDL.pushGPUVertexUniformData(step.commandBuffer, 0, draw, GPU.sizeof(RockDraw))
+		SDL.drawGPUIndexedPrimitives(pass.renderPass, rockMesh.indexCount, 1, 0, 0, 0)
+	}
+	
+	all body Physics.Body3D {
+		var size = bodySize(body)
+		draw.model = Mat4(body.place.position, body.place.basis, Vec3(size, size, size))
+		SDL.pushGPUVertexUniformData(step.commandBuffer, 0, draw, GPU.sizeof(RockDraw))
+		SDL.drawGPUIndexedPrimitives(pass.renderPass, rockMesh.indexCount, 1, 0, 0, 0)
+	}
+	
+	if !lit { return }
+	for index = Int32.countTo(burstCount) {
+		var burst = bursts[Count::index]
+		if burst.age < burstTime {
+			var part = burst.age / burstTime
+			var size = burst.size * (1.5 + part * 5)
+			draw.color = Vec4(1.0, 0.75 - part * 0.45, 0.3 - part * 0.25, 1)
+			draw.model = Mat4(burst.place, Basis3D(), Vec3(size, size * (1 - part * 0.6), size))
+			SDL.pushGPUVertexUniformData(step.commandBuffer, 0, draw, GPU.sizeof(RockDraw))
+			SDL.drawGPUIndexedPrimitives(pass.renderPass, rockMesh.indexCount, 1, 0, 0, 0)
+		}
+	}
+}
 
 # --- The tile --- #
 
@@ -364,6 +560,7 @@ init main()
 		if word == "-height" { above = number }
 		if word == "-heading" { heading = number }
 		if word == "-show" { shown = Int32::number }
+		if word == "-rocks" { rockCount = Int32::number }
 		if word == "-sun" { sunTurn = number }
 		if word == "-sunhigh" { sunHigh = number }
 		if word == "-color" { colored = number }
@@ -386,10 +583,24 @@ init main()
 	nearest = Sampler(Sampler.Filter.nearest) !? { fault Problem("Could not make a sampler: `SDL.getError()`") }
 	at.y = heights.heightAt(0, 0) + above
 	
+	Physics.open(Vec3(0, -10, 0))
+	solid = Physics.Terrain3DGround(heights, 2)
+	rockPipe = RenderPipe(Rocks)
+	rockDepthPipe = RenderPipe(RockDepth, shadows.target)
+	rockMesh = Mesh3D("../../../Asteroids/Media/Models/Astroid_001.gltf", Rocks)
+	for index = Int32.countTo(rockCount) { rocks.add(rockStart()) }
+	for index = Int32.countTo(burstCount) {
+		var burst Burst
+		burst.age = burstTime
+		bursts.add(burst)
+	}
+	
 	camera = Camera3D(0.3)
 	if !camera { return }
 	camera.setPlanes(0.2, 2500)
 	run()
+	all body Physics.Body3D { free body }
+	Physics.close()
 }
 
 func run()
@@ -443,6 +654,10 @@ func run()
 		var wanted = heights.heightAt(at.x, at.z) + above
 		at.y += (wanted - at.y) * (dt * 2).min(1)
 		at.y = at.y.max(heights.heightAt(at.x, at.z) + 1.2)
+		
+		solid.follow(at.x, at.z)
+		moveRocks(dt)
+		Physics.update(dt)
 		
 		if !camera { return }
 		camera.lookFrom(at, at + way * 30 - Vec3(0, above * 0.9, 0))
@@ -513,6 +728,10 @@ func render()
 		ground.bindTo(map)
 		SDL.drawGPUIndexedPrimitives(map.renderPass, ground.indexCount, 1, 0, 0, 0)
 		map.end()
+		
+		var rockMap = shadows.beginMore(step, rockDepthPipe, index)
+		drawRocks(step, rockMap, shadows.clip(index), false)
+		rockMap.end()
 	}
 	draw.transform = toScreen
 	
@@ -564,6 +783,15 @@ func render()
 		}
 		bladePass.end()
 	}
+	
+	# The rocks, over the same colors and depth.
+	step.begin(groundPipe, false, false)
+	var rockPass = RenderPass(rockPipe, step)
+	light.pushTo(step, 0)
+	shadows.pushTo(step, 1)
+	shadows.bindTo(rockPass, 0)
+	drawRocks(step, rockPass, toScreen, true)
+	rockPass.end()
 	
 	step.submit()
 }

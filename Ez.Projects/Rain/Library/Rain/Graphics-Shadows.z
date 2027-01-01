@@ -340,6 +340,22 @@ object SunShadows
 		return pass
 	}
 
+	# Begins another pass into the map of cascade `index`, over what is drawn there: for what is drawn
+	# with another pipe than the first, after the pass of `begin` has ended.
+	func me.beginMore(step RenderStep, pipe RenderPipe, index Int32) out RenderPass
+	{
+		step.begin(me.target, false, false)
+		out pass = RenderPass(pipe, step)
+
+		var x = (UInt32::index % 2) * me.size
+		var y = (UInt32::index / 2) * me.size
+		var viewport = SDL.GPUViewport(x, y, me.size, me.size)
+		var scissor = SDL.Rect(C.Int::x, C.Int::y, C.Int::me.size, C.Int::me.size)
+		SDL.setGPUViewport(pass.renderPass, viewport)
+		SDL.setGPUScissor(pass.renderPass, scissor)
+		return pass
+	}
+
 	# The texture of the maps as texture `slot` of the fragment stage of a pass.
 	func me.bindTo(pass RenderPass, slot UInt32)
 	{
