@@ -23,6 +23,7 @@ piece Ragdoll
 	var me.joints List<JointHandle>
 	var me.jointNodes List<Int32>   # For each joint: the node whose bone it holds to its parent.
 	var me.firsts List<Quat>        # For each node: how its bone was turned when the doll was made.
+	var me.scale Num                # How many times the size of its model it is.
 	
 	# From a skeleton as a pose has it, with the model placed at `at` in the world. Every bone is as thick
 	# as its length says, and every joint bends and twists as far as every other.
@@ -35,6 +36,14 @@ piece Ragdoll
 	# The same, with the shapes that are given for bones by name; a bone that has none is worked out.
 	init(skeleton Graphics.Skeleton, pose Graphics.SkinPose, at Vec3, shapes RagdollShapes)
 	{
+		me(skeleton, pose, at, shapes, 1)
+	}
+	
+	# The same, `scale` times the size of the model: its bones that much longer and thicker, and as much
+	# heavier as that makes them.
+	init(skeleton Graphics.Skeleton, pose Graphics.SkinPose, at Vec3, shapes RagdollShapes, scale Num)
+	{
+		me.scale = scale
 		me.bodies = List<BodyHandle>()
 		me.has = List<Bool>()
 		me.lengths = List<Num>()
@@ -53,7 +62,7 @@ piece Ragdoll
 		for index = Int32.countTo(skeleton.nodeCount) {
 			var parent = skeleton.nodes[Count::index].parent
 			if skeleton.nodes[Count::index].bone >= 0 and parent >= 0 and skeleton.nodes[Count::parent].bone >= 0 and me.lengths[Count::parent] == 0 {
-				me.lengths[Count::parent] = (pose.node(index).w.xyz - pose.node(parent).w.xyz).length()
+				me.lengths[Count::parent] = (pose.node(index).w.xyz - pose.node(parent).w.xyz).length() * scale
 			}
 		}
 		
@@ -64,29 +73,29 @@ piece Ragdoll
 				var length = me.lengths[Count::index]
 				if length <= 0 {
 					# A bone without a child: half as long as its parent, or a hand's width.
-					length = 0.12
+					length = 0.12 * scale
 					if parent >= 0 and me.lengths[Count::parent] > 0 { length = me.lengths[Count::parent] * 0.5 }
 					me.lengths[Count::index] = length
 				}
-				var radius = (length * 0.22).clamp(0.04, 0.12)
+				var radius = (length * 0.22).clamp(0.04 * scale, 0.12 * scale)
 				var density Num = 1
 				var given = shapes.find(skeleton.names[Count::index])
 				if given >= 0 {
 					# A given shape begins where the bone begins, whatever the length of the bone.
-					radius = shapes.radii[Count::given]
-					length = shapes.heights[Count::given].max(radius * 2)
+					radius = shapes.radii[Count::given] * scale
+					length = (shapes.heights[Count::given] * scale).max(radius * 2)
 					me.lengths[Count::index] = length
 				}
-				var half = (length * 0.5 - radius).max(0.01)
+				var half = (length * 0.5 - radius).max(0.01 * scale)
 				if given >= 0 {
 					# As heavy as it is said to be: a capsule is a tube with half a ball at each end.
 					var volume = 3.14159 * radius * radius * (half * 2 + radius * 4 / 3)
-					density = shapes.masses[Count::given] / volume
+					density = shapes.masses[Count::given] * scale * scale * scale / volume
 				}
 				
 				var turn = turnOf(node)
 				var along = Vec3(node.y.x, node.y.y, node.y.z)
-				var middle = node.w.xyz + at + along * (1.0 / along.length().max(0.0001)) * (length * 0.5)
+				var middle = node.w.xyz * scale + at + along * (1.0 / along.length().max(0.0001)) * (length * 0.5)
 				var body = capsuleBody(middle, half, radius, Kind.moving, density, Layers(), shapes.friction)
 				B3.bodySetTransform(body.id(), B3.Vec3(middle.x, middle.y, middle.z), B3.Quat(B3.Vec3(turn.x, turn.y, turn.z), turn.w))
 				me.bodies[Count::index] = body
@@ -94,7 +103,7 @@ piece Ragdoll
 				me.firsts[Count::index] = turn
 				
 				if parent >= 0 and me.has[Count::parent] {
-					var joint = ballJoint(me.bodies[Count::parent], body, node.w.xyz + at)
+					var joint = ballJoint(me.bodies[Count::parent], body, node.w.xyz * scale + at)
 					if shapes.count() == 0 {
 						setJointCone(joint, 1.5)   # Under a quarter turn: past it the joint of Box3D no longer follows its target.
 						setJointTwist(joint, -1.0, 1.0)
@@ -132,7 +141,7 @@ piece Ragdoll
 				
 				# The bone begins half its length down the body.
 				var begins = body.transform(Vec4(0, -me.lengths[Count::index] * 0.5, 0, 1)).xyz
-				pose.place(index, Mat4(begins, basis))
+				pose.place(index, Mat4(begins, basis, Vec3(me.scale, me.scale, me.scale)))
 			}
 		}
 		pose.placed(skeleton)
@@ -242,6 +251,15 @@ piece Ragdoll
 		if !me.has[Count::node] { return }
 		if held { B3.bodySetType(me.bodies[Count::node].id(), B3.BodyType.staticBody) }
 		else { B3.bodySetType(me.bodies[Count::node].id(), B3.BodyType.dynamicBody) }
+	}
+	
+	# Which node a body is the bone of, or -1 for a body that is not of this doll: what a shot has met.
+	func me.find(body BodyHandle) Int32
+	{
+		for index = Int32.countTo(Int32::me.bodies.count) {
+			if me.has[Count::index] and me.bodies[Count::index] == body { return index }
+		}
+		return -1
 	}
 	
 	# Where the body of a node is, and how fast it goes: for a camera, or to tell that the doll lies still.

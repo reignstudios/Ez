@@ -1,0 +1,248 @@
+using Rain
+using Rain.Graphics
+using Ez.Math
+
+# The dummy: a big ragdoll that floats ahead of the ship, to shoot at. It is the player of FloppyFliers
+# (`Media/Models/TestRagdoll.glb`), several times its size, as a `Physics.Ragdoll`: a body for each bone,
+# joined as the bones are, with its joints pulled toward an animation, so it moves by itself.
+#
+# A shot pushes the bone it meets, as it pushes a crate ('Game.z', `updateHits`), and the dummy goes limp
+# for a while: its joints are pulled only weakly, and it tumbles as the shots leave it. Then it takes up
+# its moving again, however it is turned by then. Nothing stands it upright: out here nothing is up.
+
+var modelPath Text = "Media/Models/TestRagdoll.glb"
+def size Num = 6                    # How many times the size of its model it is: about eleven units tall.
+def ahead Num = 40                  # It is put this far ahead of the ship,
+def lost Num = 500                  # and put there anew when it is this far from the camera.
+def limpTime Num = 3                # How long a shot leaves it limp,
+def strong Num = 12                 # how strongly its joints are pulled while it moves itself, as swings a second,
+def weak Num = 0.6                  # and while it is limp.
+def running Int32 = 27              # The animations it goes between: `G_Run`
+def crouching Int32 = 18            # and `G_Crouch_N`.
+
+# A vertex of the dummy, which its bones move, and what it is drawn with: uniform 0 of the vertex stage.
+struct Vertex { var me.position Vec3  var me.normal Vec3  var me.uv Vec2  var me.bones Vec4  var me.weights Vec4 }
+struct Draw { var me.transform Mat4  var me.tint Vec4 }
+
+# The dummy, in the light and the shadows of the sun. Its bones stand in the world already. It is colored
+# by bone, over `tint`: the materials of a model file are not read yet.
+module Figure Ez.GPU.Shader
+{
+	struct Surface { var me.position Vec4  var me.world Vec3  var me.normal Vec3  var me.tint Vec3 }
+	
+	var draw Draw
+	var bones Ez.GPU.Buffer<SkinBone>   # Buffer 0 of the vertex stage: `pose.bindTo(pass, 0)`.
+	var light SceneLight                # Uniform 0 of the fragment stage,
+	var sun SunShadowUniforms           # and uniform 1.
+	var shadowMap Ez.GPU.Texture2D      # Texture 0 of the fragment stage.
+	
+	func vert(vertex Vertex) Surface
+	{
+		var place = Vec4(vertex.position, 1.0)
+		var facing = Vec4(vertex.normal, 0.0)
+		var first = bones.get(Int32::vertex.bones.x).matrix
+		var second = bones.get(Int32::vertex.bones.y).matrix
+		var third = bones.get(Int32::vertex.bones.z).matrix
+		var fourth = bones.get(Int32::vertex.bones.w).matrix
+		var moved = first.transform(place) * vertex.weights.x + second.transform(place) * vertex.weights.y + third.transform(place) * vertex.weights.z + fourth.transform(place) * vertex.weights.w
+		var turned = first.transform(facing) * vertex.weights.x + second.transform(facing) * vertex.weights.y + third.transform(facing) * vertex.weights.z + fourth.transform(facing) * vertex.weights.w
+		
+		var surface Surface
+		surface.world = moved.xyz
+		surface.position = draw.transform.transform(Vec4(moved.xyz, 1.0))
+		surface.normal = turned.xyz
+		
+		var most = vertex.bones.x
+		var weight = vertex.weights.x
+		if vertex.weights.y > weight { most = vertex.bones.y  weight = vertex.weights.y }
+		if vertex.weights.z > weight { most = vertex.bones.z  weight = vertex.weights.z }
+		if vertex.weights.w > weight { most = vertex.bones.w }
+		var shade = 0.8 + 0.2 * (most * 2.1).sin()
+		surface.tint = draw.tint.xyz * shade
+		return surface
+	}
+	
+	func frag(surface Surface) Vec4
+	{
+		var normal = surface.normal * (1.0 / surface.normal.length().max(0.0001))
+		var reaching = sunReaching(sun, shadowMap, surface.world, normal)
+		return Vec4(fogged(light, sunLit(light, surface.tint, normal, reaching), surface.world), 1.0)
+	}
+}
+
+# The dummy as the sun sees it.
+module FigureDepth Ez.GPU.Shader
+{
+	struct Surface { var me.position Vec4 }
+	
+	var draw Draw
+	var bones Ez.GPU.Buffer<SkinBone>
+	
+	func vert(vertex Vertex) Surface
+	{
+		var place = Vec4(vertex.position, 1.0)
+		var moved = bones.get(Int32::vertex.bones.x).matrix.transform(place) * vertex.weights.x + bones.get(Int32::vertex.bones.y).matrix.transform(place) * vertex.weights.y + bones.get(Int32::vertex.bones.z).matrix.transform(place) * vertex.weights.z + bones.get(Int32::vertex.bones.w).matrix.transform(place) * vertex.weights.w
+		var surface Surface
+		surface.position = draw.transform.transform(Vec4(moved.xyz, 1.0))
+		return surface
+	}
+	
+	func frag(surface Surface) Vec4 { return Vec4(0.0, 0.0, 0.0, 0.0) }
+}
+
+var there Bool = false              # Whether there is a dummy: not with `Game -nodummy`.
+var pipe RenderPipe
+var depthPipe RenderPipe
+var meshes List<Mesh3D>
+var skeleton Skeleton
+var pose SkinPose                   # Where the bodies are: what is drawn.
+var wanted SkinPose                 # What the animation wants.
+var doll Physics.Ragdoll
+var shapes Physics.RagdollShapes
+var limp Num = 0                    # How long it is still limp, in seconds.
+var clock Num = 0
+var hits Int32 = 0                  # How many shots it has taken.
+var untilReport Num = 1
+
+# Loads the dummy and puts it ahead of a ship at `from` that looks along `forward`. After `Physics.open`.
+func open(shadowTarget RenderTarget, from Vec3, forward Vec3)
+{
+	there = true
+	pipe = RenderPipe(Figure)
+	depthPipe = RenderPipe(FigureDepth, shadowTarget)
+	for index = UInt32.countTo(meshCount(modelPath)) { meshes.add(Mesh3D(modelPath, Figure, index)) }
+	skeleton = Skeleton(modelPath)
+	pose = SkinPose(skeleton)
+	wanted = SkinPose(skeleton)
+	
+	# The bones as the Godot scene of the model has them: how thick, how long and how heavy.
+	shapes = Physics.RagdollShapes()
+	shapes.add("Hips", 0.15, 0.3, 0.5)
+	shapes.add("Chest", 0.15, 0.5, 0.5)
+	shapes.add("Neck", 0.08, 0.16, 0.1)
+	shapes.add("Head", 0.15, 0.3, 0.25)
+	shapes.add("Arm_Upper_L", 0.06, 0.3, 0.2)
+	shapes.add("Arm_Upper_R", 0.06, 0.3, 0.2)
+	shapes.add("Arm_Lower_L", 0.05, 0.3, 0.2)
+	shapes.add("Arm_Lower_R", 0.05, 0.3, 0.2)
+	shapes.add("Hand_L", 0.0566, 0.2104, 0.1)
+	shapes.add("Hand_R", 0.0566, 0.2104, 0.1)
+	shapes.add("Leg_Upper_L", 0.08, 0.5, 0.4)
+	shapes.add("Leg_Upper_R", 0.08, 0.5, 0.4)
+	shapes.add("Leg_Lower_L", 0.07, 0.4105, 0.4)
+	shapes.add("Leg_Lower_R", 0.07, 0.4105, 0.4)
+	shapes.add("Foot_L", 0.0562, 0.3467, 0.2)
+	shapes.add("Foot_R", 0.0562, 0.3467, 0.2)
+	
+	put(from, forward)
+}
+
+# Puts it ahead of a ship, standing as its animation begins, with its feet below the ship's way.
+func put(from Vec3, forward Vec3)
+{
+	pose.set(skeleton, running, 0)
+	doll = Physics.Ragdoll(skeleton, pose, from + forward * ahead - Vec3(0, size, 0), shapes, size)
+	limp = 0
+}
+
+# Whether a body is a bone of the dummy: what a shot asks of the body it has met.
+func owns(body Physics.BodyHandle) Bool
+{
+	if !there { return false }
+	return doll.find(body) >= 0
+}
+
+# A shot has met it.
+func shot()
+{
+	limp = limpTime
+	hits += 1
+}
+
+# For a test: every half second a ray goes from `from` toward its chest as a shot of the ship would
+# ('Game.z', `updateHits`), and pushes the bone it meets as that shot would.
+var untilShot Num = 2
+var raysMet Int32 = 0               # How many of those rays met a bone of the dummy,
+var raysLost Int32 = 0              # and how many met something else or nothing.
+func testShot(dt Num, from Vec3)
+{
+	if !there { return }
+	untilShot -= dt
+	if untilShot > 0 { return }
+	untilShot = 0.5
+	var way = doll.at(3) - from
+	way = way * (1.0 / way.length().max(0.001))
+	var met Physics.RayHit
+	if Physics.castRay(from + way * 4, way * 300, Game.Crates.shotRadius, Game.Spawns.shotMeets, met) and owns(met.body) {
+		raysMet += 1
+		var mass = Physics.mass(met.body)
+		var strength = mass * (Game.Crates.shotPush / mass.max(0.001)).min(Game.Crates.shotKick).max(Game.Crates.shotFelt)
+		Physics.push(met.body, way * strength, met.point)
+		shot()
+	}
+	else { raysLost += 1 }
+}
+
+# Each frame of the game, before `Physics.update`.
+func think(dt Num, camera Vec3, from Vec3, forward Vec3)
+{
+	if !there { return }
+	clock += dt
+	if (doll.at(2) - camera).length() > lost { put(from, forward) }
+	
+	limp = (limp - dt).max(0)
+	# Its animations are each one pose, so it goes from one to the other and back.
+	wanted.set(skeleton, running, 0)
+	wanted.blend(skeleton, crouching, 0, 0.5 - 0.5 * (clock * 2).cos())
+	if limp > 0 { doll.drive(skeleton, wanted, weak, 1) }
+	else { doll.drive(skeleton, wanted, strong, 1) }
+	
+	untilReport -= dt
+	if untilReport <= 0 {
+		untilReport = 1
+		var hips = doll.at(2)
+		Log.info("DUMMY at `clock` s: hips `hips.x` `hips.y` `hips.z`, `(hips - camera).length()` from the camera, off its pose by `doll.off(skeleton, wanted)`, limp for `limp`, `hits` shots taken, test rays `raysMet` met and `raysLost` not")
+	}
+}
+
+# After `Physics.update`: the pose is where the bodies are. Then `upload` before any pass of the frame.
+func follow() { if there { doll.move(skeleton, pose) } }
+func upload(step RenderStep) { if there { pose.upload(step) } }
+
+# Into map `index` of the shadows, after what else is in it.
+func drawShadow(step RenderStep, shadows SunShadows, index Int32)
+{
+	if !there { return }
+	var map = shadows.beginMore(step, depthPipe, index)
+	draw(step, map, shadows.clip(index))
+	map.end()
+}
+
+# Into the picture, over the colors and the depth that are there, in a pass of its own. The pipe that began
+# the frame goes on first (`material.resume(step)`), since it keeps the depth.
+func drawLit(step RenderStep, light SceneLight, shadows SunShadows, transform Mat4)
+{
+	if !there { return }
+	var pass = RenderPass(pipe, step)
+	light.pushTo(step, 0)
+	shadows.pushTo(step, 1)
+	shadows.bindTo(pass, 0)
+	draw(step, pass, transform)
+	pass.end()
+}
+
+# Into a map of the shadows, in a pass of `depthPipe`, and into the picture, in a pass of `pipe` with the
+# light and the shadows as uniforms 0 and 1 and the maps as texture 0 of the fragment stage.
+func draw(step RenderStep, pass RenderPass, transform Mat4)
+{
+	var draw Draw
+	draw.transform = transform
+	draw.tint = Vec4(0.95, 0.7, 0.3, 1)
+	if limp > 0 { draw.tint = Vec4(1, 0.4, 0.3, 1) }
+	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, draw, GPU.sizeof(Draw))
+	pose.bindTo(pass, 0)
+	for index = Int32.countTo(Int32::meshes.count) {
+		meshes[Count::index].bindTo(pass)
+		SDL.drawGPUIndexedPrimitives(pass.renderPass, meshes[Count::index].indexCount, 1, 0, 0, 0)
+	}
+}

@@ -25,6 +25,10 @@ object Material
 	
 	# Begins a pass that draws with this material: its pipe and its textures are bound, and the color and the
 	# depth are cleared as asked. The caller draws and ends the pass.
+	# Goes on over the colors and the depth of the frame it began, for a pass with another pipe that
+	# follows (`RenderPass(otherPipe, step)`): the depth of a frame is kept by the pipe that began it.
+	func me.resume(step RenderStep) { step.begin(me.pipe, false, false) }
+	
 	func me.begin(step RenderStep, clearColor Bool, clearDepth Bool) out RenderPass
 	{
 		step.begin(me.pipe, clearColor, clearDepth)

@@ -203,3 +203,4 @@ Documentation intent to supply. These pages state no intent, or only part of one
 Other:
 
 - [ ] The website's keyword page coloured each keyword by kind (`{:.key}`). `KeywordIndex.md` is plain Markdown so that it also reads on GitHub, and the colours are gone.
+- [ ] `%` between two `Num` builds C that does not compile (`invalid operands to binary %` for two floats): found in `Asteroids/Game/Dummy.z` on 2027-01-01, worked around with `floor`. Either refuse it in the compiler with a message, or write `fmod`.

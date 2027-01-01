@@ -43,6 +43,8 @@ var reliefShown Bool = true             # Key 1 turns the relief off and on, and
 var reliefScale Num = 1
 def reliefDepth Num = 0.24              # How deep the surface of a near rock goes in, in the world (`Shaders.Ship`, "relief"),
 def reliefMost Num = 0.06               # and no deeper than this part of the size of the rock.
+var withDummy Bool = true               # A big ragdoll floats ahead of the ship, to shoot at ('Game/Dummy.z'). `Game -nodummy`: without.
+var shootDummy Bool = false             # `Game -shoot`: a shot is pushed into the dummy every half second, for a test.
 var lookAtRock Bool = false             # `Game -rock`: the title screen looks at one large rock from near.
 def lookRadius Num = 6                  # That rock is this large,
 def lookAbove Num = 60                  # and this far above the ship.
@@ -88,6 +90,8 @@ init main()
 	for argument = arguments.each() {
 		if argument == "-play" { Menu.skipTitle() }
 		if argument == "-rock" { lookAtRock = true }
+		if argument == "-nodummy" { withDummy = false }
+		if argument == "-shoot" { shootDummy = true }
 	}
 	
 	Sounds.open()
@@ -134,6 +138,7 @@ func flightLoop()
 	Rocks.scatter(flight.camera)
 	if lookAtRock { Rocks.showOne(flight.position + Vec3(0, lookAbove, 0), lookRadius) }
 	Crates.stack(flight.position + flight.basis.z * 60.0)
+	if withDummy { Dummy.open(shadows.target, flight.position + Vec3(16, 0, 0), flight.basis.z) }
 	ref hull = Player.Hull(flight.position)
 	var gemsShown UInt32 = 0            # The count in the title of the window.
 	
@@ -198,7 +203,10 @@ func flightLoop()
 			Pirates.wrapAround(flight.camera)
 			Spawns.wrapAround(flight.camera)
 			Rocks.wrapAround(flight.camera)
+			Dummy.think(dt, flight.camera, flight.position, flight.basis.z)
+			if shootDummy { Dummy.testShot(dt, flight.position) }
 			Physics.update(dt)
+			Dummy.follow()
 			Rain.updatePlaces() # The mounts of the guns follow their ships.
 			Player.target(flight, hull, controls, dt)
 			Player.follow(flight, hull, dt)
@@ -241,6 +249,7 @@ func flightLoop()
 		
 		# Nothing to draw to this frame, such as a minimized window.
 		var step = RenderStep() !? continue
+		Dummy.upload(step)
 		
 		var burst = Vec3.zero
 		var radius Num = 0.0
@@ -368,6 +377,8 @@ func flightLoop()
 			useMesh(step, map, rock, toMap, Vec4(0, 0, 0, 0), shipModel, Vec4(1, rockReach * perUnit, 0, 0))
 			SDL.drawGPUIndexedPrimitives(map.renderPass, rock.indexCount, rockBatch.count, 0, 0, 0)
 			map.end()
+			
+			Dummy.drawShadow(step, shadows, index)
 		}
 		
 		var pass = material.begin(step, true, true)
@@ -484,6 +495,12 @@ func flightLoop()
 		sky.draw(step, pass, view, projection)
 		dust.draw(step.commandBuffer, pass.renderPass, viewProjection, right, up, light)
 		pass.end()
+		
+		# The dummy, over the same colors and depth, in a pass of its own: its vertices are not those of a ship.
+		if Dummy.there {
+			material.resume(step)
+			Dummy.drawLit(step, light, shadows, viewProjection)
+		}
 		
 		# The menu and what is shown while flying, over the world.
 		step.begin(flatPipe, false, false)
@@ -686,6 +703,7 @@ func updateHits(
 					Physics.push(met.body, velocity * (strength / velocity.dot().sqrt().max(0.001)), met.point)
 					
 					if met.body == player { playerHits[] += 1 }
+					if Dummy.owns(met.body) { Dummy.shot() }
 					
 					# A pirate takes its shots too, and bursts.
 					ref pirate = Pirates.find(met.body)
