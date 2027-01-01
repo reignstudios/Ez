@@ -4,13 +4,14 @@ using Ez.Math
 
 # Deferred rendering: the scene of `Shadows`, drawn in two steps.
 #
-# First every box is drawn into three textures of a `RenderTarget.surfaces`, with no light at all: what
-# color the surface has, which way it faces, and how far from the camera it is. Then one triangle covers
-# the window, and for each pixel the `Light` shader reads the three, works out where in the world the
+# First every box is drawn into the textures of a `RenderTarget.surfaces`, with no light at all: what
+# color the surface has, which way it faces, and how far from the camera it is (and how rough it is, what
+# it glows with and how fast it goes, which nothing reads yet). Then one triangle covers
+# the window, and for each pixel the `Light` shader reads them, works out where in the world the
 # pixel is from its depth, and lights it: the sun, the shadows of `SunShadows`, and contact shadows.
 #
 # So a surface is lit once, however many boxes were drawn over each other there, and what lights it needs
-# nothing from the boxes but those three textures.
+# nothing from the boxes but those textures.
 #
 # A contact shadow is the small shadow where two things touch, which the maps of the sun are too coarse
 # for: from the pixel a short way is walked toward the sun through the depth texture, and a step that
@@ -39,8 +40,8 @@ module Surface Ez.GPU.Shader
 	struct Draw { var me.transform Mat4  var me.model Mat4  var me.color Vec4 }
 	struct Seen { var me.position Vec4  var me.color Vec4  var me.normal Vec3 }
 	
-	# What the fragment stage writes: the first field into the first texture of colors, the second into the second.
-	struct Written { var me.color Vec4  var me.normal Vec4 }
+	# What the fragment stage writes: a field for each texture of a `RenderTarget.surfaces`, in its order.
+	struct Written { var me.color Vec4  var me.shape Vec4  var me.glow Vec4  var me.speed Vec2 }
 	
 	var draw Draw
 	
@@ -55,11 +56,13 @@ module Surface Ez.GPU.Shader
 	
 	func frag(seen Seen) Written
 	{
-		# A texture holds 0 to 1, so the way a surface faces, -1 to 1 each way, is halved and lifted.
 		var normal = seen.normal * (1.0 / seen.normal.length().max(0.0001))
 		var written Written
-		written.color = Vec4(seen.color.xyz, 1.0)
-		written.normal = Vec4(normal * 0.5 + 0.5, 1.0)
+		written.color = Vec4(seen.color.xyz, 1.0)               # `w`: open to all the light round it.
+		var packed = packNormal(normal)
+		written.shape = Vec4(packed.x, packed.y, 0.8, 0.0)      # Rough, and no metal.
+		written.glow = Vec4(0.0, 0.0, 0.0, 0.0)
+		written.speed = Vec2(0.0, 0.0)                          # Nothing says yet where a box was the frame before.
 		return written
 	}
 }
@@ -85,7 +88,7 @@ module Light Ez.GPU.Shader
 	var light SceneLight            # Uniform 1.
 	var view View                   # Uniform 2.
 	var colors Ez.GPU.Texture2D     # Textures 0, 1 and 2: the surfaces.
-	var normals Ez.GPU.Texture2D
+	var shapes Ez.GPU.Texture2D
 	var depths Ez.GPU.Texture2D
 	var shadowMap Ez.GPU.Texture2D  # Texture 3: `shadows.bindTo(pass, 3)`.
 	
@@ -141,8 +144,7 @@ module Light Ez.GPU.Shader
 		if depth >= 1.0 { return Vec4(0.55, 0.68, 0.82, 1.0) }
 		
 		var base = colors.sampleLevel(at, 0.0).xyz
-		var normal = normals.sampleLevel(at, 0.0).xyz * 2.0 - 1.0
-		normal = normal * (1.0 / normal.length().max(0.0001))
+		var normal = unpackNormal(shapes.sampleLevel(at, 0.0).xy)
 		
 		# Where in the world the pixel is: along the way it looks, as far as its depth says.
 		var distance = distanceOf(depth)
@@ -338,7 +340,7 @@ func render()
 	SDL.pushGPUFragmentUniformData(step.commandBuffer, 2, view, GPU.sizeof(Light.View))
 	
 	surfaces.bindColorTo(lighting, 0, nearest)
-	surfaces.bindSecondTo(lighting, 1, nearest)
+	surfaces.bindShapeTo(lighting, 1, nearest)
 	surfaces.bindDepthTo(lighting, 2, nearest)
 	shadows.bindTo(lighting, 3)
 	SDL.drawGPUPrimitives(lighting.renderPass, 3, 1, 0, 0)

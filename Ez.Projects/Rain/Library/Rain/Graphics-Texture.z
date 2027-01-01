@@ -54,6 +54,14 @@ object Texture @needs(Context)
 		me(info)
 	}
 	
+	# The same in another format, with `levels` levels.
+	init color(width UInt32, height UInt32, format SDL.GPUTextureFormat, levels UInt32)
+	{
+		var info = describeTarget(width, height, format, SDL.gpu_textureusage_color_target)
+		info.num_levels = levels
+		me(info)
+	}
+	
 	# An empty texture that a pass draws its depth into, and that a shader reads: a shadow map.
 	# A shader finds the depth, from 0 at the near plane to 1 at the far one, in `x` of what it samples.
 	init depth(width UInt32, height UInt32)

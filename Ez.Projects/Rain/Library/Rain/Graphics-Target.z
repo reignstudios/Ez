@@ -18,7 +18,10 @@
 object RenderTarget
 {
 	var me.color Texture?
-	var me.second Texture?      # A second texture of colors, which one pass draws together with the first.
+	# Three more textures that one pass draws together with the colors, in a target of surfaces (`surfaces`):
+	var me.shape Texture?       # the way the surface faces in `xy` (`packNormal`), how rough it is in `z`, how much of a metal in `w`,
+	var me.glow Texture?        # the light it gives off by itself in `xyz`,
+	var me.speed Texture?       # and how far it went on the screen since the last frame, in `xy`.
 	var me.depth Texture?
 	var me.width UInt32
 	var me.height UInt32
@@ -30,7 +33,9 @@ object RenderTarget
 		me.height = height
 		me.color = Texture.color(width, height)
 		me.depth = Texture.depth(width, height)
-		me.second = nil
+		me.shape = nil
+		me.glow = nil
+		me.speed = nil
 	}
 
 	# The same, with `levels` levels of the colors: what is drawn once and then read small, as an atlas of
@@ -41,19 +46,32 @@ object RenderTarget
 		me.height = height
 		me.color = Texture.color(width, height, levels)
 		me.depth = Texture.depth(width, height)
-		me.second = nil
+		me.shape = nil
+		me.glow = nil
+		me.speed = nil
 	}
 
-	# Two textures of colors and depth: what a surface is before it is lit. The fragment stage of a pipe made
-	# for it gives back a struct of two fields, the first for `color` and the second for `second`, and a
-	# later pass reads all three as textures: what the surface is, which way it faces, and how far it is.
+	# What a surface is before it is lit: four textures and the depth, which one pass draws together and a
+	# later pass reads to light each pixel (deferred rendering). The fragment stage of a pipe made for it
+	# gives back a struct of four fields, in this order:
+	#
+	#	struct Written { var me.color Vec4  var me.shape Vec4  var me.glow Vec4  var me.speed Vec2 }
+	#
+	# - `color`: the color of the surface in `xyz`, and how open it lies to the light round it in `w` (1 for all of it). Eight bits each.
+	# - `shape`: `packNormal(normal)` in `xy`, how rough from 0 to 1 in `z`, how much of a metal in `w`.
+	# - `glow`: the light it gives off by itself in `xyz`. `w` is free.
+	# - `speed`: how far the pixel went since the last frame, in parts of the screen.
+	#
+	# The last three hold decimal numbers of 16 bits, so they are not held to 0 to 1.
 	init surfaces(width UInt32, height UInt32)
 	{
 		me.width = width
 		me.height = height
 		me.color = Texture.color(width, height)
 		me.depth = Texture.depth(width, height)
-		me.second = Texture.color(width, height)
+		me.shape = Texture.color(width, height, surfaceFormat(1), 1)
+		me.glow = Texture.color(width, height, surfaceFormat(2), 1)
+		me.speed = Texture.color(width, height, surfaceFormat(3), 1)
 	}
 
 	# Colors alone: for a 2D pipe, or one that needs no depth.
@@ -63,7 +81,9 @@ object RenderTarget
 		me.height = height
 		me.color = Texture.color(width, height)
 		me.depth = nil
-		me.second = nil
+		me.shape = nil
+		me.glow = nil
+		me.speed = nil
 	}
 
 	# Depth alone: a shadow map.
@@ -73,7 +93,9 @@ object RenderTarget
 		me.height = height
 		me.color = nil
 		me.depth = Texture.depth(width, height)
-		me.second = nil
+		me.shape = nil
+		me.glow = nil
+		me.speed = nil
 	}
 
 	# Makes the textures anew at another size, when it is not the size they have: what was drawn is gone.
@@ -84,7 +106,9 @@ object RenderTarget
 		if width == me.width and height == me.height { return }
 		if width == 0 or height == 0 { return }
 		if me.color != nil { me.color = Texture.color(width, height) }
-		if me.second != nil { me.second = Texture.color(width, height) }
+		if me.shape != nil { me.shape = Texture.color(width, height, surfaceFormat(1), 1) }
+		if me.glow != nil { me.glow = Texture.color(width, height, surfaceFormat(2), 1) }
+		if me.speed != nil { me.speed = Texture.color(width, height, surfaceFormat(3), 1) }
 		if me.depth != nil { me.depth = Texture.depth(width, height) }
 		me.width = width
 		me.height = height
@@ -97,9 +121,13 @@ object RenderTarget
 		return nil
 	}
 
-	func me.secondTexture() SDL.GPUTexture*
+	# Texture `slot` of a target of surfaces: 0 the colors, 1 the shape, 2 the glow, 3 the speed.
+	func me.surfaceTexture(slot UInt32) SDL.GPUTexture*
 	{
-		if me.second != nil { return me.second.gpu }
+		if slot == 0 and me.color != nil { return me.color.gpu }
+		if slot == 1 and me.shape != nil { return me.shape.gpu }
+		if slot == 2 and me.glow != nil { return me.glow.gpu }
+		if slot == 3 and me.speed != nil { return me.speed.gpu }
 		return nil
 	}
 
@@ -125,11 +153,15 @@ object RenderTarget
 		sampler.bindTo(pass, slot, texture)
 	}
 
-	# The same for the second texture of colors.
-	func me.bindSecondTo(pass RenderPass, slot UInt32, sampler Sampler)
+	# The same for the other textures of a target of surfaces.
+	func me.bindShapeTo(pass RenderPass, slot UInt32, sampler Sampler) { me.bindSurfaceTo(pass, slot, sampler, 1) }
+	func me.bindGlowTo(pass RenderPass, slot UInt32, sampler Sampler) { me.bindSurfaceTo(pass, slot, sampler, 2) }
+	func me.bindSpeedTo(pass RenderPass, slot UInt32, sampler Sampler) { me.bindSurfaceTo(pass, slot, sampler, 3) }
+
+	func me.bindSurfaceTo(pass RenderPass, slot UInt32, sampler Sampler, which UInt32)
 	{
-		var texture = me.secondTexture()
-		if !texture { fault Problem("A render target without a second texture of colors was bound as one.") }
+		var texture = me.surfaceTexture(which)
+		if !texture { fault Problem("A render target that is not one of surfaces was bound as one: make it with 'RenderTarget.surfaces'.") }
 		sampler.bindTo(pass, slot, texture)
 	}
 
@@ -140,4 +172,12 @@ object RenderTarget
 		if !texture { fault Problem("A render target without depth was bound as a texture of depth.") }
 		sampler.bindTo(pass, slot, texture)
 	}
+}
+
+# The format of texture `slot` of a target of surfaces.
+func surfaceFormat(slot UInt32) SDL.GPUTextureFormat
+{
+	if slot == 0 { return colorFormatOfTarget() }
+	if slot == 3 { return SDL.GPUTextureFormat.r16g16_float }
+	return SDL.GPUTextureFormat.r16g16b16a16_float
 }

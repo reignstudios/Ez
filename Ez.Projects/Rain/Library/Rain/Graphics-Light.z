@@ -68,3 +68,41 @@ func foggedToSky(light SceneLight, sky Ez.GPU.TextureCube, color Vec3, world Vec
 	if taken <= 0.0 { return color }
 	return color.lerp(sky.sample(way).xyz, taken)
 }
+
+# For a shader: the way a surface faces, as two numbers from 0 to 1, for a texture of a target of surfaces
+# (`RenderTarget.surfaces`). `normal` is as long as 1. The sphere is folded onto a square (an octahedron),
+# which spends the numbers evenly over all ways.
+func packNormal(normal Vec3) Vec2
+{
+	var sum = normal.x.abs() + normal.y.abs() + normal.z.abs()
+	var x = normal.x / sum
+	var y = normal.y / sum
+	if normal.z < 0.0 {
+		# The lower half is folded outward, over the corners.
+		var foldedX = 1.0 - y.abs()
+		var foldedY = 1.0 - x.abs()
+		if x < 0.0 { foldedX = -foldedX }
+		if y < 0.0 { foldedY = -foldedY }
+		x = foldedX
+		y = foldedY
+	}
+	return Vec2(x * 0.5 + 0.5, y * 0.5 + 0.5)
+}
+
+# For a shader: the way back, as long as 1.
+func unpackNormal(packed Vec2) Vec3
+{
+	var x = packed.x * 2.0 - 1.0
+	var y = packed.y * 2.0 - 1.0
+	var z = 1.0 - x.abs() - y.abs()
+	if z < 0.0 {
+		var foldedX = 1.0 - y.abs()
+		var foldedY = 1.0 - x.abs()
+		if x < 0.0 { foldedX = -foldedX }
+		if y < 0.0 { foldedY = -foldedY }
+		x = foldedX
+		y = foldedY
+	}
+	var normal = Vec3(x, y, z)
+	return normal * (1.0 / normal.length().max(0.0001))
+}

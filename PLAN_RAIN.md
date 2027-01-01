@@ -249,7 +249,9 @@ A grid of the lights round the camera (the "cheaper middle" of I) stays beside i
 
 4. **The textures follow the window, done 2027-01-01.** `RenderTarget.fit(width, height)` makes them anew when the size differs, called each frame with the size of the step; the pipe stays good. Checked with `Deferred -size 900`: textures and window both 900 by 600, and the picture is right.
 
-Next, in this order unless Philip says otherwise: a layout of the textures for real materials (normals with more than eight bits, roughness, what glows, and the speed of a pixel for H); `Rain.Graphics` functions for the lighting pass in place of the example's own (`contactReaching`, the place of a pixel, the view uniform); then the game: the shaders of the rocks, ships, crates, impostors and the dummy write surfaces, and one pass lights them. Then I with the grid, L, J.
+5. **A layout for real materials, done 2027-01-01** (proposed to Philip the same day, his word on it still open). `RenderTarget.surfaces` has four textures and the depth: `color` (`r8g8b8a8_unorm`: color, and how open to the light round it in `w`), `shape` (`r16g16b16a16_float`: `packNormal(normal)` in `xy`, an octahedron, then roughness and metal), `glow` (`r16g16b16a16_float`: what it gives off, `w` free for a kind of material) and `speed` (`r16g16_float`: how far the pixel went on the screen). The example writes all four and reads color, shape and depth; roughness, glow and speed are written and not read yet. The picture is the same as with two textures. `Vec4` has no `init` from a `Vec2` and two numbers, which the example writes out.
+
+Next, in this order unless Philip says otherwise: `Rain.Graphics` functions for the lighting pass in place of the example's own (`contactReaching`, the place of a pixel, the view uniform); then the game: the shaders of the rocks, ships, crates, impostors and the dummy write surfaces, and one pass lights them. Then I with the grid, L, J.
 
 ## Order
 

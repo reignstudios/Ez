@@ -37,7 +37,7 @@ piece RenderPipe
 		if target.color != nil { colorFormat = colorFormatOfTarget() }
 		if target.depth != nil { depthFormat = depthFormatOf3D() }
 		var colors UInt32 = 1
-		if target.second != nil { colors = 2 }
+		if target.shape != nil { colors = 4 }
 		me.pipeline = graphicsPipeOf(shader, colorFormat, depthFormat, colors)
 	}
 	
@@ -60,7 +60,7 @@ piece RenderPipe
 		return graphicsPipeOf(shader, colorFormat, depthFormat, 1)
 	}
 	
-	# `colors` is how many textures of colors the fragment stage writes, each of `colorFormat`.
+	# `colors` is how many textures the fragment stage writes: 1 of `colorFormat`, or the 4 of a target of surfaces.
 	func graphicsPipeOf(shader Ez.GPU.Shader, colorFormat SDL.GPUTextureFormat, depthFormat SDL.GPUTextureFormat, colors UInt32) out GraphicsPipeline
 	{
 		var meshShader = MeshShader(shader)
@@ -73,9 +73,11 @@ piece RenderPipe
 		
 		var pipeTargetCount UInt32 = 0
 		if colorFormat != SDL.GPUTextureFormat.invalid { pipeTargetCount = colors }
-		var pipeTargetDescs = Block<SDL.GPUColorTargetDescription>(2)
+		var pipeTargetDescs = Block<SDL.GPUColorTargetDescription>(4)
 		pipeTargetDescs.items[0] = SDL.GPUColorTargetDescription(colorFormat)
-		pipeTargetDescs.items[1] = SDL.GPUColorTargetDescription(colorFormat)
+		pipeTargetDescs.items[1] = SDL.GPUColorTargetDescription(surfaceFormat(1))
+		pipeTargetDescs.items[2] = SDL.GPUColorTargetDescription(surfaceFormat(2))
+		pipeTargetDescs.items[3] = SDL.GPUColorTargetDescription(surfaceFormat(3))
 
 		var vertexBuffers = Block<SDL.GPUVertexBufferDescription>(1)
 		var vertexAttributes = Block<SDL.GPUVertexAttribute>(Count::(shader.vertexInputCount() + 1))
@@ -126,7 +128,10 @@ tuple RenderStep
 	var me.colorTargetInfo SDL.GPUColorTargetInfo
 	var me.depthTargetInfo SDL.GPUDepthStencilTargetInfo
 	var me.colorCount UInt32            # 0 when what is drawn to has no colors: a target of depth alone.
-	var me.secondTexture SDL.GPUTexture*    # The second texture of colors of a target that has one, with `colorCount` 2.
+	# The other three textures of a target of surfaces, with `colorCount` 4.
+	var me.shapeTexture SDL.GPUTexture*
+	var me.glowTexture SDL.GPUTexture*
+	var me.speedTexture SDL.GPUTexture*
 	
 	init()
 	{
@@ -138,7 +143,9 @@ tuple RenderStep
 		me.colorTargetInfo = SDL.GPUColorTargetInfo(nil)
 		me.depthTargetInfo = SDL.GPUDepthStencilTargetInfo(nil)
 		me.colorCount = 0
-		me.secondTexture = nil
+		me.shapeTexture = nil
+		me.glowTexture = nil
+		me.speedTexture = nil
 		
 		me.device = context.device
 		me.commandBuffer = SDL.acquireGPUCommandBuffer(context.device)
@@ -187,8 +194,10 @@ tuple RenderStep
 	func me.begin(target RenderTarget, clearColor Bool, clearDepth Bool)
 	{
 		me.aim(target.colorTexture(), target.depthTexture(), clearColor, clearDepth)
-		me.secondTexture = target.secondTexture()
-		if me.secondTexture { me.colorCount = 2 }
+		me.shapeTexture = target.surfaceTexture(1)
+		me.glowTexture = target.surfaceTexture(2)
+		me.speedTexture = target.surfaceTexture(3)
+		if me.shapeTexture { me.colorCount = 4 }
 	}
 	
 	# `nil` for a texture is a pass without it.
@@ -197,7 +206,9 @@ tuple RenderStep
 		me.colorTargetInfo = SDL.GPUColorTargetInfo(color)
 		me.depthTargetInfo = SDL.GPUDepthStencilTargetInfo(depth)
 		me.colorCount = 0
-		me.secondTexture = nil
+		me.shapeTexture = nil
+		me.glowTexture = nil
+		me.speedTexture = nil
 		if color { me.colorCount = 1 }
 		
 		if clearColor {
@@ -238,13 +249,17 @@ tuple RenderPass
 	init(pipe RenderPipe, step RenderStep)
 	{
 		me.vertexLayout = pipe.vertexLayout
-		if step.colorCount == 2 {
-			# Two textures of colors, begun the same way: the second is cleared when the first is.
-			var both = Block<SDL.GPUColorTargetInfo>(2)
-			both.items[0] = step.colorTargetInfo
-			both.items[1] = step.colorTargetInfo
-			both.items[1].texture = step.secondTexture
-			me.renderPass = SDL.beginGPURenderPass(step.commandBuffer, both.items, 2, step.depthTargetInfo)
+		if step.colorCount == 4 {
+			# The textures of a target of surfaces, begun the same way: all are cleared when the first is.
+			var four = Block<SDL.GPUColorTargetInfo>(4)
+			four.items[0] = step.colorTargetInfo
+			four.items[1] = step.colorTargetInfo
+			four.items[2] = step.colorTargetInfo
+			four.items[3] = step.colorTargetInfo
+			four.items[1].texture = step.shapeTexture
+			four.items[2].texture = step.glowTexture
+			four.items[3].texture = step.speedTexture
+			me.renderPass = SDL.beginGPURenderPass(step.commandBuffer, four.items, 4, step.depthTargetInfo)
 		}
 		else step.depthTargetInfo.texture { me.renderPass = SDL.beginGPURenderPass(step.commandBuffer, step.colorTargetInfo, step.colorCount, step.depthTargetInfo) }
 		else { me.renderPass = SDL.beginGPURenderPass(step.commandBuffer, step.colorTargetInfo, step.colorCount, nil) }
