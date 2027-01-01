@@ -211,6 +211,8 @@ Philip, 2027-01-01. He wants the view and fog distance two to three times what i
 
 Step 3 of D (clusters) is to be built with this in mind, and does not wait for it.
 
+**A first try, 2027-01-01: the field drawn again in the fields next to it.** The rocks already repeat every 800 (a rock that leaves the cube round the camera comes back in on the other side), so the compute stage that sorts the rocks in view also places each rock in the 26 cubes next to its own (`rockCopies` in `Game.z`, `Shaders.RockField`), with the level of detail its size on screen asks. The fog now runs from 300 to 1200 and the view to 1300. It is true to the world as it is: what is seen far away is what is met there, and a rock that wraps lands where its copy was. Its flaw is that the world is only 800 wide, so a large rock is seen again 800 further on. What would mend that is a field that does not repeat within the view: rocks made anew from the noise where they come in, and a noise with a longer period, which is the question of this track. Copies meet nothing and throw no shadow.
+
 ## Order
 
 Suggested: **A1 and A2 first**, since D, F and good-looking E all build on them, and shadows are the most visible gain for what the game already draws. **B next**, as a short break between two large pieces; it makes the demo feel finished for little work. Then **A3 to A5**, then **C**, then **D**, **E** and **F** in the order Philip wants the long-term goals.

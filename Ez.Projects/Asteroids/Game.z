@@ -24,8 +24,11 @@ var farRocks FarRocks.Far               # The rocks of the farthest level of det
 var eye Vec3                            # Where the camera is this frame: every mesh is handed it (`MeshUniforms.camera`).
 var flatPipe RenderPipe                 # Draws the menu and what is shown while flying, over the world.
 var gui GUI.Resources
-def fogStart Num = 200                  # The dark of space begins to take a thing this far from the camera,
-def fogDepth Num = 200                  # and this much further it is gone.
+def fogStart Num = 300                  # The dark of space begins to take a thing this far from the camera,
+def fogDepth Num = 900                  # and this much further it is gone.
+def rockCopies UInt32 = 27              # The field of rocks repeats every way (`Rocks.wrapAround`): the rocks are drawn again in the
+                                        # fields next to their own, so the field goes on past its edge. 1 draws them once.
+def viewFar Num = 1300                  # Nothing is drawn further away than this.
 def shadowSize UInt32 = 2048            # One map is this many pixels wide and high.
 def shadowFirst Num = 30                # The sharpest map is for what is this near the camera,
 def shadowReach Num = 400               # and nothing further away than this has a shadow: the fog has it by then.
@@ -294,7 +297,7 @@ func flightLoop()
 		var aspRatio =
 			Num::step.width /
 			Num::step.height
-		var projection = Mat4.perspective(0.85, aspRatio, 0.1, 500.0)
+		var projection = Mat4.perspective(0.85, aspRatio, 0.1, viewFar)
 		var viewProjection = projection.transform(view)
 		dispatchRocks(step.commandBuffer, viewProjection)
 		
@@ -453,7 +456,7 @@ func flightLoop()
 				var deep = reliefDepth * reliefScale
 				relief = Vec4(deep, reliefMost, Rocks.levelNear, rockTiles)
 			}
-			useMesh(step, pass, rock, viewProjection, relief, shipModel, Vec4(1, 0, Num::(level * rockRoom), strength))
+			useMesh(step, pass, rock, viewProjection, relief, shipModel, Vec4(1, 0, Num::(level * rockRoom * rockCopies), strength))
 			rockDraw.draw(pass, level)
 		}
 		
@@ -475,7 +478,7 @@ func flightLoop()
 		drawParticles(step, pass, sparks, viewProjection, Vec4(1, 0.85, 0.2, 1), 0.45)
 		
 		# The rocks of the farthest level, as pictures. Last of what is solid: it draws with a pipe of its own.
-		farRocks.draw(step, pass, viewProjection, flight.camera, rockVisible, FarRocks.level * rockRoom, Rocks.levelTint(FarRocks.level), rockDraw)
+		farRocks.draw(step, pass, viewProjection, flight.camera, rockVisible, FarRocks.level * rockRoom * rockCopies, Rocks.levelTint(FarRocks.level), rockDraw)
 		
 		# The sky fills what nothing solid covers, before the dust, which is see-through.
 		sky.draw(step, pass, view, projection)
@@ -551,6 +554,8 @@ struct RockComputeUniforms
 	var me.view Mat4            # From the world to the screen.
 	var me.cull Vec4            # `x`: how far a rock of size 1 reaches. `y`: what that comes to across the screen.
 	                            # `z`, `w`: the size on screen under which a rock is level 1, and level 2.
+	var me.far Vec4             # `x`: how far apart the fields of rocks are, which repeat. `y`: nothing further away
+	                            # than this is drawn. `z`: 27 when the rocks are drawn in the fields next to their own too, else 1.
 }
 
 # Makes room for `count` rocks on the GPU, when there is less. The room doubles, so adding rocks again and
@@ -563,7 +568,7 @@ func fitRocks(count UInt32)
 	for room < count { room *= 2 }
 	
 	rockBatch = InstanceBatch<Rocks.Instance>(room, true)
-	rockVisible = Buffer(SDL.gpu_bufferusage_graphics_storage_read + SDL.gpu_bufferusage_compute_storage_write, Rocks.levels * room * UInt32::Rocks.Instance.memSize)
+	rockVisible = Buffer(SDL.gpu_bufferusage_graphics_storage_read + SDL.gpu_bufferusage_compute_storage_write, Rocks.levels * room * rockCopies * UInt32::Rocks.Instance.memSize)
 	rockRoom = room
 }
 
@@ -584,11 +589,12 @@ func dispatchRocks(command SDL.GPUCommandBuffer*, viewProjection Mat4)
 	
 	var uniforms RockComputeUniforms
 	uniforms.count = rockBatch.count
-	uniforms.room = rockRoom
+	uniforms.room = rockRoom * rockCopies
 	uniforms.pad1 = 0
 	uniforms.pad2 = 0
 	uniforms.view = viewProjection
 	uniforms.cull = Vec4(rockReach, rockAcross, Rocks.levelNear, Rocks.levelFar)
+	uniforms.far = Vec4(Rocks.range * 2, fogStart + fogDepth, Num::rockCopies, 0)
 	
 	SDL.bindGPUComputePipeline(pass, rockPipe.gpu)
 	var placed = rockBatch.buffer.gpu

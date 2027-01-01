@@ -596,7 +596,7 @@ module RockField Ez.GPU.Shader
 		var clip = step.view.transform(Vec4(center, 1.0))
 		var reach = size * step.cull.x
 		var across = clip.w + reach * step.cull.y
-		if clip.w < -reach { return false }
+		if clip.w < -reach or clip.w > step.far.y + reach { return false }
 		if clip.x.abs() > across { return false }
 		return clip.y.abs() <= across
 	}
@@ -620,10 +620,20 @@ module RockField Ez.GPU.Shader
 		instance.positionScale.w = instance.positionScale.w.max(0.01)
 		instance.rotation = Vec4(turnOf(instance.rotation.x), turnOf(instance.rotation.y), turnOf(instance.rotation.z), instance.rotation.w)
 
-		if inView(instance.positionScale.xyz, instance.positionScale.w) {
-			var level = levelOf(instance.positionScale.xyz, instance.positionScale.w)
-			var slot = drawn.add(level * 5 + 1, 1)
-			visible.set(Int32::slot + level * Int32::step.room, instance)
+		# The field repeats every way, so the rock is also in each of the fields next to its own: the field
+		# goes on past its edge, and a rock that leaves on one side is where its copy was on the other.
+		var own = instance.positionScale.xyz
+		for nth = Int32.countTo(Int32::step.far.z) {
+			var which = nth
+			if step.far.z < 27.0 { which = 13 }     # The middle one alone: the rock's own field.
+			var aside = Vec3(Num::(which % 3 - 1), Num::((which / 3) % 3 - 1), Num::(which / 9 - 1))
+			var center = own + aside * step.far.x
+			if inView(center, instance.positionScale.w) {
+				var level = levelOf(center, instance.positionScale.w)
+				instance.positionScale = Vec4(center, instance.positionScale.w)
+				var slot = drawn.add(level * 5 + 1, 1)
+				visible.set(Int32::slot + level * Int32::step.room, instance)
+			}
 		}
 	}
 }
