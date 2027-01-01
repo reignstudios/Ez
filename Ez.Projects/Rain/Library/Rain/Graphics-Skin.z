@@ -331,6 +331,18 @@ piece SkinPose @needs(Context)
 		}
 	}
 	
+	# Stands the skeleton where something else has its nodes, as the bodies of a ragdoll: `place` for each
+	# node, where it is, and then `placed` once. No animation is asked.
+	func me.place(node Int32, matrix Mat4) { me.globals[Count::node] = matrix }
+	
+	func me.placed(skeleton Skeleton)
+	{
+		for index = Int32.countTo(skeleton.nodeCount) {
+			var bone = skeleton.nodes[Count::index].bone
+			if bone >= 0 { me.bones[Count::bone] = me.globals[Count::index].transform(skeleton.offsets[Count::bone]) }
+		}
+	}
+	
 	# Where a node is in the mesh, as it stands: for what is held in a hand, or a body of the physics.
 	func me.node(index Int32) Mat4 { return me.globals[Count::index] }
 	

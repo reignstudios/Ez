@@ -1,0 +1,127 @@
+using Ez.Math
+
+# A ragdoll: a body for each bone of a skeleton, joined as the bones are, that moves the skin.
+#
+#	pose.set(skeleton, standing, 0)                     # How it stands when it is made.
+#	var doll = Physics.Ragdoll(skeleton, pose, Vec3(0, 2, 0))
+#
+#	Physics.update(dt)                                  # Each frame,
+#	doll.move(skeleton, pose)                           # the pose is where the bodies are,
+#	pose.upload(step)                                   # and the mesh is drawn with it, at no place of its own.
+#
+# A bone is a capsule from where it begins to where its first child begins, along its own `y`, which is
+# the way a bone of a model points. A bone without a child is a short one. Each is joined to its parent
+# where it begins, by a ball joint that bends and twists only so far.
+#
+# This is the doll that only falls: nothing moves its joints yet (`PLAN_RAIN.md`, E4).
+piece Ragdoll
+{
+	var me.bodies List<BodyHandle>  # For each node of the skeleton: its body, where `has` says it has one.
+	var me.has List<Bool>
+	var me.lengths List<Num>        # How long the bone of each node is.
+	var me.joints List<JointHandle>
+	
+	# From a skeleton as a pose has it, with the model placed at `at` in the world.
+	init(skeleton Graphics.Skeleton, pose Graphics.SkinPose, at Vec3)
+	{
+		me.bodies = List<BodyHandle>()
+		me.has = List<Bool>()
+		me.lengths = List<Num>()
+		me.joints = List<JointHandle>()
+		
+		for index = Int32.countTo(skeleton.nodeCount) {
+			me.bodies.add(BodyHandle())
+			me.has.add(false)
+			me.lengths.add(0)
+		}
+		
+		# How long each bone is: to where its first child begins.
+		for index = Int32.countTo(skeleton.nodeCount) {
+			var parent = skeleton.nodes[Count::index].parent
+			if skeleton.nodes[Count::index].bone >= 0 and parent >= 0 and skeleton.nodes[Count::parent].bone >= 0 and me.lengths[Count::parent] == 0 {
+				me.lengths[Count::parent] = (pose.node(index).w.xyz - pose.node(parent).w.xyz).length()
+			}
+		}
+		
+		for index = Int32.countTo(skeleton.nodeCount) {
+			if skeleton.nodes[Count::index].bone >= 0 {
+				var node = pose.node(index)
+				var parent = skeleton.nodes[Count::index].parent
+				var length = me.lengths[Count::index]
+				if length <= 0 {
+					# A bone without a child: half as long as its parent, or a hand's width.
+					length = 0.12
+					if parent >= 0 and me.lengths[Count::parent] > 0 { length = me.lengths[Count::parent] * 0.5 }
+					me.lengths[Count::index] = length
+				}
+				var radius = (length * 0.22).clamp(0.04, 0.12)
+				var half = (length * 0.5 - radius).max(0.01)
+				
+				var turn = turnOf(node)
+				var along = Vec3(node.y.x, node.y.y, node.y.z)
+				var middle = node.w.xyz + at + along * (1.0 / along.length().max(0.0001)) * (length * 0.5)
+				var body = capsuleBody(middle, half, radius, Kind.moving)
+				B3.bodySetTransform(body.id(), B3.Vec3(middle.x, middle.y, middle.z), B3.Quat(B3.Vec3(turn.x, turn.y, turn.z), turn.w))
+				me.bodies[Count::index] = body
+				me.has[Count::index] = true
+				
+				if parent >= 0 and me.has[Count::parent] {
+					var joint = ballJoint(me.bodies[Count::parent], body, node.w.xyz + at)
+					setJointCone(joint, 1.0)
+					setJointTwist(joint, -0.6, 0.6)
+					me.joints.add(joint)
+				}
+			}
+		}
+	}
+	
+	fini()
+	{
+		if !isOpen { return }
+		for index = Int32.countTo(Int32::me.joints.count) { B3.destroyJoint(me.joints[Count::index].id(), false) }
+		for index = Int32.countTo(Int32::me.bodies.count) {
+			if me.has[Count::index] { B3.destroyBody(me.bodies[Count::index].id()) }
+		}
+	}
+	
+	# Stands the pose where the bodies are, in the world: the mesh is then drawn with no place of its own.
+	func me.move(skeleton Graphics.Skeleton, pose Graphics.SkinPose)
+	{
+		for index = Int32.countTo(skeleton.nodeCount) {
+			if me.has[Count::index] {
+				var id = me.bodies[Count::index].id()
+				var at = B3.bodyGetPosition(id)
+				var turn = B3.bodyGetRotation(id)
+				var basis = Basis3D(Quat(turn.v.x, turn.v.y, turn.v.z, turn.s))
+				var body = Mat4(Vec3(at.x, at.y, at.z), basis)
+				
+				# The bone begins half its length down the body.
+				var begins = body.transform(Vec4(0, -me.lengths[Count::index] * 0.5, 0, 1)).xyz
+				pose.place(index, Mat4(begins, basis))
+			}
+		}
+		pose.placed(skeleton)
+	}
+	
+	# Where the body of a node is, and how fast it goes: for a camera, or to tell that the doll lies still.
+	func me.at(node Int32) Vec3
+	{
+		var at = B3.bodyGetPosition(me.bodies[Count::node].id())
+		return Vec3(at.x, at.y, at.z)
+	}
+	
+	# Knocks the body of a node: its speed changes by `speed` at once, whatever it weighs.
+	func me.knock(node Int32, speed Vec3)
+	{
+		if me.has[Count::node] { push(me.bodies[Count::node], speed * mass(me.bodies[Count::node]), me.at(node)) }
+	}
+}
+
+# How a node is turned, without its size.
+func turnOf(node Mat4) Quat
+{
+	var x = Vec3(node.x.x, node.x.y, node.x.z)
+	var y = Vec3(node.y.x, node.y.y, node.y.z)
+	var z = Vec3(node.z.x, node.z.y, node.z.z)
+	return Quat(Basis3D(x * (1.0 / x.length().max(0.0001)), y * (1.0 / y.length().max(0.0001)), z * (1.0 / z.length().max(0.0001))))
+}

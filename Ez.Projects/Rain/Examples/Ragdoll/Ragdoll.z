@@ -1,0 +1,217 @@
+using Rain
+using Rain.Graphics
+using Rain.Physics
+using Ez.Math
+
+# A ragdoll that falls: the player of FloppyFliers, with a body of the physics for each bone.
+#
+# The model is stood as one of its animations has it, and a `Physics.Ragdoll` makes a capsule for each
+# bone there and joins them as the bones are joined. From then on the physics moves the bodies, the pose
+# is taken from where they are (`doll.move`), and the skinned mesh is drawn with it. Nothing moves the
+# joints: the doll only falls, and lies where it comes to rest.
+#
+# - Space drops it again. K gives its chest a knock.
+# - It is colored by bone, since the model's own materials are not read yet.
+#
+#	-model path     Another model file.
+#	-clip 45        The animation it stands as when it is dropped.
+#	-high 1.5       How high over the floor it is dropped from.
+#	-lean 0.3       How hard its head is pushed aside as it is dropped.
+
+struct Vertex { var me.position Vec3  var me.normal Vec3  var me.uv Vec2  var me.bones Vec4  var me.weights Vec4 }
+
+module Skinned Ez.GPU.Shader
+{
+	# Uniform 0 of the vertex stage: the world to the screen, and the man to the world. `show.x` is 1 to color by bone.
+	struct Draw { var me.transform Mat4  var me.model Mat4  var me.show Vec4 }
+	struct Surface { var me.position Vec4  var me.world Vec3  var me.normal Vec3  var me.uv Vec2  var me.tint Vec4 }
+	
+	var draw Draw
+	var bones Ez.GPU.Buffer<SkinBone>   # Buffer 0 of the vertex stage: `pose.bindTo(pass, 0)`.
+	var light SceneLight                # Uniform 0 of the fragment stage.
+	var skin Ez.GPU.Texture2D           # Texture 0 of the fragment stage.
+	
+	func vert(vertex Vertex) Surface
+	{
+		# Each of the four bones says where the vertex is, and each is heard for its weight.
+		var place = Vec4(vertex.position, 1.0)
+		var facing = Vec4(vertex.normal, 0.0)
+		var first = bones.get(Int32::vertex.bones.x).matrix
+		var second = bones.get(Int32::vertex.bones.y).matrix
+		var third = bones.get(Int32::vertex.bones.z).matrix
+		var fourth = bones.get(Int32::vertex.bones.w).matrix
+		var moved = first.transform(place) * vertex.weights.x + second.transform(place) * vertex.weights.y + third.transform(place) * vertex.weights.z + fourth.transform(place) * vertex.weights.w
+		var turned = first.transform(facing) * vertex.weights.x + second.transform(facing) * vertex.weights.y + third.transform(facing) * vertex.weights.z + fourth.transform(facing) * vertex.weights.w
+		
+		var surface Surface
+		var world = draw.model.transform(Vec4(moved.xyz, 1.0))
+		surface.world = world.xyz
+		surface.position = draw.transform.transform(world)
+		surface.normal = draw.model.transform(Vec4(turned.xyz, 0.0)).xyz
+		surface.uv = vertex.uv
+		
+		# A color for the bone that moves the vertex most.
+		var most = vertex.bones.x
+		var weight = vertex.weights.x
+		if vertex.weights.y > weight { most = vertex.bones.y  weight = vertex.weights.y }
+		if vertex.weights.z > weight { most = vertex.bones.z  weight = vertex.weights.z }
+		if vertex.weights.w > weight { most = vertex.bones.w }
+		surface.tint = Vec4(0.5 + 0.5 * (most * 2.1).sin(), 0.5 + 0.5 * (most * 3.3 + 1.0).sin(), 0.5 + 0.5 * (most * 4.7 + 2.0).sin(), draw.show.x)
+		return surface
+	}
+	
+	func frag(surface Surface) Vec4
+	{
+		var normal = surface.normal * (1.0 / surface.normal.length().max(0.0001))
+		var base = skin.sample(surface.uv).xyz
+		if surface.tint.w > 0.5 { base = surface.tint.xyz }
+		return Vec4(sunLit(light, base, normal, 1.0), 1.0)
+	}
+}
+
+
+var pipe RenderPipe
+var floorPipe RenderPipe
+var meshes List<Mesh3D>
+var floor Mesh3D
+var skeleton Skeleton
+var pose SkinPose
+var doll Ragdoll
+var smooth Sampler
+ref camera Camera3D!
+
+var model Text = "D:/Projects/FloppyFliers/Gameplay/Player/TestRagdoll.glb"
+var clip Int32 = 45
+var high Num = 1.5
+var lean Num = 0.3
+var clock Num = 0
+var untilReport Num = 0.5
+
+init main()
+{
+	var arguments = Ez.OS.arguments()
+	var word = ""
+	for argument = arguments.each() {
+		var number = Num::C.Lib.atof(argument)
+		if word == "-clip" { clip = Int32::number }
+		if word == "-high" { high = number }
+		if word == "-lean" { lean = number }
+		if word == "-model" { model = argument }
+		word = argument
+	}
+	
+	Rain.open("Ragdoll", 1280, 720, 0)
+	pipe = RenderPipe(Skinned)
+	floorPipe = RenderPipe(Shaders.VertColor)
+	for index = UInt32.countTo(meshCount(model)) { meshes.add(Mesh3D(model, Skinned, index)) }
+	floor = Mesh3D(MeshPreset3D(MeshPreset3D.Kind.cube))
+	skeleton = Skeleton(model)
+	pose = SkinPose(skeleton)
+	smooth = Sampler() !? { fault Problem("Could not make a sampler: `SDL.getError()`") }
+	
+	Physics.open(Vec3(0, -10, 0))
+	ref ground = Body3D(boxBody(Vec3(0, -0.5, 0), Vec3(8, 0.5, 8), Kind.fixed))
+	pose.set(skeleton, clip, 0)
+	doll = Ragdoll(skeleton, pose, Vec3(0, high, 0))
+	doll.knock(5, Vec3(lean * 4, 0, lean * 2))
+	
+	camera = Camera3D(0.3)
+	if !camera { return }
+	camera.lookFrom(Vec3(2.6, 1.6, 3.2), Vec3(0, 0.7, 0))
+	run()
+	
+	free ground
+}
+
+func run()
+{
+	var quit = Input.KeyBind("Quit")
+	quit.map(Input.Key.escape)
+	quit.map(Events.WindowEvent.quit)
+	var again = Input.KeyBind("Again")
+	again.map(Input.Key.spacebar)
+	var knock = Input.KeyBind("Knock")
+	knock.map(Input.Key.k)
+	
+	var previous = SDL.getTicks()
+	for {
+		Events.update()
+		if quit.justPressed() { return }
+		if again.justPressed() {
+			pose.set(skeleton, clip, 0)
+			doll = Ragdoll(skeleton, pose, Vec3(0, high, 0))
+			doll.knock(5, Vec3(lean * 4, 0, lean * 2))
+		}
+		if knock.justPressed() { doll.knock(3, Vec3(3, 4, 1)) }
+		
+		var ticks = SDL.getTicks()
+		var dt = Num::(ticks - previous) / 1000.0
+		previous = ticks
+		clock += dt
+		Physics.update(dt)
+		doll.move(skeleton, pose)
+		
+		untilReport -= dt
+		if untilReport <= 0 {
+			untilReport = 1
+			report()
+		}
+		render()
+	}
+}
+
+# Where the doll is: its hips and its head, and the lowest and highest of its bodies.
+func report()
+{
+	var lowest Num = 1000
+	var highest Num = -1000
+	for index = Int32.countTo(skeleton.nodeCount) {
+		if doll.has[Count::index] {
+			lowest = lowest.min(doll.at(index).y)
+			highest = highest.max(doll.at(index).y)
+		}
+	}
+	var hips = doll.at(2)
+	var head = doll.at(5)
+	Log.info("DOLL at `clock` s: hips `hips.x` `hips.y` `hips.z`, head `head.y`, bodies from `lowest` to `highest`, neck to head `(doll.at(5) - doll.at(4)).length()`")
+}
+
+func render()
+{
+	var step = RenderStep() !? return
+	pose.upload(step)
+	
+	var toScreen = camera.viewPort.viewProjectionMatrix
+	step.begin(pipe, true, true)
+	step.clearTo(Vec3(0.16, 0.18, 0.22))
+	var pass = RenderPass(pipe, step)
+	
+	var draw Skinned.Draw
+	draw.transform = toScreen
+	draw.model = Mat4()
+	draw.show = Vec4(1, 0, 0, 0)
+	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, draw, GPU.sizeof(Skinned.Draw))
+	
+	var light = SceneLight(camera.place.position, Vec3(0.4, 0.8, 0.5))
+	light.sunColor = Vec4(1.0, 0.97, 0.92, 0)
+	light.toSun.w = 0.35
+	light.pushTo(step, 0)
+	
+	pose.bindTo(pass, 0)
+	smooth.bindTo(pass, 0, Textures.get("../Animation/CppExample/man/diffuse.png"))
+	for index = Int32.countTo(Int32::meshes.count) {
+		meshes[Count::index].bindTo(pass)
+		SDL.drawGPUIndexedPrimitives(pass.renderPass, meshes[Count::index].indexCount, 1, 0, 0, 0)
+	}
+	pass.end()
+	
+	step.begin(pipe, false, false)
+	var floorPass = RenderPass(floorPipe, step)
+	floor.bindTo(floorPass)
+	var slab = toScreen.transform(Mat4(Vec3(0, -0.5, 0), Basis3D(), Vec3(8, 0.5, 8)))
+	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, slab, GPU.sizeof(Mat4))
+	SDL.drawGPUIndexedPrimitives(floorPass.renderPass, floor.indexCount, 1, 0, 0, 0)
+	floorPass.end()
+	
+	step.submit()
+}
