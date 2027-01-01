@@ -493,7 +493,9 @@ module LaserLight Ez.GPU.Shader
 			if passes < reach {
 				var glow = ((sees - along).atan(passes) + along.atan(passes)) / passes
 				var edge = 1.0 - passes / reach
-				added += lit.color.xyz * (lit.fog * glow * edge * edge)
+				# A shot far away glows less: the fog between it and the camera takes of its light.
+				var thinned = 1.0 / (1.0 + along.max(0.0) * along.max(0.0) * 0.0004)
+				added += lit.color.xyz * (lit.fog * glow * edge * edge * thinned)
 			}
 		}
 		return Vec4(added, 0.0)

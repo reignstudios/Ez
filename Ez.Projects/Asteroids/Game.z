@@ -14,7 +14,7 @@ var rockRoom UInt32 = 0                         # How many rocks the two buffers
 var rockDraw IndirectDraw                       # A draw for each level, with how many rocks it has, counted on the GPU.
 var dust DustField.Dust
 var blur MotionBlur                     # Smears what moves across the screen, by how the camera moved.
-var blurred Num = 0.5                   # `Game -blur 0`: the share of a frame's motion that is blurred, 0 for none.
+var blurred Num = 1                     # `Game -blur 0`: the share of a frame's motion that is blurred, 0 for none.
 var marks Marks.Marks                   # The marks shots leave on what they hit, drawn into the surfaces.
 var laserLights LaserLights.Lights     # The light of the shots, added to what the sun lit.
 var smoke SmokeTrail.Trail
@@ -565,7 +565,10 @@ func flightLoop()
 		sky.bindTo(lit, 6)
 		SDL.drawGPUPrimitives(lit.renderPass, 3, 1, 0, 0)
 		
-		# The light of the shots, added to that of the sun.
+		# The sky fills what nothing solid covers, before the dust, which is see-through.
+		sky.draw(step, lit, view, projection)
+		
+		# The light of the shots, added to that of the sun, and after the sky: the fog round a shot glows before the sky too.
 		seen.pushTo(step, 0)
 		surfaces.bindColorTo(lit, 0, nearest)
 		surfaces.bindShapeTo(lit, 1, nearest)
@@ -573,8 +576,6 @@ func flightLoop()
 		laserLights.draw(step.commandBuffer, lit.renderPass, lasers.instances.gpu, viewProjection, right, up, Vec3(0.2, 1, 0.25))
 		laserLights.draw(step.commandBuffer, lit.renderPass, pirateLasers.instances.gpu, viewProjection, right, up, Vec3(1, 0.25, 0.12))
 		
-		# The sky fills what nothing solid covers, before the dust, which is see-through.
-		sky.draw(step, lit, view, projection)
 		dust.draw(step.commandBuffer, lit.renderPass, viewProjection, right, up, light)
 		lit.end()
 		

@@ -11,7 +11,7 @@
 
 def capacity UInt32 = 128
 def lasts Num = 45                  # Seconds a mark is there, the last few fading.
-var size Num = 0.8                  # How wide a mark is, from its middle to its edge (`Game -marks 2`, `setSize`).
+var size Num = 1.6                  # How wide a mark is, from its middle to its edge (`Game -marks 2`, `setSize`).
 func setSize(wide Num) { size = wide }
 
 struct Mark

@@ -22,7 +22,7 @@ struct Draw
 
 var reach Num = 9           # How far the light of a shot gets,
 var strength Num = 3        # and how strong it is right at the shot.
-var fog Num = 0.04          # How much of its light the fog it flies through throws to the camera (`Game -fog 0.1`), 0 for none.
+var fog Num = 0.03          # How much of its light the fog it flies through throws to the camera (`Game -fog 0.1`), 0 for none.
 var shown Bool = true       # `Game -nolights` (`hide`).
 
 piece Lights
