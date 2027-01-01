@@ -283,6 +283,7 @@ module Ship Ez.GPU.Shader
 
 		var written = Rain.Graphics.litSurface(base, normal, 0.8, 0.0)
 		written.speed.z = lift
+		if surface.mode == 0 and surface.color.w < 0.5 { written.speed.w = 1.0 }     # Held: it goes with the camera (`MotionBlur`).
 		return written
 	}
 }

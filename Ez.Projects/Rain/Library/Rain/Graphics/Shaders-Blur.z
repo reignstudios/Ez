@@ -1,0 +1,65 @@
+using Ez.Math
+
+# Motion blur ('Graphics-Blur.z'): one triangle over the window. A pixel finds where its surface was on
+# the screen a frame before, and is the mean of the picture along the way from there to here.
+module MotionBlur Ez.GPU.Shader
+{
+	# Uniform 1 of the fragment stage.
+	struct Blur
+	{
+		var me.before Mat4      # The world to the screen, a frame before.
+		var me.amount Vec4      # `x`: how much of the way is blurred, 0 for none. `y`: the longest blur, as a part of the screen.
+	}
+	
+	struct Seen { var me.position Vec4 }
+	
+	var seen SurfaceView            # Uniform 0 of the fragment stage: how the camera looks now.
+	var blur Blur
+	var picture Ez.GPU.Texture2D    # Texture 0: the frame as it was drawn.
+	var depths Ez.GPU.Texture2D     # Texture 1 and 2: the depth and the speed of the surfaces.
+	var speeds Ez.GPU.Texture2D
+	
+	func vert(index Ez.GPU.VertexIndex) Seen
+	{
+		var seen Seen
+		seen.position = screenTriangle(index.vertex)
+		return seen
+	}
+	
+	func frag(drawn Seen) Vec4
+	{
+		var at = surfaceAt(seen)
+		var here = picture.sampleLevel(at, 0.0)
+		if blur.amount.x <= 0.0 { return here }
+		
+		# A surface that is held (`w` of its speed is 1) goes with the camera, and stays sharp.
+		if speeds.sampleLevel(at, 0.0).w > 0.5 { return here }
+		
+		# Where the surface is in the world: nothing there is the sky, which is far away and only turns.
+		var depth = depths.sampleLevel(at, 0.0).x
+		var far = 50000.0
+		if depth < 1.0 { far = surfaceDistance(seen, depth).min(50000.0) }
+		var way = seen.forward.xyz + seen.right.xyz * (at.x * 2.0 - 1.0) + seen.up.xyz * (1.0 - at.y * 2.0)
+		var was = blur.before.transform(Vec4(seen.camera.xyz + way * far, 1.0))
+		if was.w <= 0.0001 { return here }
+		
+		var before = Vec2(was.x / was.w * 0.5 + 0.5, 0.5 - was.y / was.w * 0.5)
+		var moved = (at - before) * blur.amount.x
+		var long = moved.length()
+		if long < 0.0007 { return here }
+		if long > blur.amount.y { moved = moved * (blur.amount.y / long) }
+		
+		# Eight places along the way, half before and half after, begun at a speck of the pixel so that
+		# they show as grain and not as copies. What is held is left out of the mean.
+		var sum = here.xyz
+		var count = 1.0
+		var speck = surfaceSpeck()
+		for index = Int32.countTo(8) {
+			var place = at + moved * ((Num::index + speck) / 8.0 - 0.5)
+			if speeds.sampleLevel(place, 0.0).w > 0.5 { continue }
+			sum += picture.sampleLevel(place, 0.0).xyz
+			count += 1.0
+		}
+		return Vec4(sum * (1.0 / count), here.w)
+	}
+}

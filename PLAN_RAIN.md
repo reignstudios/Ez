@@ -162,6 +162,8 @@ Asked for by Philip on 2027-01-01 as a reference for later, **not to be attempte
 
 What it will need first: the scene drawn into a target and shown by a pass of its own (a target in place of the window, D1 of "left open" under A); a target that holds how each pixel moved, written by every shader from where its point was the frame before; passes that shrink and spread that (the tiles of the method); and the blur itself over the picture, by depth.
 
+**A first part built on 2027-01-01**: `MotionBlur` in Rain (`Graphics-Blur.z`, `Shaders.MotionBlur`), used by the game (`Game -blur 0.5`, 0 for none). The frame is drawn into a picture in place of the window (`RenderStep.drawInto`), and one pass shows it blurred: a pixel finds where its surface was a frame before from the depth and the camera of that frame, and is the mean of 8 places along the way, begun at a speck. So it is the motion of the camera alone. A surface with 1 in `w` of its speed is held and stays sharp (the ship one flies). Left, in the order they matter: the speed of each thing written by its shader (the `xy` of the speed texture is there and still 0), so that what moves by itself blurs; the tiles of Guertin, so that a fast thing blurs over a still one; what is see-through (dust, smoke) has no depth of its own and blurs as what is behind it.
+
 ### I. Light from the lasers
 
 Asked for by Philip on 2027-01-01, **to be thought through first**: each laser lights what is near it. He names a Forward+ renderer as the likely way.

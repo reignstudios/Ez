@@ -124,6 +124,7 @@ tuple RenderStep
 	var me.swapchainTexture SDL.GPUTexture*
 	var me.windowTexture SDL.GPUTexture*    # What is drawn to for the window: its texture, or that of a still (`Run`).
 	var me.still Bool
+	var me.shownTexture SDL.GPUTexture*     # What `windowTexture` is when nothing else was asked for (`drawToWindow`).
 	var me.width UInt32
 	var me.height UInt32
 	
@@ -173,7 +174,15 @@ tuple RenderStep
 		me.windowTexture = me.swapchainTexture
 		me.still = Run.stillDue()
 		if me.still { me.windowTexture = Run.stillTexture(me.width, me.height) }
+		me.shownTexture = me.windowTexture
 	}
+	
+	# What is drawn to the window from now on goes into `picture` in place of it: a texture of the
+	# window's size and kind, for a pass that shows it in the window afterwards (`MotionBlur`).
+	func me.drawInto(picture SDL.GPUTexture*) { me.windowTexture = picture }
+	
+	# Ends `drawInto`: what is drawn to the window goes there again.
+	func me.drawToWindow() { me.windowTexture = me.shownTexture }
 	
 	# The passes that follow draw to the window. A pipe with depth gets a depth texture of the size that is
 	# drawn to, so a window that was resized needs nothing from the program here.

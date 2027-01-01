@@ -1,0 +1,81 @@
+using Ez.Math
+
+# Motion blur: what moves across the screen is smeared along the way it moves, as a camera's shutter does.
+#
+# The frame is drawn into a picture in place of the window, and one pass then shows the picture in the
+# window, each pixel blurred by how far its surface went since the frame before. How far is worked out
+# from the depth of the surfaces and from how the camera looked a frame before, so it is the motion of
+# the camera: a thing that moves by itself is blurred as if it stood still in the world. A surface whose
+# speed has 1 in `w` is held: it goes with the camera (the ship one flies) and stays sharp.
+#
+#	var blur = MotionBlur()
+#
+#	blur.begin(step)                                # Before the passes to the window that it blurs.
+#	...                                             # The light, the sky, what is see-through.
+#	blur.show(step, surfaces, nearest, seen, 0.6)   # Then: the picture to the window, blurred.
+#	...                                             # What stays sharp: the menu.
+#
+# `seen` is the `SurfaceView` of the frame. The amount is the share of a frame's motion that is blurred
+# (how long the shutter is open), 0 for none.
+object MotionBlur @needs(Context)
+{
+	var me.picture Texture?
+	var me.width UInt32
+	var me.height UInt32
+	var me.pipe RenderPipe
+	var me.sampler Sampler
+	var me.before Mat4              # The world to the screen of the frame before,
+	var me.known Bool               # once there was one.
+	var me.most Num @public         # The longest blur, as a part of the screen.
+	
+	init()
+	{
+		me.picture = nil
+		me.width = 0
+		me.height = 0
+		me.pipe = RenderPipe.flat(Shaders.MotionBlur)
+		me.sampler = Sampler(Sampler.Filter.linear, Sampler.Edge.clamp) !? { fault Problem("Could not make the sampler of the blur: `SDL.getError()`") }
+		me.before = Mat4.identity
+		me.known = false
+		me.most = 0.06
+	}
+	
+	# What the step draws to the window from now on goes into the picture, until `show`.
+	func me.begin(step RenderStep)
+	{
+		if me.picture == nil or me.width != step.width or me.height != step.height {
+			var format = SDL.getGPUSwapchainTextureFormat(context.device, context.window)
+			me.picture = Texture(describeTarget(step.width, step.height, format, SDL.gpu_textureusage_color_target))
+			me.width = step.width
+			me.height = step.height
+		}
+		ref picture = me.picture
+		if picture { step.drawInto(picture.gpu) }
+	}
+	
+	# Ends what `begin` began, and draws the picture to the window, blurred. `surfaces` is the target of
+	# surfaces the frame was drawn from, and `nearest` a sampler that takes the one pixel asked for.
+	func me.show(step RenderStep, surfaces RenderTarget, nearest Sampler, seen SurfaceView, amount Num)
+	{
+		step.drawToWindow()
+		step.begin(me.pipe, false, false)
+		var pass = RenderPass(me.pipe, step, false)
+		
+		var blur Shaders.MotionBlur.Blur
+		blur.before = me.before
+		blur.amount = Vec4(amount, me.most, 0, 0)
+		if !me.known { blur.amount.x = 0 }
+		seen.pushTo(step, 0)
+		SDL.pushGPUFragmentUniformData(step.commandBuffer, 1, blur, GPU.sizeof(Shaders.MotionBlur.Blur))
+		
+		ref picture = me.picture
+		if picture { me.sampler.bindTo(pass, 0, picture) }
+		surfaces.bindDepthTo(pass, 1, nearest)
+		surfaces.bindSpeedTo(pass, 2, nearest)
+		SDL.drawGPUPrimitives(pass.renderPass, 3, 1, 0, 0)
+		pass.end()
+		
+		me.before = seen.toScreen
+		me.known = true
+	}
+}

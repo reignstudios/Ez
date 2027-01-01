@@ -13,6 +13,8 @@ var crateMesh Mesh3D
 var rockRoom UInt32 = 0                         # How many rocks the two buffers above have room for.
 var rockDraw IndirectDraw                       # A draw for each level, with how many rocks it has, counted on the GPU.
 var dust DustField.Dust
+var blur MotionBlur                     # Smears what moves across the screen, by how the camera moved.
+var blurred Num = 0.5                   # `Game -blur 0`: the share of a frame's motion that is blurred, 0 for none.
 var marks Marks.Marks                   # The marks shots leave on what they hit, drawn into the surfaces.
 var laserLights LaserLights.Lights     # The light of the shots, added to what the sun lit.
 var smoke SmokeTrail.Trail
@@ -95,6 +97,7 @@ init main()
 	dust = DustField.Dust()
 	laserLights = LaserLights.Lights()
 	marks = Marks.Marks()
+	blur = MotionBlur()
 	smoke = SmokeTrail.Trail(Shaders.Smoke, SmokeTrail.smokeCount)
 	lasers = SmokeTrail.Trail(Shaders.Lasers, Laser.capacity)
 	pirateLasers = SmokeTrail.Trail(Shaders.Lasers, Laser.capacity)
@@ -113,6 +116,7 @@ init main()
 		if word == "-reach" { contactReach = Num::C.Lib.atof(argument) }
 		if word == "-thick" { contactThick = Num::C.Lib.atof(argument) }
 		if word == "-marks" { Marks.setSize(Num::C.Lib.atof(argument)) }
+		if word == "-blur" { blurred = Num::C.Lib.atof(argument) }
 		if word == "-fog" { LaserLights.setFog(Num::C.Lib.atof(argument)) }
 		word = argument
 		if argument == "-showcontact" { contactAlone = true }
@@ -435,7 +439,8 @@ func flightLoop()
 		light.pushTo(step, 0)
 		
 		if flight.deadFor <= 0 {
-			useMesh(step, pass, mesh, viewProjection, Vec4(0.43, 0.75, 1, 1), shipModel, 0)
+			# `w` of its tint is 0: it goes with the camera, and the motion blur leaves it sharp.
+			useMesh(step, pass, mesh, viewProjection, Vec4(0.43, 0.75, 1, 0), shipModel, 0)
 			SDL.drawGPUIndexedPrimitives(pass.renderPass, mesh.indexCount, 1, 0, 0, 0)
 		}
 		
@@ -543,6 +548,7 @@ func flightLoop()
 		marks.draw(step, surfaces, nearest, seen, viewProjection, right, up)
 		
 		# The light, for every pixel of the window, from the surfaces: one triangle.
+		blur.begin(step)
 		step.begin(litPipe, true, true)
 		var lit = RenderPass(litPipe, step)
 		light.pushTo(step, 0)
@@ -571,6 +577,9 @@ func flightLoop()
 		sky.draw(step, lit, view, projection)
 		dust.draw(step.commandBuffer, lit.renderPass, viewProjection, right, up, light)
 		lit.end()
+		
+		# The picture of the world to the window, blurred by how it moved.
+		blur.show(step, surfaces, nearest, seen, blurred)
 		
 		# The menu and what is shown while flying, over the world.
 		step.begin(flatPipe, false, false)
