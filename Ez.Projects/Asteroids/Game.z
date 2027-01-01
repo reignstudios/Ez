@@ -22,6 +22,13 @@ var shadowPipe RenderPipe               # Draws into them.
 var sky Sky                             # Stars and a nebula, behind everything.
 var farRocks FarRocks.Far               # The rocks of the farthest level of detail: a picture each.
 var eye Vec3                            # Where the camera is this frame: every mesh is handed it (`MeshUniforms.camera`).
+var surfaces RenderTarget                # What everything solid is drawn into first, with no light: deferred rendering (PLAN_RAIN.md, N).
+var litPipe RenderPipe                  # Lights it, for every pixel of the window (`Shaders.Lit`).
+var nearest Sampler
+def contactReach Num = 1.2              # How far a contact shadow is looked for, in how many steps,
+def contactSteps Num = 12
+def contactThick Num = 2.0              # and how thick a thing is taken to be.
+var contactShown Bool = true            # `Game -nocontact`: without contact shadows.
 var flatPipe RenderPipe                 # Draws the menu and what is shown while flying, over the world.
 var gui GUI.Resources
 def fogStart Num = 300                  # The dark of space begins to take a thing this far from the camera,
@@ -55,7 +62,12 @@ init main()
 	# Rain keeps the window and the GPU device, and with them what it loads for the game.
 	Rain.open("Asteroids", 1280, 720, 0)
 	
-	material = Material(Shaders.Ship)
+	var size = Rain.context.getViewSize()
+	surfaces = RenderTarget.surfaces(UInt32::size.width, UInt32::size.height)
+	litPipe = RenderPipe(Shaders.Lit)
+	nearest = Sampler(Sampler.Filter.nearest) !? { fault Problem("Could not make a sampler: `SDL.getError()`") }
+	
+	material = Material(Shaders.Ship, surfaces)
 	material.add(Textures.get("Media/Textures/rock_boulder_cracked_diff_1k.jpg"))
 	material.add(Textures.get("Media/Textures/rock_boulder_cracked_nor_gl_1k.png"))
 	checkNormalMap("Media/Textures/rock_boulder_cracked_nor_gl_1k.png")
@@ -91,6 +103,7 @@ init main()
 		if argument == "-play" { Menu.skipTitle() }
 		if argument == "-rock" { lookAtRock = true }
 		if argument == "-nodummy" { withDummy = false }
+		if argument == "-nocontact" { contactShown = false }
 		if argument == "-shoot" { shootDummy = true }
 	}
 	
@@ -138,7 +151,7 @@ func flightLoop()
 	Rocks.scatter(flight.camera)
 	if lookAtRock { Rocks.showOne(flight.position + Vec3(0, lookAbove, 0), lookRadius) }
 	Crates.stack(flight.position + flight.basis.z * 60.0)
-	if withDummy { Dummy.open(shadows.target, flight.position + Vec3(16, 0, 0), flight.basis.z) }
+	if withDummy { Dummy.open(surfaces, shadows.target, flight.position + Vec3(16, 0, 0), flight.basis.z) }
 	ref hull = Player.Hull(flight.position)
 	var gemsShown UInt32 = 0            # The count in the title of the window.
 	
@@ -381,13 +394,11 @@ func flightLoop()
 			Dummy.drawShadow(step, shadows, index)
 		}
 		
-		var pass = material.begin(step, true, true)
+		# Everything solid, into the surfaces: what it is, with no light yet.
+		surfaces.fit(step.width, step.height)
+		var pass = material.begin(step, surfaces, true, true)
 		rockBatch.bindTo(pass, 0)
-		shadows.bindTo(pass, 2)
-		sky.bindTo(pass, 3)
-		material.sampler.bindTo(pass, 4, Textures.get("Media/Textures/rock_boulder_cracked_disp_1k.png"))
-		shadows.pushTo(step, 1)
-		
+		material.sampler.bindTo(pass, 2, Textures.get("Media/Textures/rock_boulder_cracked_disp_1k.png"))
 		light.pushTo(step, 0)
 		
 		if flight.deadFor <= 0 {
@@ -491,16 +502,29 @@ func flightLoop()
 		# The rocks of the farthest level, as pictures. Last of what is solid: it draws with a pipe of its own.
 		farRocks.draw(step, pass, viewProjection, flight.camera, rockVisible, FarRocks.level * rockRoom * rockCopies, Rocks.levelTint(FarRocks.level), rockDraw)
 		
-		# The sky fills what nothing solid covers, before the dust, which is see-through.
-		sky.draw(step, pass, view, projection)
-		dust.draw(step.commandBuffer, pass.renderPass, viewProjection, right, up, light)
 		pass.end()
+		Dummy.drawSurface(step, surfaces, viewProjection)
 		
-		# The dummy, over the same colors and depth, in a pass of its own: its vertices are not those of a ship.
-		if Dummy.there {
-			material.resume(step)
-			Dummy.drawLit(step, light, shadows, viewProjection)
-		}
+		# The light, for every pixel of the window, from the surfaces: one triangle.
+		step.begin(litPipe, true, true)
+		var lit = RenderPass(litPipe, step)
+		light.pushTo(step, 0)
+		shadows.pushTo(step, 1)
+		var seen = SurfaceView(view, projection, flight.camera, Num::surfaces.width, Num::surfaces.height)
+		if contactShown { seen.setContact(contactReach, contactSteps, contactThick) }
+		seen.pushTo(step, 2)
+		surfaces.bindColorTo(lit, 0, nearest)
+		surfaces.bindShapeTo(lit, 1, nearest)
+		surfaces.bindGlowTo(lit, 2, nearest)
+		surfaces.bindDepthTo(lit, 3, nearest)
+		shadows.bindTo(lit, 4)
+		sky.bindTo(lit, 5)
+		SDL.drawGPUPrimitives(lit.renderPass, 3, 1, 0, 0)
+		
+		# The sky fills what nothing solid covers, before the dust, which is see-through.
+		sky.draw(step, lit, view, projection)
+		dust.draw(step.commandBuffer, lit.renderPass, viewProjection, right, up, light)
+		lit.end()
 		
 		# The menu and what is shown while flying, over the world.
 		step.begin(flatPipe, false, false)

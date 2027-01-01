@@ -61,6 +61,40 @@ struct SurfaceView
 	}
 }
 
+# What the fragment stage of a shader gives back that draws into a target of surfaces: a field for each of
+# its textures ('Graphics-Target.z'). `litSurface` and `glowingSurface` fill one.
+struct SurfaceWritten
+{
+	var me.color Vec4 @public       # The color of the surface. `w`: how open it lies to the light round it.
+	var me.shape Vec4 @public       # `packNormal(normal)`, how rough, how much of a metal.
+	var me.glow Vec4 @public        # The light it gives off by itself. `w`: 1 for a surface that is that light and nothing else.
+	var me.speed Vec2 @public       # How far the pixel went since the last frame.
+}
+
+# For a fragment stage: a surface that the light of the scene falls on. `normal` is as long as 1.
+func litSurface(color Vec3, normal Vec3, rough Num, metal Num) SurfaceWritten
+{
+	var packed = packNormal(normal)
+	var written SurfaceWritten
+	written.color = Vec4(color, 1.0)
+	written.shape = Vec4(packed.x, packed.y, rough, metal)
+	written.glow = Vec4(0.0, 0.0, 0.0, 0.0)
+	written.speed = Vec2(0.0, 0.0)
+	return written
+}
+
+# For a fragment stage: a surface that shines with a color of its own, whatever the light of the scene.
+# `alone` is 1 for one that nothing else changes either, such as a fog, and 0 otherwise.
+func glowingSurface(glow Vec3, alone Num) SurfaceWritten
+{
+	var written SurfaceWritten
+	written.color = Vec4(0.0, 0.0, 0.0, 1.0)
+	written.shape = Vec4(0.5, 0.5, 1.0, 0.0)
+	written.glow = Vec4(glow, alone)
+	written.speed = Vec2(0.0, 0.0)
+	return written
+}
+
 # For a vertex stage: corner `vertex` (0, 1 or 2) of one triangle that covers the screen, two of its corners
 # far off it. Drawn with `SDL.drawGPUPrimitives(pass.renderPass, 3, 1, 0, 0)` and no mesh.
 func screenTriangle(vertex Int32) Vec4
@@ -97,10 +131,11 @@ func surfacePlace(view SurfaceView, at Vec2, depth Num) Vec3
 # contact shadow, the small shadow where two things touch, which the maps of the sun are too coarse for.
 # From the place a short way is walked toward the sun, and each step is looked up in the depth texture: a
 # step that lies behind what the camera sees there, and not far behind, is in the shadow of that.
-# `toSun` is as long as 1, and `speck` a number from 0 to 1 that differs from pixel to pixel
-# (`surfaceSpeck()`), so that the steps of neighbours do not fall in rows.
+# `toSun` is as long as 1. `speck` is where in a step the walk begins, from 0 to 1: 0.5 for the same
+# everywhere, which shows the steps as faint bands, or a number that differs from pixel to pixel
+# (`surfaceSpeck()`), which shows them as specks.
 #
-# Only what the camera sees throws such a shadow, and its edge is speckled.
+# Only what the camera sees throws such a shadow.
 func contactReaching(view SurfaceView, depths Ez.GPU.Texture2D, toSun Vec3, world Vec3, normal Vec3, speck Num) Num
 {
 	if view.contact.x <= 0.0 { return 1.0 }
@@ -117,7 +152,10 @@ func contactReaching(view SurfaceView, depths Ez.GPU.Texture2D, toSun Vec3, worl
 		if at.x > 0.0 and at.x < 1.0 and at.y > 0.0 and at.y < 1.0 {
 			var seenThere = surfaceDistance(view, depths.sampleLevel(at, 0.0).x)
 			var behind = onScreen.w - seenThere
-			if behind > 0.02 and behind < view.contact.z { reaching = 0.0 }
+			
+			# What is near throws a full shadow, and what is at the end of the way hardly any: the shadow
+			# fades out in place of ending at an edge.
+			if behind > 0.02 + onScreen.w * 0.002 and behind < view.contact.z { reaching = reaching.min((step + speck) / steps) }
 		}
 		step += 1.0
 	}

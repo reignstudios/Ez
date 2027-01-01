@@ -24,7 +24,7 @@ def crouching Int32 = 18            # and `G_Crouch_N`.
 struct Vertex { var me.position Vec3  var me.normal Vec3  var me.uv Vec2  var me.bones Vec4  var me.weights Vec4 }
 struct Draw { var me.transform Mat4  var me.tint Vec4 }
 
-# The dummy, in the light and the shadows of the sun. Its bones stand in the world already. It is colored
+# The dummy, as a surface for the light of the game. Its bones stand in the world already. It is colored
 # by bone, over `tint`: the materials of a model file are not read yet.
 module Figure Ez.GPU.Shader
 {
@@ -32,9 +32,6 @@ module Figure Ez.GPU.Shader
 	
 	var draw Draw
 	var bones Ez.GPU.Buffer<SkinBone>   # Buffer 0 of the vertex stage: `pose.bindTo(pass, 0)`.
-	var light SceneLight                # Uniform 0 of the fragment stage,
-	var sun SunShadowUniforms           # and uniform 1.
-	var shadowMap Ez.GPU.Texture2D      # Texture 0 of the fragment stage.
 	
 	func vert(vertex Vertex) Surface
 	{
@@ -62,11 +59,11 @@ module Figure Ez.GPU.Shader
 		return surface
 	}
 	
-	func frag(surface Surface) Vec4
+	# Into a target of surfaces: the light comes afterwards, as for everything (`Shaders.Lit`).
+	func frag(surface Surface) SurfaceWritten
 	{
 		var normal = surface.normal * (1.0 / surface.normal.length().max(0.0001))
-		var reaching = sunReaching(sun, shadowMap, surface.world, normal)
-		return Vec4(fogged(light, sunLit(light, surface.tint, normal, reaching), surface.world), 1.0)
+		return litSurface(surface.tint, normal, 0.8, 0.0)
 	}
 }
 
@@ -105,10 +102,10 @@ var hits Int32 = 0                  # How many shots it has taken.
 var untilReport Num = 1
 
 # Loads the dummy and puts it ahead of a ship at `from` that looks along `forward`. After `Physics.open`.
-func open(shadowTarget RenderTarget, from Vec3, forward Vec3)
+func open(surfaces RenderTarget, shadowTarget RenderTarget, from Vec3, forward Vec3)
 {
 	there = true
-	pipe = RenderPipe(Figure)
+	pipe = RenderPipe(Figure, surfaces)
 	depthPipe = RenderPipe(FigureDepth, shadowTarget)
 	for index = UInt32.countTo(meshCount(modelPath)) { meshes.add(Mesh3D(modelPath, Figure, index)) }
 	skeleton = Skeleton(modelPath)
@@ -218,21 +215,17 @@ func drawShadow(step RenderStep, shadows SunShadows, index Int32)
 	map.end()
 }
 
-# Into the picture, over the colors and the depth that are there, in a pass of its own. The pipe that began
-# the frame goes on first (`material.resume(step)`), since it keeps the depth.
-func drawLit(step RenderStep, light SceneLight, shadows SunShadows, transform Mat4)
+# Into the surfaces, over what is there, in a pass of its own: its vertices are not those of a ship.
+func drawSurface(step RenderStep, surfaces RenderTarget, transform Mat4)
 {
 	if !there { return }
+	step.begin(surfaces, false, false)
 	var pass = RenderPass(pipe, step)
-	light.pushTo(step, 0)
-	shadows.pushTo(step, 1)
-	shadows.bindTo(pass, 0)
 	draw(step, pass, transform)
 	pass.end()
 }
 
-# Into a map of the shadows, in a pass of `depthPipe`, and into the picture, in a pass of `pipe` with the
-# light and the shadows as uniforms 0 and 1 and the maps as texture 0 of the fragment stage.
+# Into a map of the shadows, in a pass of `depthPipe`, and into the surfaces, in a pass of `pipe`.
 func draw(step RenderStep, pass RenderPass, transform Mat4)
 {
 	var draw Draw

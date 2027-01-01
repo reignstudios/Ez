@@ -59,9 +59,8 @@ piece Far
 		me.impostor.finish(step)
 	}
 	
-	# Draws the far rocks, in the pass to the window. `rocks` holds their records from `first` on, and
-	# draw `level` of `draws` how many there are. The light and the shadows are uniform 0 and 1 of the
-	# fragment stage, and the shadow maps and the sky texture 2 and 3, as the pass has them for `Shaders.Ship`.
+	# Draws the far rocks, in the pass into the surfaces. `rocks` holds their records from `first` on, and
+	# draw `level` of `draws` how many there are.
 	# The pipe of the pass and its textures 0 and 1 are others afterwards.
 	func me.draw(step RenderStep, pass RenderPass, transform Mat4, camera Vec3, rocks Buffer, first UInt32, strength Num, draws IndirectDraw)
 	{
@@ -78,13 +77,13 @@ piece Far
 	}
 }
 
-# For the window and its depth. Both sides of a square are drawn, and where the picture has no rock the
+# For a target of surfaces (`RenderTarget.surfaces`). Both sides of a square are drawn, and where the picture has no rock the
 # shader draws nothing.
 func createPipeline() out GraphicsPipeline
 {
 	var shaders = MeshShader(Game.Shaders.FarRock)
-	var target = SDL.GPUColorTargetDescription(SDL.getGPUSwapchainTextureFormat(Rain.context.device, Rain.context.window))
-	var targets = SDL.GPUGraphicsPipelineTargetInfo(1, target, depthFormatOf3D(), true)
+	var target = surfaceTargets()
+	var targets = SDL.GPUGraphicsPipelineTargetInfo(4, target.items, depthFormatOf3D(), true)
 	var raster = SDL.GPURasterizerState(SDL.GPUFillMode.fill, SDL.GPUCullMode.none)
 	var depth = SDL.GPUDepthStencilState(SDL.GPUCompareOp.less, true, true, false)
 	var info = SDL.GPUGraphicsPipelineCreateInfo(shaders.vertexShader.gpuShader, shaders.fragmentShader.gpuShader, raster, depth, targets)

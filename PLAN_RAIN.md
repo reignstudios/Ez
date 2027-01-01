@@ -255,7 +255,11 @@ Philip agreed to the layout of 5 the same day (a thumbs up on the proposal).
 
 6. **The lighting pass in Rain, done 2027-01-01** (`Graphics-Surfaces.z`): the uniform `SurfaceView` (made from the matrices of the camera, `setContact`, `pushTo`), and for a shader `screenTriangle`, `surfaceAt`, `surfaceDistance`, `surfacePlace` and `contactReaching(view, depths, toSun, world, normal, speck)`. The example uses them, and its still is the same pixel for pixel.
 
-Next, in this order unless Philip says otherwise: the game: the shaders of the rocks, ships, crates, impostors and the dummy write surfaces, and one pass lights them. Then I with the grid, L, J.
+7. **The game is deferred, done 2027-01-01.** `Shaders.Ship`, `FarRock` and the dummy's `Figure` give back a `SurfaceWritten` (`litSurface`, `glowingSurface` in Rain) and are drawn into `surfaces` (`Material(shader, target)`, `surfaceTargets()` for a pipeline of one's own); what was unlit (lasers, outlines) is a glow that stands alone, and what glowed (gems, flashes, marks) a glow that the fog takes. `Shaders.Lit` then lights every pixel of the window from one triangle: the sun, its maps, contact shadows (`Game -nocontact` without; reach 1.2, 12 steps, thickness 2), the glow, and the fog into the sky. It writes the depth of each pixel, so the sky, the dust and the menu are drawn after it as before. The dummy is one more pass into the surfaces, and the trap of the depth that a pipe keeps is gone. A contact shadow now fades with how far off the thing is that throws it, in place of an edge, and the game walks it the same for every pixel (no specks): the relief of a near rock gets small shadows in its cracks from it, which is what K left open. Checked by stills of `-play`, `-rock` and `-play -shoot`; nothing was seen in motion.
+
+Differences to before, known: a shadow of the maps is asked with the normal of the normal map, not the one of the triangle; a far rock is lit at the depth of its square, not of a ball round it; roughness, metal and speed are written and not read.
+
+Next: what the speed is for (H, and smoothing over time, which the contact shadows and the dither want), I with the grid of lights, L, J.
 
 ## Order
 

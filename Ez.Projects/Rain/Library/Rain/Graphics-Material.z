@@ -20,6 +20,15 @@ object Material
 		me.pipe = RenderPipe(shader)
 	}
 	
+	# A material that is drawn into a target in place of the window: `Material(Shaders.Ship, surfaces)`,
+	# begun with `begin(step, target, ...)`.
+	init(shader Ez.GPU.Shader, target RenderTarget)
+	{
+		me.textures = List<SDL.GPUTexture*>()
+		me.sampler = Sampler() !? { fault Problem("Could not make the sampler of a material: `SDL.getError()`") }
+		me.pipe = RenderPipe(shader, target)
+	}
+	
 	# The next texture of the fragment stage, in the order the shader declares them.
 	func me.add(texture Texture) { me.textures.add(texture.gpu) }
 	
@@ -32,6 +41,18 @@ object Material
 	func me.begin(step RenderStep, clearColor Bool, clearDepth Bool) out RenderPass
 	{
 		step.begin(me.pipe, clearColor, clearDepth)
+		return me.bound(step)
+	}
+	
+	# The same into the target the material was made for.
+	func me.begin(step RenderStep, target RenderTarget, clearColor Bool, clearDepth Bool) out RenderPass
+	{
+		step.begin(target, clearColor, clearDepth)
+		return me.bound(step)
+	}
+	
+	func me.bound(step RenderStep) out RenderPass
+	{
 		out pass = RenderPass(me.pipe, step)
 		
 		var binding SDL.GPUTextureSamplerBinding

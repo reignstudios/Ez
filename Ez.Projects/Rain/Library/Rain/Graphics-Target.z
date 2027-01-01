@@ -181,3 +181,15 @@ func surfaceFormat(slot UInt32) SDL.GPUTextureFormat
 	if slot == 3 { return SDL.GPUTextureFormat.r16g16_float }
 	return SDL.GPUTextureFormat.r16g16b16a16_float
 }
+
+# The four textures of a target of surfaces as a pipeline is told of them: for a program that makes a
+# pipeline of its own for one (`SDL.GPUGraphicsPipelineTargetInfo(4, targets.items, depthFormatOf3D(), true)`).
+func surfaceTargets() out Block<SDL.GPUColorTargetDescription>
+{
+	out targets = Block<SDL.GPUColorTargetDescription>(4)
+	targets.items[0] = SDL.GPUColorTargetDescription(surfaceFormat(0))
+	targets.items[1] = SDL.GPUColorTargetDescription(surfaceFormat(1))
+	targets.items[2] = SDL.GPUColorTargetDescription(surfaceFormat(2))
+	targets.items[3] = SDL.GPUColorTargetDescription(surfaceFormat(3))
+	return targets
+}

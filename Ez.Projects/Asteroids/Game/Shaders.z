@@ -78,14 +78,11 @@ module Ship Ez.GPU.Shader
 	# screen, as a part of the distance, under which a rock has none: the relief grows in from there.
 	# `w` is how many times the textures lie over the model, each way, for a rock of size 1.
 	var mesh MeshUniforms
-	var light Rain.Graphics.SceneLight              # Uniform 0 of the fragment stage: the sun and the fog.
-	var sun Rain.Graphics.SunShadowUniforms         # Uniform 1: the shadows of the sun.
+	var light Rain.Graphics.SceneLight              # Uniform 0 of the fragment stage: where the camera is.
 	var instances Ez.GPU.Buffer<Instance>
 	var albedo Ez.GPU.Texture2D
 	var normalMap Ez.GPU.Texture2D
-	var shadowMap Ez.GPU.Texture2D                  # Texture 2: the shadow maps of the sun.
-	var sky Ez.GPU.TextureCube                      # Texture 3: what is far away fades into it.
-	var heights Ez.GPU.Texture2D                    # Texture 4: how high the surface of a rock is, from 0 (deep) to 1.
+	var heights Ez.GPU.Texture2D                    # Texture 2: how high the surface of a rock is, from 0 (deep) to 1.
 
 	# Turns `v` about x, then y, then z, by the angles of `by`.
 	func turn(v Vec3, by Vec3) Vec3
@@ -236,17 +233,17 @@ module Ship Ez.GPU.Shader
 	def textureOfModel Num = 0.18       # How much of its texture the rock model has to a unit of its surface.
 	def reliefCoarse Num = 0.2          # Pixels of the height map to a pixel of the screen, for a rock of size 1 at a distance of 1.
 
-	func frag(surface Surface) Vec4
+	# Draws into a target of surfaces: what the surface is, with no light. `Lit` lights it afterwards.
+	func frag(surface Surface) Rain.Graphics.SurfaceWritten
 	{
-		if surface.mode == 3 { return surface.color }
+		# Unlit: its own color, whatever the light and the fog.
+		if surface.mode == 3 { return Rain.Graphics.glowingSurface(surface.color.xyz, 1.0) }
+		
+		# One thing that glows: its own color, and taken by the fog.
+		if surface.mode == 4 { return Rain.Graphics.glowingSurface(surface.color.xyz, 0.0) }
 
 		var normal = unit(surface.normal)
 		var base = surface.color.xyz
-		var world = surface.world
-		
-		# The shadow falls on the surface itself, not on what the normal map makes of it.
-		var reaching = 1.0
-		if surface.mode != 4 { reaching = Rain.Graphics.sunReaching(sun, shadowMap, surface.world, normal) }
 
 		if surface.mode == 1
 		{
@@ -274,7 +271,6 @@ module Ship Ez.GPU.Shader
 					# The pixel is as deep as that point, so that what meets the rock meets its surface.
 					var further = Rain.Graphics.reliefFurther(along, seen, surface.relief.y)
 					Ez.GPU.writeDepth(Rain.Graphics.reliefDepth(surface.clip, further, distance))
-					world = surface.world - toCamera * further
 				}
 
 				var mapped = normalMap.sample(uv).xyz * 2.0 - 1.0
@@ -283,10 +279,52 @@ module Ship Ez.GPU.Shader
 			base = albedo.sample(uv).xyz * surface.color.xyz
 		}
 
-		# Rain works out the light and the fog, the same for every shader.
-		var shaded = Rain.Graphics.sunLit(light, base, normal, reaching)
-		if surface.mode == 4 { shaded = base }
-		return Vec4(Rain.Graphics.foggedToSky(light, sky, shaded, world), surface.color.w)
+		return Rain.Graphics.litSurface(base, normal, 0.8, 0.0)
+	}
+}
+
+# Lights what was drawn into the surfaces, for every pixel of the window: one triangle over it. The sun, its
+# shadows from the maps and from what touches (contact shadows), what glows, and the fog into the sky.
+# It gives each pixel the depth of its surface, so that what is drawn afterwards is hidden by it.
+module Lit Ez.GPU.Shader
+{
+	struct Seen { var me.position Vec4 }
+	
+	var light Rain.Graphics.SceneLight              # Uniform 0 of the fragment stage: the sun and the fog.
+	var sun Rain.Graphics.SunShadowUniforms         # Uniform 1: the shadows of the sun.
+	var view Rain.Graphics.SurfaceView              # Uniform 2: how the camera looks.
+	var colors Ez.GPU.Texture2D                     # Textures 0 to 3: the surfaces.
+	var shapes Ez.GPU.Texture2D
+	var glows Ez.GPU.Texture2D
+	var depths Ez.GPU.Texture2D
+	var shadowMap Ez.GPU.Texture2D                  # Texture 4: the shadow maps of the sun.
+	var sky Ez.GPU.TextureCube                      # Texture 5: what is far away fades into it.
+	
+	func vert(index Ez.GPU.VertexIndex) Seen
+	{
+		var seen Seen
+		seen.position = Rain.Graphics.screenTriangle(index.vertex)
+		return seen
+	}
+	
+	func frag(seen Seen) Vec4
+	{
+		var at = Rain.Graphics.surfaceAt(view)
+		var depth = depths.sampleLevel(at, 0.0).x
+		if depth >= 1.0 { Ez.GPU.discard() }        # Nothing is there: the sky is drawn afterwards.
+		Ez.GPU.writeDepth(depth)
+		
+		var glow = glows.sampleLevel(at, 0.0)
+		if glow.w > 0.5 { return Vec4(glow.xyz, 1.0) }
+		
+		var world = Rain.Graphics.surfacePlace(view, at, depth)
+		var normal = Rain.Graphics.unpackNormal(shapes.sampleLevel(at, 0.0).xy)
+		var base = colors.sampleLevel(at, 0.0).xyz
+		
+		var reaching = Rain.Graphics.sunReaching(sun, shadowMap, world, normal)
+		if reaching > 0.0 { reaching = reaching * Rain.Graphics.contactReaching(view, depths, light.toSun.xyz, world, normal, 0.5) }
+		var shaded = Rain.Graphics.sunLit(light, base, normal, reaching) + glow.xyz
+		return Vec4(Rain.Graphics.foggedToSky(light, sky, shaded, world), 1.0)
 	}
 }
 
@@ -355,13 +393,9 @@ module FarRock Ez.GPU.Shader
 	}
 
 	var view FarRocks.View
-	var light Rain.Graphics.SceneLight              # Uniform 0 of the fragment stage, as in `Ship`,
-	var sun Rain.Graphics.SunShadowUniforms         # and uniform 1.
 	var instances Ez.GPU.Buffer<Instance>
 	var colors Ez.GPU.Texture2D                     # Texture 0 and 1: the atlas.
 	var normals Ez.GPU.Texture2D
-	var shadowMap Ez.GPU.Texture2D                  # Texture 2 and 3, as in `Ship`.
-	var sky Ez.GPU.TextureCube
 
 	func vert(index Ez.GPU.VertexIndex) Surface
 	{
@@ -408,7 +442,8 @@ module FarRock Ez.GPU.Shader
 		return surface
 	}
 
-	func frag(surface Surface) Vec4
+	# Into a target of surfaces, as `Ship`.
+	func frag(surface Surface) Rain.Graphics.SurfaceWritten
 	{
 		# `w` is how much of the pixel the rock covers, and the color is read as that much of itself.
 		var color = colors.sample(surface.uv)
@@ -419,14 +454,8 @@ module FarRock Ez.GPU.Shader
 		var normal = Ship.unit(surface.axisX * own.x + surface.axisY * own.y + surface.axisZ * own.z)
 		var base = color.xyz * (1.0 / color.w) * surface.color.xyz
 
-		# The square goes through the middle of the rock, where the rock itself shades it. The light is
-		# asked about a point on a ball as large as the model instead: about where the rock's surface is.
-		var lift = (surface.toward.w * surface.toward.w - surface.offset.dot()).max(0.0).sqrt()
-		var world = surface.world + surface.toward.xyz * lift
-
-		var reaching = Rain.Graphics.sunReaching(sun, shadowMap, world, normal)
-		var shaded = Rain.Graphics.sunLit(light, base, normal, reaching)
-		return Vec4(Rain.Graphics.foggedToSky(light, sky, shaded, world), 1.0)
+		# The square goes through the middle of the rock, and that is the depth the light is worked out at.
+		return Rain.Graphics.litSurface(base, normal, 0.8, 0.0)
 	}
 }
 
