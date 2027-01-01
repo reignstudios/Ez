@@ -1,0 +1,273 @@
+using Ez.Math
+
+# An impostor surface: a tile of ground, with all that stands on it, drawn once from every side above it
+# into an atlas of small pictures, so that far away a flat surface with the fitting pictures stands in for
+# the tiles laid side by side (after the ImposterSurfaces of Philip's JetLeague).
+#
+# An `Impostor` is a picture of one thing, turned to the camera. This is a picture of ground that goes on:
+# the surface stays where it lies, and each of its pixels asks from where it is seen, finds the three
+# views nearest to that, and reads in each the place of the tile it lies on. A view has no perspective,
+# so the tiles of a view are all alike, and one picture of the tile among its neighbors is enough for a
+# ground of any size.
+#
+#	var far = ImpostorSurface(16, 128, Vec2(2, 2), 0.7, 0.1)   # 16 by 16 views of 128 pixels, of tiles 2 by 2 and 0.7 tall.
+#	var bakePipe = RenderPipe(Shaders.TileBake, far.colors)
+#
+#	if !far.baked {                                     # Once, in a frame, before the pass to the window.
+#		for what = UInt32.countTo(2) {                  # The colors, then the shapes.
+#			var pass = far.begin(step, bakePipe, what == 1)
+#			for view = UInt32.countTo(far.count()) {
+#				far.aim(pass, view)
+#				for z = far.firstTile() .. far.lastTile(), and x the same {
+#					if far.shows(view, x, z) { ... }    # The tile, moved by `far.tilePlace(x, z)`, drawn with
+#				}                                       # `far.view(view)`. The shader writes the color with 1
+#			}                                           # in `w`, or the normal as `normal * 0.5 + 0.5` with the
+#			pass.end()                                  # height in `w`, from 0 on the ground to 1 at `tall`.
+#		}
+#		far.finish(step)
+#	}
+#	...
+#	far.bindTo(pass, 0)                                 # The colors as texture 0 and the shapes as texture 1.
+#
+# The tile lies on the plane y = 0 with its middle at the origin, and repeats every `spacing` along x and z.
+# The views are half of an octahedron folded flat (`surfaceWay`): the middle of the atlas is seen from
+# straight above and its rim from low over the ground, and a view stands at a corner of the cells, so the
+# first and the last of a row are both views and a way between four views is blended from three of them.
+# No view is lower than `lowest`: from level with the ground a picture would have to show tiles without end.
+#
+# A fragment stage asks, with `way` the way from the pixel to the camera, one long, in the space of the
+# tile (for ground that lies level that is the world), and `ground` the pixel's place on the plane:
+#
+#	way = surfaceLifted(way, far.y)                                 # Not lower than the lowest view.
+#	var tile = surfaceTile(ground, spacing)                         # The place in the tile it lies on.
+#	var grid = surfaceGrid(way, views)
+#	var first = Vec2(grid.x.floor(), grid.y.floor())
+#	var counts = surfaceWeights(grid - first)                       # x, y, z: how much each of the three counts.
+#	var atA = surfaceAt(shapes, first, tile, way, size, far)
+#	var atB = surfaceAt(shapes, surfaceSecond(first, counts, views), tile, way, size, far)
+#	var atC = surfaceAt(shapes, surfaceThird(first, views), tile, way, size, far)
+#	var color = colors.sampleLevel(atA, 0.0) * counts.x + colors.sampleLevel(atB, 0.0) * counts.y + colors.sampleLevel(atC, 0.0) * counts.z
+#
+# `size` is `Vec4(spacing.x, spacing.y, window, tall)` and `far` is `Vec4(views, lowest, parallax, cell)`,
+# which `ImpostorSurface.size()` and `ImpostorSurface.far(parallax)` give.
+
+# --- For a shader, and for the program ---
+
+# A way that is not lower over the ground than `lowest`, one long.
+func surfaceLifted(way Vec3, lowest Num) Vec3
+{
+	var lifted = way
+	if lifted.y < lowest { lifted.y = lowest }
+	return lifted * (1.0 / lifted.length())
+}
+
+# The way a place of the atlas stands for, each of `at` from 0 to 1: the middle is up (+y) and the rim is
+# level, lifted to `lowest`. One long.
+func surfaceWay(at Vec2, lowest Num) Vec3
+{
+	var x = at.x - at.y
+	var z = at.x + at.y - 1.0
+	var y = (1.0 - x.abs() - z.abs()).max(0.0)
+	var way = Vec3(x, y, z)
+	return surfaceLifted(way * (1.0 / way.length().max(0.000001)), lowest)
+}
+
+# The other way round: the place of the atlas that stands for a way that points up, of any length.
+func surfacePlace(way Vec3) Vec2
+{
+	var sum = (way.x.abs() + way.y.abs() + way.z.abs()).max(0.000001)
+	var x = way.x / sum
+	var z = way.z / sum
+	return Vec2(((x + z) * 0.5 + 0.5).clamp(0.0, 1.0), ((z - x) * 0.5 + 0.5).clamp(0.0, 1.0))
+}
+
+# Where a way lies among the views, in cells: the whole part of each number is a view, and the rest is
+# how far it is to the next. `views` is how many views the atlas has along a side.
+func surfaceGrid(way Vec3, views Num) Vec2
+{
+	return surfacePlace(way) * (views - 1.0)
+}
+
+# How much each of three views counts for a way that lies `part` of a cell from the first of them, in x,
+# y and z: the first, the one beside it and the one across. `w` is 1 when the one beside it is the next
+# along x, and 0 when it is the next along y.
+func surfaceWeights(part Vec2) Vec4
+{
+	var beside = 0.0
+	if part.x > part.y { beside = 1.0 }
+	return Vec4((1.0 - part.x).min(1.0 - part.y), (part.x - part.y).abs(), part.x.min(part.y), beside)
+}
+
+# The second and the third of the three views of a way whose first is `first`.
+func surfaceSecond(first Vec2, weights Vec4, views Num) Vec2
+{
+	var second = first + Vec2(weights.w, 1.0 - weights.w)
+	return Vec2(second.x.min(views - 1.0), second.y.min(views - 1.0))
+}
+
+func surfaceThird(first Vec2, views Num) Vec2
+{
+	return Vec2((first.x + 1.0).min(views - 1.0), (first.y + 1.0).min(views - 1.0))
+}
+
+# The place in the tile a place on the ground lies on, from the middle of the tile.
+func surfaceTile(ground Vec2, spacing Vec2) Vec2
+{
+	var x = ground.x + spacing.x * 0.5
+	var z = ground.y + spacing.y * 0.5
+	return Vec2(x - (x / spacing.x).floor() * spacing.x - spacing.x * 0.5, z - (z / spacing.y).floor() * spacing.y - spacing.y * 0.5)
+}
+
+# A place of a picture, kept `edge` from its rim, so that it is not read blended with the picture beside it.
+func surfaceKept(at Vec2, edge Num) Vec2
+{
+	return Vec2(at.x.clamp(edge, 1.0 - edge), at.y.clamp(edge, 1.0 - edge))
+}
+
+# Where the atlas is read for the view of a cell. `tile` is `surfaceTile` of the pixel and `way` the way
+# to the camera. The picture of a view is right for a camera that stands where the view stood. The camera
+# stands a little beside it, and so what is tall is seen a little to the side of where the picture has
+# it: the place is moved by the height the picture holds there, as far as that height is seen aside from
+# where the camera is. That is what makes three flat pictures stand up as one, and `far.z` is how much
+# of it is done, from 0 to 1.
+func surfaceAt(shapes Ez.GPU.Texture2D, cell Vec2, tile Vec2, way Vec3, size Vec4, far Vec4) Vec2
+{
+	var views = far.x
+	var seen = surfaceWay(cell * (1.0 / (views - 1.0)), far.y)
+	var right = impostorRight(seen)
+	var up = seen.cross(right)
+	var at = Vec2(0.5 + (tile.x * right.x + tile.y * right.z) / size.z, 0.5 - (tile.x * up.x + tile.y * up.z) / size.z)
+	
+	var edge = 0.5 / far.w
+	if far.z > 0.0 {
+		var height = shapes.sampleLevel((cell + surfaceKept(at, edge)) * (1.0 / views), 0.0).w * size.w
+		var along = height / way.y.max(0.05) * far.z / size.z
+		at = at + Vec2(way.dot(right), -way.dot(up)) * along
+	}
+	return (cell + surfaceKept(at, edge)) * (1.0 / views)
+}
+
+# A number from 0 to 1 for a pixel of the screen, unlike that of the pixels round it: what a surface and
+# the tiles it stands in for are faded into each other with, one keeping the pixels above a part and the
+# other those below.
+func surfaceSpeck(pixel Vec2) Num
+{
+	# The pixel is worked out by each shader from where its triangle is on the screen, which is a little off
+	# for a large triangle: the whole pixel is taken, so that two shaders get the same number for it.
+	var first = (pixel.x.floor() + 0.5) * 0.067110 + (pixel.y.floor() + 0.5) * 0.005837
+	var second = (first - first.floor()) * 52.98292
+	return second - second.floor()
+}
+
+# --- For the program ---
+
+object ImpostorSurface @needs(Context)
+{
+	var me.colors RenderTarget          # The color of the tiles in each view, with 1 in `w` where a tile is.
+	var me.shapes RenderTarget          # The way they face, as `normal * 0.5 + 0.5`, and how high they stand in `w`.
+	var me.sampler Sampler
+	var me.views UInt32                 # Along a side of the atlas.
+	var me.cell UInt32                  # The pixels of a view, along a side.
+	var me.spacing Vec2                 # How wide a tile is along x and z.
+	var me.tall Num                     # How high the tile stands at its highest.
+	var me.lowest Num                   # `y` of the lowest way a view is seen from, one long.
+	var me.window Num                   # How wide a view is: across the tile from corner to corner, so the tile
+	                                    # is whole in it from every side.
+	var me.baked Bool                   # Whether `finish` was called: the atlas is drawn.
+	
+	init(views UInt32, cell UInt32, spacing Vec2, tall Num, lowest Num)
+	{
+		me.views = views
+		me.cell = cell
+		me.spacing = spacing
+		me.tall = tall
+		me.lowest = lowest
+		me.window = spacing.length()
+		me.baked = false
+		me.colors = RenderTarget(views * cell, views * cell)
+		me.shapes = RenderTarget(views * cell, views * cell)
+		me.sampler = Sampler(Sampler.Filter.linear, Sampler.Edge.clamp) !? { fault Problem("Could not make the sampler of an impostor surface: `SDL.getError()`") }
+	}
+	
+	# How many views there are.
+	func me.count() UInt32 { return me.views * me.views }
+	
+	# What a shader asks as `size` and as `far`.
+	func me.size() Vec4 { return Vec4(me.spacing.x, me.spacing.y, me.window, me.tall) }
+	func me.far(parallax Num) Vec4 { return Vec4(Num::me.views, me.lowest, parallax, Num::me.cell) }
+	
+	# The way view `index` is seen from.
+	func me.way(index UInt32) Vec3
+	{
+		var last = Num::me.views - 1.0
+		return surfaceWay(Vec2(Num::(index % me.views) / last, Num::(index / me.views) / last), me.lowest)
+	}
+	
+	# How far the tiles of a view lie from the middle at most: what is seen low over the ground is long.
+	func me.reach() Num { return me.window * (0.5 / me.lowest + 1.0) + me.tall / me.lowest }
+	
+	# What takes a point of the tiles to the picture of view `index`: all of the transform they are
+	# drawn with into the atlas.
+	func me.view(index UInt32) Mat4
+	{
+		var way = me.way(index)
+		var right = impostorRight(way)
+		var up = way.cross(right)
+		var wide = 2.0 / me.window
+		var deep = -0.5 / (me.reach() * 1.5)
+		return Mat4(
+			Vec4(right.x * wide, up.x * wide, way.x * deep, 0),
+			Vec4(right.y * wide, up.y * wide, way.y * deep, 0),
+			Vec4(right.z * wide, up.z * wide, way.z * deep, 0),
+			Vec4(0, 0, 0.5, 1))
+	}
+	
+	# The tiles of a view are asked from `firstTile()` to `lastTile()` along x and along z: tile 0 lies at the middle.
+	func me.lastTile() Int32 { return Int32::(me.reach() / me.spacing.x.min(me.spacing.y)) + 1 }
+	func me.firstTile() Int32 { return -me.lastTile() }
+	
+	# Where tile `x`, `z` lies.
+	func me.tilePlace(x Int32, z Int32) Vec3 { return Vec3(Num::x * me.spacing.x, 0, Num::z * me.spacing.y) }
+	
+	# Whether any of tile `x`, `z` is in the picture of view `index`.
+	func me.shows(index UInt32, x Int32, z Int32) Bool
+	{
+		var way = me.way(index)
+		var right = impostorRight(way)
+		var up = way.cross(right)
+		var place = me.tilePlace(x, z) + Vec3(0, me.tall * 0.5, 0)
+		var round = (me.window + me.tall) * 0.5
+		return place.dot(right).abs() < me.window * 0.5 + round and place.dot(up).abs() < me.window * 0.5 + round
+	}
+	
+	# Begins the pass that draws every view of the colors, or of the shapes, with a pipe that was made
+	# for `colors`. The caller aims at each view, draws its tiles, and ends the pass.
+	func me.begin(step RenderStep, pipe RenderPipe, shapes Bool) out RenderPass
+	{
+		if shapes { step.begin(me.shapes, true, true) }
+		else { step.begin(me.colors, true, true) }
+		out pass = RenderPass(pipe, step)
+		return pass
+	}
+	
+	# What is drawn next in the pass goes to the cell of view `index`.
+	func me.aim(pass RenderPass, index UInt32)
+	{
+		var x = (index % me.views) * me.cell
+		var y = (index / me.views) * me.cell
+		var viewport = SDL.GPUViewport(x, y, me.cell, me.cell)
+		var scissor = SDL.Rect(C.Int::x, C.Int::y, C.Int::me.cell, C.Int::me.cell)
+		SDL.setGPUViewport(pass.renderPass, viewport)
+		SDL.setGPUScissor(pass.renderPass, scissor)
+	}
+	
+	# After both passes.
+	func me.finish(step RenderStep) { me.baked = true }
+	
+	# The colors as texture `slot` of the fragment stage of a pass, and the shapes as the next.
+	func me.bindTo(pass RenderPass, slot UInt32)
+	{
+		me.colors.bindColorTo(pass, slot, me.sampler)
+		me.shapes.bindColorTo(pass, slot + 1, me.sampler)
+	}
+}

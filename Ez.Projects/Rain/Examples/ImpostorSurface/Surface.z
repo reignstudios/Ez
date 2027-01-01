@@ -1,0 +1,488 @@
+using Rain
+using Rain.Graphics
+using Ez.Math
+
+# An impostor surface: a field of grass without end that is, past the first steps from the camera, one flat
+# square ('Graphics-ImpostorSurface.z', after the ImposterSurfaces of Philip's JetLeague).
+#
+# A tile of grass is made here, 2 by 2: a patch of ground, blades, and a few tall stalks. In its first frame
+# the program draws the tile among its neighbors from 16 by 16 sides into an atlas. Near the camera the
+# tiles themselves are drawn, side by side. Further out one square on the ground is drawn, each pixel of
+# which reads the atlas as the tile would be seen from where the camera is. Between the two, the pixels
+# of one give way to the pixels of the other.
+#
+# - The camera flies by itself. Left and right turn it, up and down change how high it flies.
+# - 1 shows both, 2 the surface alone, 3 the tiles alone. P turns off what makes the pictures stand up.
+# - C colors the surface by the view it reads, and N by the way it faces.
+#
+# What it is made with is given to the program, each as a word and a number: `Surface -views 12 -cell 96`.
+#
+#	-views 16       How many views the atlas has along a side.
+#	-cell 128       How many pixels a view is wide.
+#	-low 0.1        How low the lowest view is: `y` of the way it is seen from.
+#	-blades 700     How many blades a tile has.
+#	-near 10        Where the tiles begin to give way to the surface,
+#	-far 22         and where there are none left.
+#	-speed 3        How fast the camera flies.
+#	-height 2.5     How high it begins.
+#	-show 0         What is shown at first: 0 both, 1 the surface alone, 2 the tiles alone.
+#	-color 0        1 colors the surface by its views, 2 by the way it faces.
+#	-flat 0         1 begins without what makes the pictures stand up.
+
+# --- Shaders --- #
+
+# A vertex of the tile. `color.w` is not used.
+struct TileVertex { var me.position Vec3  var me.normal Vec3  var me.color Vec4 }
+
+# What all three shaders are drawn with: uniform 0 of both stages.
+struct Draw
+{
+	var me.transform Mat4       # The world to the screen, or the tiles to the picture of a view.
+	var me.place Vec4           # Where the tile lies. `w`: 1 writes the shapes into the atlas, 0 the colors.
+	var me.camera Vec4          # Where the camera is. `w`: what is shown (0 as it is, 1 the views, 2 the normals).
+	var me.fade Vec4            # `x`, `y`: where the tiles give way to the surface, from and to. `z`, `w`: the size of the window.
+	var me.size Vec4            # What `ImpostorSurface.size()` gives,
+	var me.far Vec4             # and `ImpostorSurface.far(parallax)`.
+}
+
+# How far a pixel is on the way from tiles to surface, from 0 to 1, and its speck.
+func fadePart(world Vec3, draw Draw) Num
+{
+	var distance = (world - draw.camera.xyz).length()
+	return ((distance - draw.fade.x) / (draw.fade.y - draw.fade.x).max(0.001)).clamp(0.0, 1.0)
+}
+
+func speckOf(clip Vec4, draw Draw) Num
+{
+	var w = clip.w.max(0.0001)
+	return surfaceSpeck(Vec2((clip.x / w * 0.5 + 0.5) * draw.fade.z, (clip.y / w * 0.5 + 0.5) * draw.fade.w))
+}
+
+# The tile into the atlas.
+module TileBake Ez.GPU.Shader
+{
+	struct Surface { var me.position Vec4  var me.normal Vec3  var me.color Vec4  var me.height Num }
+	
+	var draw Draw
+	
+	func vert(vertex TileVertex) Surface
+	{
+		var surface Surface
+		surface.position = draw.transform.transform(Vec4(vertex.position + draw.place.xyz, 1.0))
+		surface.normal = vertex.normal
+		surface.color = Vec4(vertex.color.xyz, draw.place.w)
+		surface.height = (vertex.position.y / draw.size.w).clamp(0.0, 1.0)
+		return surface
+	}
+	
+	func frag(surface Surface) Vec4
+	{
+		if surface.color.w < 0.5 { return Vec4(surface.color.xyz, 1.0) }
+		var normal = surface.normal * (1.0 / surface.normal.length().max(0.0001))
+		return Vec4(normal * 0.5 + 0.5, surface.height)
+	}
+}
+
+# The tile itself, near the camera.
+module Tile Ez.GPU.Shader
+{
+	struct Surface { var me.position Vec4  var me.world Vec3  var me.normal Vec3  var me.color Vec4  var me.clip Vec4 }
+	
+	var draw Draw
+	var light SceneLight            # Uniform 1 of the fragment stage.
+	
+	func vert(vertex TileVertex) Surface
+	{
+		var surface Surface
+		surface.world = vertex.position + draw.place.xyz
+		surface.position = draw.transform.transform(Vec4(surface.world, 1.0))
+		surface.clip = surface.position
+		surface.normal = vertex.normal
+		surface.color = vertex.color
+		return surface
+	}
+	
+	func frag(surface Surface) Vec4
+	{
+		if fadePart(surface.world, draw) > speckOf(surface.clip, draw) { Ez.GPU.discard() }
+		var normal = surface.normal * (1.0 / surface.normal.length().max(0.0001))
+		if draw.camera.w > 1.5 { return Vec4(normal * 0.5 + 0.5, 1.0) }
+		return Vec4(fogged(light, sunLit(light, surface.color.xyz, normal, 1.0), surface.world), 1.0)
+	}
+}
+
+# The surface that stands in for the tiles: one square on the ground.
+module Far Ez.GPU.Shader
+{
+	struct Vertex { var me.position Vec3 }
+	struct Surface { var me.position Vec4  var me.world Vec3  var me.clip Vec4 }
+	
+	var draw Draw
+	var light SceneLight            # Uniform 1 of the fragment stage.
+	var colors Ez.GPU.Texture2D     # Texture 0 and 1 of the fragment stage: the atlas.
+	var shapes Ez.GPU.Texture2D
+	
+	func vert(vertex Vertex) Surface
+	{
+		var surface Surface
+		surface.world = Vec3(vertex.position.x + draw.camera.x, 0.0, vertex.position.z + draw.camera.z)
+		surface.position = draw.transform.transform(Vec4(surface.world, 1.0))
+		surface.clip = surface.position
+		return surface
+	}
+	
+	func frag(surface Surface) Vec4
+	{
+		if fadePart(surface.world, draw) <= speckOf(surface.clip, draw) { Ez.GPU.discard() }
+		
+		var views = draw.far.x
+		var toCamera = draw.camera.xyz - surface.world
+		var way = surfaceLifted(toCamera * (1.0 / toCamera.length().max(0.0001)), draw.far.y)
+		var tile = surfaceTile(Vec2(surface.world.x, surface.world.z), Vec2(draw.size.x, draw.size.y))
+		
+		var grid = surfaceGrid(way, views)
+		var first = Vec2(grid.x.floor().min(views - 1.0), grid.y.floor().min(views - 1.0))
+		var counts = surfaceWeights(grid - first)
+		var atA = surfaceAt(shapes, first, tile, way, draw.size, draw.far)
+		var atB = surfaceAt(shapes, surfaceSecond(first, counts, views), tile, way, draw.size, draw.far)
+		var atC = surfaceAt(shapes, surfaceThird(first, views), tile, way, draw.size, draw.far)
+		
+		var color = colors.sampleLevel(atA, 0.0) * counts.x + colors.sampleLevel(atB, 0.0) * counts.y + colors.sampleLevel(atC, 0.0) * counts.z
+		var shape = shapes.sampleLevel(atA, 0.0) * counts.x + shapes.sampleLevel(atB, 0.0) * counts.y + shapes.sampleLevel(atC, 0.0) * counts.z
+		
+		# What is seen stands over the ground, so it is nearer than the square: the pixel gets the depth of
+		# the place on the way to the camera where that height is reached.
+		var nearer = surface.world + way * (shape.w * draw.size.w / way.y.max(0.05))
+		var seen = draw.transform.transform(Vec4(nearer, 1.0))
+		Ez.GPU.writeDepth((seen.z / seen.w.max(0.0001)).clamp(0.0, 1.0))
+		
+		var normal = shape.xyz * 2.0 - 1.0
+		normal = normal * (1.0 / normal.length().max(0.0001))
+		if draw.camera.w > 1.5 { return Vec4(normal * 0.5 + 0.5, 1.0) }
+		if draw.camera.w > 0.5 { return Vec4(first.x / (views - 1.0), first.y / (views - 1.0), counts.x, 1.0) }
+		return Vec4(fogged(light, sunLit(light, color.xyz, normal, 1.0), surface.world), 1.0)
+	}
+}
+
+# --- What it is made with --- #
+
+var views UInt32 = 16
+var cell UInt32 = 128
+var lowest Num = 0.1
+var blades Int32 = 700
+var fadeNear Num = 10
+var fadeFar Num = 22
+var speed Num = 3
+var startHeight Num = 2.5
+
+def tileWide Num = 2
+def tileTall Num = 0.7
+def reachFar Num = 400                  # How far the square of the surface reaches from the camera.
+def fogStart Num = 120
+def fogDepth Num = 260
+
+var tilePipe RenderPipe
+var farPipe RenderPipe
+var bakePipe RenderPipe
+var tileMesh Mesh3D
+var farMesh Mesh3D
+var surface ImpostorSurface
+ref camera Camera3D!
+
+var at Vec3                             # Where the camera is,
+var heading Num = 0.5                   # and which way it flies, as an angle round y.
+var shown Int32 = 0                     # 0 both, 1 the surface alone, 2 the tiles alone.
+var colored Num = 0                     # What `Draw.camera.w` is.
+var parallax Num = 1
+
+func skyColor() Vec3 { return Vec3(0.62, 0.74, 0.86) }
+
+# --- The tile --- #
+
+# A number from 0 to 1 that is the same for the same `seed`, and unlike that of the next.
+func chance(seed Num) Num
+{
+	var turned = (seed * 12.9898).sin() * 43758.55
+	return turned - turned.floor()
+}
+
+# A tile of grass as a mesh: ground from -1 to 1, and blades that stand on it. A blade is one triangle,
+# drawn from both sides, that leans a little. Its normal leans mostly up, so a field of them is lit softly.
+func grassTile(shader Ez.GPU.Shader, count Int32) out Mesh3D
+{
+	var vertexBlock = Block<TileVertex>(Count::(4 + count * 3))
+	var vertices TileVertex[] = vertexBlock.items
+	var indexBlock = Block<UInt16>(Count::(6 + count * 6))
+	var indices UInt16[] = indexBlock.items
+	var half = tileWide * 0.5
+	
+	var soil = Vec4(0.16, 0.2, 0.08, 1)
+	for corner = Int32.countTo(4) {
+		var vertex TileVertex
+		vertex.position = Vec3(-half + Num::(corner % 2) * tileWide, 0, -half + Num::(corner / 2) * tileWide)
+		vertex.normal = Vec3(0, 1, 0)
+		vertex.color = soil
+		vertices[corner] = vertex
+	}
+	indices[0] = 0
+	indices[1] = 2
+	indices[2] = 1
+	indices[3] = 1
+	indices[4] = 2
+	indices[5] = 3
+	
+	for blade = Int32.countTo(count) {
+		var seed = Num::blade * 7.31 + 1.7
+		var tall = 0.18 + chance(seed + 3) * 0.3
+		var wide = 0.035 + chance(seed + 4) * 0.03
+		var tip = Vec4(0.45 + chance(seed + 6) * 0.2, 0.72, 0.22, 1)
+		
+		# One blade in twenty is a tall stalk with a bright head.
+		if blade % 20 == 0 {
+			tall = tileTall * (0.75 + chance(seed + 8) * 0.25)
+			wide = 0.06
+			tip = Vec4(0.95, 0.85 - chance(seed + 9) * 0.5, 0.25 + chance(seed + 10) * 0.6, 1)
+		}
+		
+		# A blade may lean out of the tile: the pictures show the tile among its neighbors.
+		var room = half
+		var foot = Vec3((chance(seed) * 2 - 1) * room, 0, (chance(seed + 1) * 2 - 1) * room)
+		var turn = chance(seed + 2) * 6.283185
+		var side = Vec3(turn.cos(), 0, turn.sin()) * wide
+		var lean = Vec3(-turn.sin(), 0, turn.cos()) * ((chance(seed + 5) - 0.5) * 0.2)
+		var faces = Vec3(-turn.sin() * 0.45, 1, turn.cos() * 0.45)
+		
+		var first = 4 + blade * 3
+		var vertex TileVertex
+		vertex.normal = faces
+		vertex.color = Vec4(0.13, 0.3, 0.07, 1)
+		vertex.position = foot - side
+		vertices[first] = vertex
+		vertex.position = foot + side
+		vertices[first + 1] = vertex
+		vertex.color = tip
+		vertex.position = foot + lean + Vec3(0, tall, 0)
+		vertices[first + 2] = vertex
+		
+		var index = 6 + blade * 6
+		indices[index] = UInt16::first
+		indices[index + 1] = UInt16::(first + 1)
+		indices[index + 2] = UInt16::(first + 2)
+		indices[index + 3] = UInt16::first
+		indices[index + 4] = UInt16::(first + 2)
+		indices[index + 5] = UInt16::(first + 1)
+	}
+	return Mesh3D(shader, vertices, UInt32::(4 + count * 3), indices, UInt32::(6 + count * 6))
+}
+
+# One square on the ground, which the vertex stage keeps under the camera.
+func farSquare(shader Ez.GPU.Shader) out Mesh3D
+{
+	var vertexBlock = Block<Far.Vertex>(4)
+	var vertices Far.Vertex[] = vertexBlock.items
+	var indexBlock = Block<UInt16>(6)
+	var indices UInt16[] = indexBlock.items
+	for corner = Int32.countTo(4) {
+		var vertex Far.Vertex
+		vertex.position = Vec3(-reachFar + Num::(corner % 2) * reachFar * 2, 0, -reachFar + Num::(corner / 2) * reachFar * 2)
+		vertices[corner] = vertex
+	}
+	indices[0] = 0
+	indices[1] = 2
+	indices[2] = 1
+	indices[3] = 1
+	indices[4] = 2
+	indices[5] = 3
+	return Mesh3D(shader, vertices, 4, indices, 6)
+}
+
+# --- The program --- #
+
+init main()
+{
+	var arguments = Ez.OS.arguments()
+	var word = ""
+	for argument = arguments.each() {
+		var number = Num::C.Lib.atof(argument)
+		if word == "-views" { views = UInt32::number }
+		if word == "-cell" { cell = UInt32::number }
+		if word == "-low" { lowest = number }
+		if word == "-blades" { blades = Int32::number }
+		if word == "-near" { fadeNear = number }
+		if word == "-far" { fadeFar = number }
+		if word == "-speed" { speed = number }
+		if word == "-show" { shown = Int32::number }
+		if word == "-height" { startHeight = number }
+		if word == "-color" { colored = number }
+		if word == "-flat" { parallax = 1 - number }
+		word = argument
+	}
+	
+	Rain.open("Impostor surface", 1280, 720, 0)
+	at = Vec3(0, startHeight, 0)
+	surface = ImpostorSurface(views, cell, Vec2(tileWide, tileWide), tileTall, lowest)
+	tilePipe = RenderPipe(Tile)
+	farPipe = RenderPipe(Far)
+	bakePipe = RenderPipe(TileBake, surface.colors)
+	tileMesh = grassTile(Tile, blades)
+	farMesh = farSquare(Far)
+	
+	camera = Camera3D(0.3)
+	if !camera { return }
+	camera.setPlanes(0.1, 600)
+	run()
+}
+
+func run()
+{
+	var quit = Input.KeyBind("Quit")
+	quit.map(Input.Key.escape)
+	quit.map(Events.WindowEvent.quit)
+	var left = Input.KeyBind("Left")
+	left.map(Input.Key.left)
+	left.map(Input.Key.a)
+	var right = Input.KeyBind("Right")
+	right.map(Input.Key.right)
+	right.map(Input.Key.d)
+	var up = Input.KeyBind("Up")
+	up.map(Input.Key.up)
+	up.map(Input.Key.w)
+	var down = Input.KeyBind("Down")
+	down.map(Input.Key.down)
+	down.map(Input.Key.s)
+	var both = Input.KeyBind("Both")
+	both.map(Input.Key.num1)
+	var farAlone = Input.KeyBind("Surface")
+	farAlone.map(Input.Key.num2)
+	var tilesAlone = Input.KeyBind("Tiles")
+	tilesAlone.map(Input.Key.num3)
+	var flat = Input.KeyBind("Parallax")
+	flat.map(Input.Key.p)
+	var byView = Input.KeyBind("Views")
+	byView.map(Input.Key.c)
+	var byNormal = Input.KeyBind("Normals")
+	byNormal.map(Input.Key.n)
+	
+	var previous = SDL.getTicks()
+	for {
+		Events.update()
+		if quit.justPressed() { return }
+		if both.justPressed() { shown = 0 }
+		if farAlone.justPressed() { shown = 1 }
+		if tilesAlone.justPressed() { shown = 2 }
+		if flat.justPressed() { parallax = 1 - parallax }
+		if byView.justPressed() { if colored == 1 { colored = 0 } else { colored = 1 } }
+		if byNormal.justPressed() { if colored == 2 { colored = 0 } else { colored = 2 } }
+		
+		var ticks = SDL.getTicks()
+		var dt = Num::(ticks - previous) / 1000.0
+		previous = ticks
+		
+		if left.isPressed() { heading -= dt * 0.8 }
+		if right.isPressed() { heading += dt * 0.8 }
+		if up.isPressed() { at.y += dt * 3 }
+		if down.isPressed() { at.y = (at.y - dt * 3).max(0.9) }
+		
+		var way = Vec3(heading.cos(), 0, heading.sin())
+		at = at + way * (speed * dt)
+		if !camera { return }
+		camera.lookFrom(at, at + way * 10 - Vec3(0, at.y * 0.8, 0))
+		
+		render()
+	}
+}
+
+# The tile among its neighbors from every side, into the atlas: the colors, then the shapes.
+func bake(step RenderStep)
+{
+	var draw Draw
+	draw.size = surface.size()
+	for what = UInt32.countTo(2) {
+		var pass = surface.begin(step, bakePipe, what == 1)
+		tileMesh.bindTo(pass)
+		for view = UInt32.countTo(surface.count()) {
+			surface.aim(pass, view)
+			draw.transform = surface.view(view)
+			var z = surface.firstTile()
+			for z <= surface.lastTile() {
+				var x = surface.firstTile()
+				for x <= surface.lastTile() {
+					if surface.shows(view, x, z) {
+						draw.place = Vec4(surface.tilePlace(x, z), Num::what)
+						SDL.pushGPUVertexUniformData(step.commandBuffer, 0, draw, GPU.sizeof(Draw))
+						SDL.drawGPUIndexedPrimitives(pass.renderPass, tileMesh.indexCount, 1, 0, 0, 0)
+					}
+					x += 1
+				}
+				z += 1
+			}
+		}
+		pass.end()
+	}
+	surface.finish(step)
+}
+
+func render()
+{
+	var step = RenderStep() !? return
+	if !surface.baked { bake(step) }
+	
+	var draw Draw
+	draw.transform = camera.viewPort.viewProjectionMatrix
+	draw.camera = Vec4(at, colored)
+	draw.size = surface.size()
+	draw.far = surface.far(parallax)
+	var window = ViewSize()
+	draw.fade = Vec4(fadeNear, fadeFar, window.width, window.height)
+	if shown == 1 { draw.fade = Vec4(-2, -1, window.width, window.height) }         # Every pixel is past the tiles,
+	if shown == 2 { draw.fade = Vec4(100000, 200000, window.width, window.height) }  # or none is.
+	
+	var light = SceneLight(at, Vec3(0.4, 0.8, 0.45))
+	light.sunColor = Vec4(1.0, 0.97, 0.9, 0)
+	light.toSun.w = 0.3
+	light.setFog(skyColor(), fogStart, fogDepth)
+	
+	# The tiles near the camera, each where the surface has it.
+	step.begin(tilePipe, true, true)
+	step.clearTo(skyColor())
+	var pass = RenderPass(tilePipe, step)
+	light.pushTo(step, 1)
+	if shown != 1 {
+		tileMesh.bindTo(pass)
+		var reach = Int32::(fadeFar / tileWide) + 2
+		var middleX = Int32::(at.x / tileWide + 0.5).floor()
+		var middleZ = Int32::(at.z / tileWide + 0.5).floor()
+		var z = middleZ - reach
+		for z <= middleZ + reach {
+			var x = middleX - reach
+			for x <= middleX + reach {
+				var place = Vec3(Num::x * tileWide, 0, Num::z * tileWide)
+				if (place - at).length() < fadeFar + tileWide * 1.5 or shown == 2 {
+					draw.place = Vec4(place, 0)
+					SDL.pushGPUVertexUniformData(step.commandBuffer, 0, draw, GPU.sizeof(Draw))
+					SDL.pushGPUFragmentUniformData(step.commandBuffer, 0, draw, GPU.sizeof(Draw))
+					SDL.drawGPUIndexedPrimitives(pass.renderPass, tileMesh.indexCount, 1, 0, 0, 0)
+				}
+				x += 1
+			}
+			z += 1
+		}
+	}
+	pass.end()
+	
+	# The surface, over the same colors and depth.
+	if shown != 2 {
+		step.begin(tilePipe, false, false)
+		var farPass = RenderPass(farPipe, step)
+		draw.place = Vec4(0, 0, 0, 0)
+		SDL.pushGPUVertexUniformData(step.commandBuffer, 0, draw, GPU.sizeof(Draw))
+		SDL.pushGPUFragmentUniformData(step.commandBuffer, 0, draw, GPU.sizeof(Draw))
+		light.pushTo(step, 1)
+		surface.bindTo(farPass, 0)
+		farMesh.bindTo(farPass)
+		SDL.drawGPUIndexedPrimitives(farPass.renderPass, farMesh.indexCount, 1, 0, 0, 0)
+		farPass.end()
+	}
+	
+	step.submit()
+}

@@ -97,7 +97,11 @@ After A1. In this order:
 1. **Built 2027-01-01, by the program in place of a tool** (see the approach below). `Impostor` in Rain (`Graphics-Impostor.z`) holds two atlases, the colors and the normals of a model from 12 by 12 sides, with smaller levels, and says how each view stands; the program draws the model into them in its first frame. The bake as files beside the mesh, run by the build, is still open.
 2. **Built 2027-01-01.** The rocks of the farthest level of detail in Asteroids are a square each (`Game/FarRocks.z`, `Shaders.FarRock`, `Shaders.RockBake`), lit, shaded and fogged by Rain as the near rocks are. The level was there already, so the compute stage is unchanged.
 3. Clusters: a group of far rocks baked as one, from the clumps the field's noise makes.
-4. Impostor surfaces, once there is terrain to put them on.
+4. Impostor surfaces. **First built 2027-01-01 as an example of its own**, as Philip asked: the math of `ImposterSurfaces`, none of its tooling, and arguments to the program in place of its panel. `ImpostorSurface` in Rain (`Graphics-ImpostorSurface.z`) and `Rain/Examples/ImpostorSurface` (`Surface`).
+   - **What is the same as the addon**: half an octahedron of views with a lowest one, a view at each corner of the cells and three blended; a window as wide as the tile from corner to corner, so the tile's place is read without a search; the tile drawn among its neighbors; height over the ground in the atlas, and the pixels of tiles and surface giving way to each other by a speck for each pixel of the screen.
+   - **What is different**: two atlases in place of four (colors; normals with the height in `w`); normals kept in the tile's own space, not that of each view; the height moves the read by what is exactly seen aside (`surfaceAt`), in one step; the depth of a pixel is that of the place where its height is reached on the way to the camera. The tiles of a view are picked by whether they are in its picture, a few dozen, not a fixed grid.
+   - **Left open**: the surface lies level (on a Terrain3D it needs the ground's own space for each pixel); one tile, so rows show far out; no smaller levels of the atlas, so it flickers far out in motion (a cell bleeds into the next in a smaller level, which needs a rim of its own); the one step of height warps thin blades seen from near, where the tiles are drawn anyway; no shadow on it or from it; the speck is worked out from where a triangle is on the screen, since a shader cannot ask which pixel it is (a word for that in the language would be right).
+   - **Where Philip wants it to go** (2027-01-01), none of it built: grass on the terrain as a layer of such surfaces ("GrassSurface"), not the grass of the clipmap demo. Impostors of clusters for larger things too, in place of one picture for each thing: a tile (a cube for the asteroids) is a list of instances with an ID, made from a seed and a list of meshes or from exact places kept in an `.ini` file; near the camera the instances are drawn where the picture has them. Tiles then go together as in a 2D tile game, with pieces that join one kind to another, but over how densely things are scattered: a noise over the ground picks the tiles, and a few tiles give a pattern at large. His prototype in Godot joined tiles and surface almost without a trace on level ground.
 
 **The approach for 1 and 2, written 2027-01-01 before building** (after reading `ImposterSurfaces`, whose shader picks a cell of an atlas of views by the direction to the camera, laid out as an octahedron):
 
@@ -127,6 +131,8 @@ After A, for shadows on it. It does not wait on E.
 2. A height field in `Rain.Physics` under it.
 3. Grass and foliage as in the reference.
 4. Round a sphere, for moons. To be designed with Philip.
+
+**Wrapped up for now, 2027-01-01** (Philip): this one layer of ground is all that is taken from the clipmap demo. Its grass is not; grass comes through impostor surfaces (D4). The rings are to get more later ("a few things", his words, not said which). A ground of a texture that repeats can be one fixed body that is the same again, and a ground of folded maps the four that share one field: the folding also gives more to look at from one texture.
 
 ### G. Skybox
 
