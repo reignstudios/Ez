@@ -62,7 +62,7 @@ module Ship Ez.GPU.Shader
 		var me.mode Int32
 		var me.tangent Vec4
 		var me.relief Vec4          # For a rock with depth in its surface. `x`: how deep, as a part of the texture; 0 is none.
-		                            # `y`: how deep in the world. `z`: the level of the height map to read. `w`: unused.
+		                            # `y`: how deep in the world. `z`: the level of the height map to read. `w`: how deep, as a part of the size of the rock.
 		var me.clip Vec4            # `x`, `y`: the `z` and `w` of `position`. `z`, `w`: the same of the camera's own place.
 	}
 
@@ -217,7 +217,7 @@ module Ship Ez.GPU.Shader
 
 			# About how many pixels of the height map one pixel of the screen covers: its level is the log of that.
 			var coarse = (surface.position.w / scale * reliefCoarse * mesh.tint.w).max(1.0)
-			surface.relief = Vec4(mesh.tint.x * grown, mesh.tint.y * scale * grown, coarse.log2().min(4.0), 0.0)
+			surface.relief = Vec4(mesh.tint.x * grown, mesh.tint.y * scale * grown, coarse.log2().min(4.0), mesh.tint.y * grown)
 
 			var camera = mesh.transform.transform(Vec4(mesh.camera.xyz, 1.0))
 			surface.clip = Vec4(surface.position.z, surface.position.w, camera.z, camera.w)
@@ -261,9 +261,9 @@ module Ship Ez.GPU.Shader
 					var level = surface.relief.z
 
 					# The rock has depth in its surface (`Rain.Graphics`, relief): the pixel shows the point of
-					# the deeper surface that the camera sees. The edge of the rock is not cut for now
-					# (`Rain.Graphics.reliefCut`): the parallax comes first.
+					# the deeper surface that the camera sees, and is left out past the edge of the rock.
 					var seen = Rain.Graphics.reliefSeen(heights, uv, along, surface.relief.x, level, Rain.Graphics.reliefLayersHigh())
+					if Rain.Graphics.reliefCut(along, seen, surface.relief.w) { Ez.GPU.discard() }
 					uv = Vec2(seen.x, seen.y)
 
 					# The pixel is as deep as that point, so that what meets the rock meets its surface.

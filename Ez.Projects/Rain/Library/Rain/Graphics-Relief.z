@@ -12,7 +12,7 @@ using Ez.Math
 #
 #	var along = Vec3(toCamera.dot(tangent), toCamera.dot(bitangent), toCamera.dot(normal))
 #	var seen = reliefSeen(heights, uv, along, reach, level, reliefLayers())  # Where the surface is seen, and how deep.
-#	if reliefCut(along, seen) { GPU.discard() }                      # The edge of the model.
+#	if reliefCut(along, seen, round) { GPU.discard() }               # The edge of the model.
 #	var further = reliefFurther(along, seen, depth)
 #	GPU.writeDepth(reliefDepth(clip, further, distance))             # What meets the model meets its surface.
 #	... albedo.sample(Vec2(seen.x, seen.y)) ...                      # And the textures are read where it is seen.
@@ -33,8 +33,7 @@ func reliefLayers() Vec2 { return Vec2(8.0, 24.0) }
 func reliefLayersHigh() Vec2 { return Vec2(16.0, 48.0) }
 
 def reliefSlant Num = 0.2           # A walk is no longer than for a surface seen this much from the side.
-def reliefEdgeBegins Num = 0.3      # How much the model faces the camera where its edge begins to be cut,
-def reliefEdgeCut Num = 1.0         # and how high the surface must be at the very edge to stay.
+def reliefEdgeCut Num = 1.0         # Above 1 the edge of a model is cut less than a ball would be, under 1 more.
 
 # How deep the surface is at a place of the texture, from 0 (the model's own surface) to 1.
 func reliefDeep(heights Ez.GPU.Texture2D, at Vec2, level Num) Num
@@ -69,12 +68,15 @@ func reliefSeen(heights Ez.GPU.Texture2D, at Vec2, along Vec3, reach Num, level 
 	return Vec3(place.x, place.y, (deep - layer * back).clamp(0.0, 1.0))
 }
 
-# Whether the pixel is past the edge of the surface: the more the model turns away from the camera, the
-# higher the surface must be to be seen.
-func reliefCut(along Vec3, seen Vec3) Bool
+# Whether the pixel is past the edge of the surface. The walk takes the model for flat, and a model that
+# is round falls away under the line of sight: a line that meets a ball at a slant goes no deeper into it
+# than half its radius times the square of how much the ball faces the camera there, and then leaves it.
+# So what the walk found deeper than that, the line never reached, and the pixel shows what is behind the
+# model. `round` is how deep the surface goes as a part of the radius the model is round with there.
+func reliefCut(along Vec3, seen Vec3, round Num) Bool
 {
-	var edge = (1.0 - along.z / reliefEdgeBegins).clamp(0.0, 1.0)
-	return 1.0 - seen.z < edge * edge * reliefEdgeCut
+	var facing = along.z.max(0.0)
+	return seen.z * round * 2.0 > facing * facing * reliefEdgeCut
 }
 
 # How much further from the camera the point that is seen is than the model's own, in the world. `depth`
