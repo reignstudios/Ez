@@ -51,7 +51,7 @@ piece Far
 			
 			for view = UInt32.countTo(me.impostor.count()) {
 				me.impostor.aim(pass, view)
-				useMesh(step, pass, rock, me.impostor.view(view), Vec4(1, 1, 1, rockTiles), Mat4.identity, what)
+				useMesh(step, pass, rock, me.impostor.view(view), Vec4(1, 1, 1, rockTilesFar), Mat4.identity, what)
 				SDL.drawGPUIndexedPrimitives(pass.renderPass, rock.indexCount, 1, 0, 0, 0)
 			}
 			pass.end()

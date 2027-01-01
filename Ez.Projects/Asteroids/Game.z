@@ -33,11 +33,13 @@ def shadowAbove Num = 300               # A rock this far toward the sun from wh
 def titleTurn Num = 0.15                # On the title screen the camera goes round the ship this fast,
 def titleDistance Num = 14              # and this far from it.
 def titleAside Num = 7                  # It looks this far past the ship, so the menu does not cover it.
-def rockTiles Num = 4                   # The textures of a rock lie this many times over its model, each way.
-def rockTexture Num = 0.18              # How much of its texture a rock model has to a unit of its surface, before that.
+def rockTiles Num = 0.5                 # The textures of a rock lie this many times over its model, each way, for a rock of size 1:
+                                        # they are as large in the world on every rock. A small rock has them once.
+def rockTilesFar Num = 3                # And this many times on the model as the pictures of far rocks are made from it.
 var reliefShown Bool = true             # Key 1 turns the relief off and on, and 2 and 3 make it less and more deep: for judging it.
 var reliefScale Num = 1
-def reliefDepth Num = 0.08              # How deep the surface of a near rock goes in, for a rock of size 1 (`Shaders.Ship`, "relief").
+def reliefDepth Num = 0.24              # How deep the surface of a near rock goes in, in the world (`Shaders.Ship`, "relief"),
+def reliefMost Num = 0.06               # and no deeper than this part of the size of the rock.
 var lookAtRock Bool = false             # `Game -rock`: the title screen looks at one large rock from near.
 def lookRadius Num = 6                  # That rock is this large,
 def lookAbove Num = 60                  # and this far above the ship.
@@ -444,10 +446,10 @@ func flightLoop()
 			var strength = Rocks.levelTint(level)
 			
 			# The nearest level has depth in its surface. For rocks the tint says how much (`Shaders.Ship`).
-			var relief = Vec4(0, 0, Rocks.levelNear, rockTiles)
+			var relief = Vec4(0, reliefMost, Rocks.levelNear, rockTiles)
 			if level == 0 and reliefShown {
 				var deep = reliefDepth * reliefScale
-				relief = Vec4(deep * rockTexture * rockTiles, deep, Rocks.levelNear, rockTiles)
+				relief = Vec4(deep, reliefMost, Rocks.levelNear, rockTiles)
 			}
 			useMesh(step, pass, rock, viewProjection, relief, shipModel, Vec4(1, 0, Num::(level * rockRoom), strength))
 			rockDraw.draw(pass, level)

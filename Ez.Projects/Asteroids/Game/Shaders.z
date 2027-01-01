@@ -73,10 +73,10 @@ module Ship Ez.GPU.Shader
 	# `y` is the size of a dust cube. For an outline `y` and `z` are its width as a part of the view's
 	# width and height, and `w` the depth.
 	# For rocks, `z` is where their records start in `instances`, and `w` how strongly their kind colors them.
-	# Their `mesh.tint` is no color but the relief, the depth in their surface: `x` how deep it goes as a
-	# part of the texture (0 is none), `y` how deep in the world for a rock of size 1, and `z` the size on
+	# Their `mesh.tint` is no color but the relief, the depth in their surface: `x` how deep it goes in
+	# the world (0 is none), `y` the most that may be as a part of the size of the rock, and `z` the size on
 	# screen, as a part of the distance, under which a rock has none: the relief grows in from there.
-	# `w` is how many times the textures lie over the model, each way.
+	# `w` is how many times the textures lie over the model, each way, for a rock of size 1.
 	var mesh MeshUniforms
 	var light Rain.Graphics.SceneLight              # Uniform 0 of the fragment stage: the sun and the fog.
 	var sun Rain.Graphics.SunShadowUniforms         # Uniform 1: the shadows of the sun.
@@ -213,11 +213,15 @@ module Ship Ez.GPU.Shader
 			# The relief grows in as the rock comes near, from none where the level of detail begins.
 			var seen = scale / surface.position.w.max(0.001)
 			var grown = ((seen - mesh.tint.z) / (mesh.tint.z * 0.25).max(0.0001)).clamp(0.0, 1.0)
-			surface.uv = vertex.uv * mesh.tint.w
+
+			# The textures are as large in the world on every rock, so a large rock has them more often.
+			var tiles = (scale * mesh.tint.w).max(1.0)
+			surface.uv = vertex.uv * tiles
 
 			# About how many pixels of the height map one pixel of the screen covers: its level is the log of that.
-			var coarse = (surface.position.w / scale * reliefCoarse * mesh.tint.w).max(1.0)
-			surface.relief = Vec4(mesh.tint.x * grown, mesh.tint.y * scale * grown, coarse.log2().min(4.0), mesh.tint.y * grown)
+			var coarse = (surface.position.w / scale * reliefCoarse * tiles).max(1.0)
+			var deep = mesh.tint.x.min(scale * mesh.tint.y) * grown
+			surface.relief = Vec4(deep * textureOfModel * tiles / scale, deep, coarse.log2().min(4.0), deep / scale)
 
 			var camera = mesh.transform.transform(Vec4(mesh.camera.xyz, 1.0))
 			surface.clip = Vec4(surface.position.z, surface.position.w, camera.z, camera.w)
@@ -229,6 +233,7 @@ module Ship Ez.GPU.Shader
 
 	func unit(v Vec3) Vec3 { return v * (1.0 / v.length()) }
 
+	def textureOfModel Num = 0.18       # How much of its texture the rock model has to a unit of its surface.
 	def reliefCoarse Num = 0.2          # Pixels of the height map to a pixel of the screen, for a rock of size 1 at a distance of 1.
 
 	func frag(surface Surface) Vec4
