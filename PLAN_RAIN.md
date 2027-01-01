@@ -1,0 +1,93 @@
+# Rain: what comes after the first game loop
+
+Written 2027-01-01, with Philip. The Asteroids game (`Ez.Projects/Asteroids/PLAN.md`) has reached the point where more gameplay waits on artwork and other real assets. This plan orders the engine work that follows. It is a plan of directions and first steps; each track gets its own section here as it is taken up.
+
+## Where Rain stands
+
+- **Drawing**: one pass to the window, with depth. Meshes, instance buffers, compute stages that cull and sort, indirect draws, shaders written in Ez. A texture can be made as a color target (`Graphics-Texture.z`), but no pass draws to one, and the depth texture cannot be read by a shader.
+- **Light**: one sun and fog, worked out in each game's own shader. No shadows.
+- **Models**: `Mesh3D` from Assimp files. `Examples/Animation` reads bones and animation and prints them; nothing draws a skinned mesh.
+- **Physics**: `Rain.Physics` on Box3D: boxes and balls, layers, rays, knocks. No joints, no height field, no mesh shapes, though Box3D has all three and the bindings name them.
+- **GUI**: `Rain.Graphics.GUI` with `Examples/GUI/Menu`, `Title` and `Panels`, made by the editor tool.
+- **Sound**: `Audio.z` is empty, and SDL's audio is not bound.
+
+## Philip's long-term goals
+
+1. Skinned monsters that are active ragdolls, to shoot at. Reference: `D:\Projects\FloppyFliers\addons\JerkRagdolls`.
+2. Impostors for far asteroids, and clusters of them, made by an automatic step from the meshes.
+3. A landscape, from his endless clipmap terrain: `D:\Projects\Godot\GD4_Shaders\WanderingClipmap`. Later wrapped round a sphere for small moons, with falling asteroids and other hazards on it.
+4. Impostor surfaces, a port of `D:\Projects\JetLeague\addons\ImposterSurfaces`, as an extension of 2 and 3.
+
+The reference projects are read and never changed.
+
+## What the references need from Rain
+
+Read 2027-01-01.
+
+- **JerkRagdolls** (about 800 lines). Each bone is a physics body joined to its parent by a joint with a motor on three axes. Every physics step, a bone takes the rotation its animation wants relative to its parent, compares it with where the bodies are (looking one step ahead by its own spin), and sets the motor's target speed to `stiffness * error - damping * relative spin`. The ragdoll as a whole averages the spin of its bones and can pin that average toward a wanted spin (upright, facing a way), which is how it steers itself. The strength of every motor is one ratio, so a creature goes limp by turning it down.
+	- Needs: skinned drawing, animation that gives a pose for each bone, bodies with capsule or hull shapes, and joints. Box3D's spherical joint has what the motor needs (`b3SphericalJoint_SetMotorVelocity`, `SetMaxMotorTorque`, cone and twist limits), so no joint has to be written.
+- **WanderingClipmap** (about 900 lines, nearly all shader). Rings of a flat grid follow the camera. The vertex stage snaps each vertex to the grid of its ring, so the ground does not swim, and lifts it by a height map; the fragment stage takes color and normal from maps of the whole world. Grass and foliage are drawn the same way.
+	- Needs: a mesh of rings, textures read in the vertex stage, and for physics a height field, which Box3D has (`b3CreateHeightFieldShape`).
+- **ImposterSurfaces** (about 1600 lines). A bake step draws a thing from many ways, laid out by an octahedral mapping, into atlases of color, normal, depth and material, and widens the edges of each cell. The shader picks the three cells nearest the way it is seen from, blends them, and moves the lookup by the depth for parallax. It fades against the real mesh by distance with a dither.
+	- Needs: drawing into textures from chosen cameras, reading those textures back to write files, and the shader. The same bake makes impostors of single rocks (whole sphere) and of surfaces (half sphere).
+
+Three of the four goals need **passes that draw into textures**, and so do shadows. That is the one piece nearly everything waits on.
+
+## The tracks
+
+### A. Render targets, then shadows
+
+1. `RenderStep` and `RenderPass` draw to a texture as they do to the window: a color target, a depth target, or both, of any size. A depth texture that a shader can read.
+2. A shadow map for the sun: one pass from the sun's side with a depth-only pipeline, read in the mesh shader with a few taps. First in an example with a floor, boxes and a turning light.
+3. Cascades, so it holds across the 400 units the game sees. Godot and Bevy both split the view into four and fit each to texels to stop shimmer (`D:\Projects\Ez-Refs`); read both before choosing.
+4. In Asteroids: the rocks are culled by a compute stage for the camera, so the shadow pass needs a second list culled for the light.
+5. Light and fog move out of each game's shader into something Rain gives, since every later shader (terrain, impostors, skinned meshes) wants the same light and the same shadow.
+
+### B. Sound
+
+Small, and separate from everything else.
+
+1. Bind SDL's audio: open a device, load WAV, audio streams.
+2. `Rain.Audio`: a sound is loaded once and played any number of times. Each voice is a stream bound to the device, and SDL mixes them, so no mixer is written. A voice has a volume and a pitch.
+3. Sound in the world: volume and left and right from where it is to the camera.
+4. In Asteroids: laser, hit, rock breaking, engine, gem, pirate shot.
+
+Open: music and file formats other than WAV; Ez cannot hand a callback to C, so sound is pushed each frame, which SDL allows.
+
+### C. Menu and title screen
+
+1. States in the game: title, playing, paused, with the world drawn behind the menu.
+2. The title screen and a pause menu from the GUI examples, flown with the gamepad.
+3. Health, gems and the lock shown on screen, which the game lacks anyway.
+
+### D. Impostors
+
+After A1. In this order:
+
+1. The bake as a tool: a mesh in, atlases out, as files beside the mesh. Run by the build, so it is automatic for every rock model.
+2. The impostor shader, and far rocks drawn as impostors: one more level in the compute stage that already sorts rocks by size on screen.
+3. Clusters: a group of far rocks baked as one, from the clumps the field's noise makes.
+4. Impostor surfaces, once there is terrain to put them on.
+
+### E. Skinned meshes and active ragdolls
+
+1. Skinning in the vertex stage, from a buffer of bone matrices. PLAN_ALL.md section 12 decided bones are kept apart from a prefab's nodes; this is where how they are stored is settled.
+2. Playing and blending animations.
+3. Joints and capsule shapes in `Rain.Physics`.
+4. The port of JerkRagdolls: bone bodies, motors toward the animated pose, the whole-body pin.
+5. A creature in the game to shoot.
+
+### F. Terrain
+
+After A, for shadows on it. It does not wait on E.
+
+1. The clipmap rings and the shader, over a height map.
+2. A height field in `Rain.Physics` under it.
+3. Grass and foliage as in the reference.
+4. Round a sphere, for moons. To be designed with Philip.
+
+## Order
+
+Suggested: **A1 and A2 first**, since D, F and good-looking E all build on them, and shadows are the most visible gain for what the game already draws. **B next**, as a short break between two large pieces; it makes the demo feel finished for little work. Then **A3 to A5**, then **C**, then **D**, **E** and **F** in the order Philip wants the long-term goals.
+
+C is last of the near ones because it is mostly putting together what exists, and its third step (health and gems on screen) is worth more once sound and shadows are in.
