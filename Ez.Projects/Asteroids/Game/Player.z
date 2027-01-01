@@ -42,6 +42,8 @@ struct Flight
 # back. It is light, so a rock of any size wins.
 var alwaysFires Bool = false         # `Game -fire`: the ship fires all the time, for a test (`fireAlways`).
 func fireAlways() { alwaysFires = true }
+var alwaysBoosts Bool = false        # `Game -boost`: the ship boosts all the time, for a test (`boostAlways`).
+func boostAlways() { alwaysBoosts = true }
 
 def hullWidth = 2.4
 def hullHeight = 0.8
@@ -322,7 +324,7 @@ func steer(ref flight Flight, hull Hull, controls Controls, dt Num)
 	if turn.dot() > 1 { turn = turn * (1 / turn.dot().sqrt()) }
 	
 	flight.throttle = controls.throttle.value()
-	flight.boosting = controls.boost.isPressed()
+	flight.boosting = controls.boost.isPressed() or alwaysBoosts
 	hull.guns.trigger = controls.fire.isPressed() or alwaysFires
 	hull.guns.motion = flight.velocity
 	if controls.gunMode.justPressed() { hull.guns.switchMode() }

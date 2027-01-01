@@ -2,8 +2,9 @@ using Ez.Math
 
 # One thing drawn many times: where it is and its size (`w`, zero when it is not there), and how it is turned.
 # For a rock, `rotation.w` is its kind: 0, 1 or 2.
-# `motion`: how far it went since the frame before, in `xyz`, for the motion blur.
-struct Instance { var me.positionScale Vec4  var me.rotation Vec4  var me.motion Vec4 }
+# For the motion blur: `motion` is how far it went since the frame before, in `xyz`, and `spin` how it
+# turned since: the way it turned about, as long as the angle.
+struct Instance { var me.positionScale Vec4  var me.rotation Vec4  var me.motion Vec4  var me.spin Vec4 }
 
 # What a particle keeps besides: its velocity and age (`w`), and in `state.x` how long it lives.
 struct State { var me.velocityAge Vec4  var me.state Vec4 }
@@ -31,13 +32,15 @@ func isSpawn(index UInt32, count UInt32, start UInt32, spawn UInt32) Bool
 	return wrapped < spawn
 }
 
-# Moves a particle on by `seconds`, and ends it when it is older than it lives.
-func age(instance Instance, state State, seconds Num, shrink Num) Instance
+# Moves a particle on by `seconds`, and ends it when it is older than it lives. `spawn` is how many
+# the step adds: a step in which no time passes and that adds some only adds them, a second step of
+# the same frame, and how far each went in the frame stays as the first left it.
+func age(instance Instance, state State, seconds Num, shrink Num, spawn UInt32) Instance
 {
 	var moved = instance
 	if moved.positionScale.w <= 0.0 { return moved }
 	moved.positionScale.xyz += state.velocityAge.xyz * seconds
-	moved.motion = Vec4(state.velocityAge.xyz * seconds, 0.0)
+	if seconds > 0.0 or spawn == 0 { moved.motion = Vec4(state.velocityAge.xyz * seconds, 0.0) }
 	moved.positionScale.w = (moved.positionScale.w - seconds * shrink).max(0.0)
 	if state.velocityAge.w + seconds >= state.state.x { moved.positionScale.w = 0.0 }
 	return moved
@@ -138,6 +141,17 @@ module Ship Ez.GPU.Shader
 		return Vec3(1.0, 1.0, 1.0).lerp(color, strength)
 	}
 
+	# `v` as it was before it turned by `spin`: the way it turned about, as long as the angle.
+	func unspun(v Vec3, spin Vec3) Vec3
+	{
+		var angle = spin.length()
+		if angle < 0.00001 { return v }
+		var axis = spin * (1.0 / angle)
+		var c = angle.cos()
+		var s = angle.sin()
+		return v * c - axis.cross(v) * s + axis * (axis.dot(v) * (1.0 - c))
+	}
+
 	func hidden() Surface
 	{
 		var surface Surface
@@ -164,7 +178,8 @@ module Ship Ez.GPU.Shader
 
 		if mesh.field.x == 2.0
 		{
-			var particle = instances.get(index.instance).positionScale
+			var cube = instances.get(index.instance)
+			var particle = cube.positionScale
 			if particle.w <= 0.0 { return hidden() }
 
 			var offset = cubeCorner(index.vertex)
@@ -172,7 +187,7 @@ module Ship Ez.GPU.Shader
 			surface.world = particle.xyz + offset * (mesh.field.y * particle.w)
 			surface.position = mesh.transform.transform(Vec4(surface.world, 1.0))
 			surface.now = surface.position
-			surface.was = mesh.before.transform(Vec4(surface.world, 1.0))
+			surface.was = mesh.before.transform(Vec4(surface.world - cube.motion.xyz, 1.0))
 			return surface
 		}
 
@@ -210,10 +225,13 @@ module Ship Ez.GPU.Shader
 		var scale = instance.positionScale.w
 		if scale <= 0.0 { return hidden() }
 		var by = instance.rotation.xyz
-		surface.world = turn(vertex.position, by) * scale + instance.positionScale.xyz
+		var out0 = turn(vertex.position, by) * scale
+		surface.world = out0 + instance.positionScale.xyz
 		surface.position = mesh.transform.transform(Vec4(surface.world, 1.0))
+		
+		# Where the point was a frame before: the thing was elsewhere, and turned another way.
 		surface.now = surface.position
-		surface.was = mesh.before.transform(Vec4(surface.world - instance.motion.xyz, 1.0))
+		surface.was = mesh.before.transform(Vec4(unspun(out0, instance.spin.xyz) + instance.positionScale.xyz - instance.motion.xyz, 1.0))
 
 		if mesh.field.x == 1.0
 		{
@@ -623,6 +641,8 @@ module FarRock Ez.GPU.Shader
 		var me.axisZ Vec3
 		var me.toward Vec4          # The way the picture was taken from, in the world, as long as the rock's size. `w`: how far the model reaches.
 		var me.offset Vec2          # Where on the square this is, from its middle, for a rock of size 1.
+		var me.now Vec4             # Where the point is on the screen, and where it was a frame before (the motion blur).
+		var me.was Vec4
 	}
 
 	var view FarRocks.View
@@ -647,6 +667,8 @@ module FarRock Ez.GPU.Shader
 		surface.axisZ = Vec3(0.0, 0.0, 1.0)
 		surface.toward = Vec4(0.0, 0.0, 0.0, 0.0)
 		surface.offset = Vec2(0.0, 0.0)
+		surface.now = Vec4(0.0, 0.0, 0.0, 1.0)
+		surface.was = Vec4(0.0, 0.0, 0.0, 1.0)
 
 		var instance = instances.get(index.instance + Int32::view.field.z)
 		var scale = instance.positionScale.w
@@ -663,8 +685,11 @@ module FarRock Ez.GPU.Shader
 
 		# The square stands as the picture was taken, through the middle of the rock.
 		var offset = (right * corner.x + up * corner.y) * view.field.y
-		surface.world = Ship.turn(offset, by) * scale + instance.positionScale.xyz
+		var out0 = Ship.turn(offset, by) * scale
+		surface.world = out0 + instance.positionScale.xyz
 		surface.position = view.transform.transform(Vec4(surface.world, 1.0))
+		surface.now = surface.position
+		surface.was = view.before.transform(Vec4(Ship.unspun(out0, instance.spin.xyz) + instance.positionScale.xyz - instance.motion.xyz, 1.0))
 		surface.uv = Rain.Graphics.impostorAt(cell, corner, views)
 		surface.color = Vec4(Ship.kindTint(instance.rotation.w, view.field.w), 1.0)
 		surface.axisX = Ship.turn(Vec3(1.0, 0.0, 0.0), by)
@@ -688,7 +713,17 @@ module FarRock Ez.GPU.Shader
 		var base = color.xyz * (1.0 / color.w) * surface.color.xyz
 
 		# The square goes through the middle of the rock, and that is the depth the light is worked out at.
-		return Rain.Graphics.litSurface(base, normal, 0.8, 0.0)
+		var written = Rain.Graphics.litSurface(base, normal, 0.8, 0.0)
+		
+		# How far the pixel went across the screen since the frame before, as `Ship.moving` writes it.
+		if surface.now.w > 0.0001 and surface.was.w > 0.0001 {
+			var now = surface.now.xy * (1.0 / surface.now.w)
+			var was = surface.was.xy * (1.0 / surface.was.w)
+			written.speed.x = (now.x - was.x) * 0.5
+			written.speed.y = (was.y - now.y) * 0.5
+			written.speed.w = 2.0
+		}
+		return written
 	}
 }
 
@@ -751,7 +786,7 @@ module Lasers Ez.GPU.Shader
 		if item >= step.count { return }
 
 		var state = states.get(index.x)
-		var instance = age(instances.get(index.x), state, step.timing.x, 0.0)
+		var instance = age(instances.get(index.x), state, step.timing.x, 0.0, step.spawn)
 		if instance.positionScale.w > 0.0 { state.velocityAge.w += step.timing.x }
 		if item + 1 == UInt32::step.timing.z { instance.positionScale.w = 0.0 }
 
@@ -759,6 +794,8 @@ module Lasers Ez.GPU.Shader
 		{
 			instance.positionScale = Vec4(step.position.xyz, 0.6)
 			instance.rotation = step.rotation
+			instance.motion = Vec4(0.0, 0.0, 0.0, 0.0)      # It is new: it was nowhere a frame before.
+			instance.spin = Vec4(0.0, 0.0, 0.0, 0.0)
 			state.velocityAge = Vec4(step.velocity.xyz, 0.0)
 			state.state = Vec4(1.5, 0.0, 0.0, 0.0)
 		}
@@ -781,7 +818,7 @@ module Smoke Ez.GPU.Shader
 		if item >= step.count { return }
 
 		var state = states.get(index.x)
-		var instance = age(instances.get(index.x), state, step.timing.x, 0.35)
+		var instance = age(instances.get(index.x), state, step.timing.x, 0.35, step.spawn)
 		if instance.positionScale.w > 0.0 { state.velocityAge.w += step.timing.x }
 
 		if isSpawn(item, step.count, step.start, step.spawn)
@@ -792,6 +829,8 @@ module Smoke Ez.GPU.Shader
 
 			instance.positionScale = Vec4(step.position.xyz + offset, (0.45 + hash(seed + 2.0) * 0.25) * (1.0 + step.timing.z))
 			instance.rotation = Vec4(0.0, 0.0, 0.0, 0.0)
+			instance.motion = Vec4(0.0, 0.0, 0.0, 0.0)
+			instance.spin = Vec4(0.0, 0.0, 0.0, 0.0)
 			state.velocityAge = Vec4(step.velocity.xyz * 0.15 + drift, 0.0)
 			state.state = Vec4(0.8 + hash(seed + 1.0) * 0.8, 0.0, 0.0, 0.0)
 		}
@@ -816,7 +855,7 @@ module RockDust Ez.GPU.Shader
 		if item >= step.count { return }
 
 		var state = states.get(index.x)
-		var instance = age(instances.get(index.x), state, step.timing.x, 0.45)
+		var instance = age(instances.get(index.x), state, step.timing.x, 0.45, step.spawn)
 		if instance.positionScale.w > 0.0 { state.velocityAge.w += step.timing.x }
 
 		if isSpawn(item, step.count, step.start, step.spawn)
@@ -833,6 +872,8 @@ module RockDust Ez.GPU.Shader
 			var size = (1.0 + radius * 0.085).min(3.0)
 			instance.positionScale = Vec4(step.position.xyz + offset, (0.75 + hash(seed + 2.0) * 0.35) * size)
 			instance.rotation = Vec4(0.0, 0.0, 0.0, 0.0)
+			instance.motion = Vec4(0.0, 0.0, 0.0, 0.0)
+			instance.spin = Vec4(0.0, 0.0, 0.0, 0.0)
 			state.velocityAge = Vec4(step.velocity.xyz * 0.1 + toward * (4.0 + radius * 0.75), 0.0)
 			state.state = Vec4(0.9 + hash(seed + 1.0) * 0.9, 0.0, 0.0, 0.0)
 		}

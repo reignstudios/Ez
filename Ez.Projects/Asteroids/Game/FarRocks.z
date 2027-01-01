@@ -21,6 +21,7 @@ struct View
 	var me.camera Vec4              # Where the camera is. `w`: how far the model reaches from its middle, for a rock of size 1.
 	var me.field Vec4               # `x`: the views along a side of the atlas. `y`: half the width of a square, for a rock of size 1.
 	                                # `z`: where the records start in `instances`. `w`: how strongly their kind colors the rocks.
+	var me.before Mat4              # From the world to the screen of the frame before, for how far a rock went (the motion blur).
 }
 
 piece Far
@@ -62,10 +63,11 @@ piece Far
 	# Draws the far rocks, in the pass into the surfaces. `rocks` holds their records from `first` on, and
 	# draw `level` of `draws` how many there are.
 	# The pipe of the pass and its textures 0 and 1 are others afterwards.
-	func me.draw(step RenderStep, pass RenderPass, transform Mat4, camera Vec3, rocks Buffer, first UInt32, strength Num, draws IndirectDraw)
+	func me.draw(step RenderStep, pass RenderPass, transform Mat4, before Mat4, camera Vec3, rocks Buffer, first UInt32, strength Num, draws IndirectDraw)
 	{
 		var view View
 		view.transform = transform
+		view.before = before
 		view.camera = Vec4(camera, modelReach)
 		view.field = Vec4(Num::views, me.impostor.reach, Num::first, strength)
 		

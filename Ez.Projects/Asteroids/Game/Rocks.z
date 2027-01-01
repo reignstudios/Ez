@@ -48,8 +48,17 @@ aspect Boulder
 	var me.weakHits1 UInt32
 	var me.weakHits2 UInt32
 	
+	# Where it was drawn in the frame before and how it was turned, once it was drawn: the motion blur
+	# smears it by how far it went and turned since (`submit`).
+	var me.drawn Bool
+	var me.drawnAt Vec3
+	var me.drawnBasis Basis3D
+	
 	init(kind UInt32)
 	{
+		me.drawn = false
+		me.drawnAt = Vec3.zero
+		me.drawnBasis = Basis3D()
 		me.hits = 0
 		me.kind = kind
 		me.gems = 0
@@ -288,7 +297,8 @@ struct Instance
 {
 	var me.positionScale Vec4
 	var me.rotation Vec4            # As three angles.
-	var me.motion Vec4              # How far it went since the step before, for the motion blur.
+	var me.motion Vec4              # How far it went since the frame before, for the motion blur,
+	var me.spin Vec4                # and how it turned since: the way it turned about, as long as the angle.
 }
 
 # Adds `count` rocks to the field, around `center`.
@@ -309,6 +319,16 @@ func scatter(center Vec3)
 		rock.boulder.gems = Game.Gems.inside(radius)
 	}
 	alive += count
+}
+
+# Every rock moves `speed` times as fast and turns `spin` times as fast: for looking at how the rocks
+# are blurred by their motion (`Game -stir`, `-spin`).
+func stir(speed Num, spin Num)
+{
+	all rock Rock {
+		rock.setVelocity(rock.velocity() * speed)
+		rock.setSpin(rock.spin() * spin)
+	}
 }
 
 # One rock that stays where it is and does not turn: for looking at how a rock is drawn (`Game -rock`).
@@ -500,6 +520,7 @@ func wrapAround(camera Vec3)
 		if away.x.abs() > range or away.y.abs() > range or away.z.abs() > range {
 			var wrapped = Vec3(wrap(position.x, camera.x), wrap(position.y, camera.y), wrap(position.z, camera.z))
 			rock.jumpBy(wrapped - position)
+			rock.boulder.drawnAt += wrapped - position      # It did not go that far: it is its copy there.
 		}
 	}
 }
@@ -515,15 +536,24 @@ func find(body Physics.BodyHandle) Rock!
 	return found
 }
 
-# One instance for each rock.
+# One instance for each rock, once a frame: it keeps where each rock is drawn, and a rock's record
+# says how far it went and turned since the frame before.
 func submit(batch InstanceBatch<Instance>)
 {
-	all place WorldPlace3D, scale Scale1D, boulder Boulder, body Physics.Body
+	all place WorldPlace3D, scale Scale1D, boulder Boulder
 	{
 		var basis = place.basis
 		var instance Instance
 		instance.positionScale = Vec4(place.position, scale.value)
-		instance.motion = Vec4(body.position - body.lastPosition, 0)
+		instance.motion = Vec4.zero
+		instance.spin = Vec4.zero
+		if boulder.drawn {
+			instance.motion = Vec4(place.position - boulder.drawnAt, 0)
+			instance.spin = Vec4(turnBetween(boulder.drawnBasis, basis), 0)
+		}
+		boulder.drawn = true
+		boulder.drawnAt = place.position
+		boulder.drawnBasis = basis
 		instance.rotation = Vec4(
 			basis.y.z.atan(basis.z.z),
 			-basis.x.z.min(1).max(-1).asin(),
@@ -549,6 +579,8 @@ func submitShadows(batch InstanceBatch<Instance>, camera Vec3, toSun Vec3, reach
 	{
 		var basis = place.basis
 		var instance Instance
+		instance.motion = Vec4.zero
+		instance.spin = Vec4.zero
 		instance.rotation = Vec4(
 			basis.y.z.atan(basis.z.z),
 			-basis.x.z.min(1).max(-1).asin(),
@@ -589,6 +621,17 @@ func wrap(value Num, center Num) Num
 	var offset = (value - center + range).mod(2 * range)
 	if offset < 0 { offset = offset + 2 * range }
 	return center - range + offset
+}
+
+# The turn from `before` to `now`: the way it turns about, in the world, as long as the angle. For a
+# turn of less than a quarter, which is what a thing turns in a frame.
+func turnBetween(before Basis3D, now Basis3D) Vec3
+{
+	# The crosses of each axis with what it became sum to the way, twice as long as the sine of the angle.
+	var way = (before.x.cross(now.x) + before.y.cross(now.y) + before.z.cross(now.z)) * 0.5
+	var sine = way.dot().sqrt()
+	if sine < 0.000001 { return Vec3.zero }
+	return way * (sine.min(1).asin() / sine)
 }
 
 # `basis` after turning at `angular` for `dt`.

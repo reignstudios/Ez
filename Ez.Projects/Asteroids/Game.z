@@ -63,6 +63,10 @@ var shootDummy Bool = false             # `Game -shoot`: a shot is pushed into t
 var faceSun Num = 0                     # `Game -sun`: the camera looks at the sun, `-unsun` away from it. For a look at the shadows.
 var turning Bool = false                # `Game -turn`: the camera turns round where it is. For a look at the shadows.
 var lookAtRock Bool = false             # `Game -rock`: the title screen looks at one large rock from near.
+var withCrates Bool = true              # `Game -nocrates`: without the stack of crates ahead of the ship, for a flight straight on.
+var fromSide Bool = false               # `Game -side`: the camera stands beside the ship and sees its shots go across. For a look at the motion blur.
+var stirSpeed Num = 1                   # `Game -stir 10`: the rocks move that many times as fast,
+var stirSpin Num = 1                    # and `-spin 4`: turn that many times as fast.
 def lookRadius Num = 6                  # That rock is this large,
 def lookAbove Num = 60                  # and this far above the ship.
 def impactSize Num = 1.5                # How much larger the smoke of a shot that lands is than a puff of the trail.
@@ -120,12 +124,16 @@ init main()
 		if word == "-thick" { contactThick = Num::C.Lib.atof(argument) }
 		if word == "-marks" { Marks.setSize(Num::C.Lib.atof(argument)) }
 		if word == "-blur" { blurred = Num::C.Lib.atof(argument) }
+		if word == "-stir" { stirSpeed = Num::C.Lib.atof(argument) }
+		if word == "-spin" { stirSpin = Num::C.Lib.atof(argument) }
 		if word == "-haze" { Haze.setAmount(Num::C.Lib.atof(argument)) }
 		if word == "-fog" { LaserLights.setFog(Num::C.Lib.atof(argument)) }
 		word = argument
 		if argument == "-showcontact" { contactAlone = true }
 		if argument == "-play" { Menu.skipTitle() }
 		if argument == "-rock" { lookAtRock = true }
+		if argument == "-side" { fromSide = true }
+		if argument == "-nocrates" { withCrates = false }
 		if argument == "-sun" { faceSun = 1 }
 		if argument == "-turn" { turning = true }
 		if argument == "-above1" { shadows.above = 1 }      # The maps begin right above what is seen: a test of what is pressed onto their beginning.
@@ -138,6 +146,7 @@ init main()
 		if argument == "-nomarks" { Marks.hide() }
 		if argument == "-nofeel" { Feel.off() }
 		if argument == "-fire" { Player.fireAlways() }
+		if argument == "-boost" { Player.boostAlways() }
 	}
 	
 	Sounds.open()
@@ -181,8 +190,9 @@ func flightLoop()
 	Spawns.scatter(flight.position)
 	Pirates.arrive(flight.position)
 	Rocks.scatter(flight.camera)
+	if stirSpeed != 1 or stirSpin != 1 { Rocks.stir(stirSpeed, stirSpin) }
 	if lookAtRock { Rocks.showOne(flight.position + Vec3(0, lookAbove, 0), lookRadius) }
-	Crates.stack(flight.position + flight.basis.z * 60.0)
+	if withCrates { Crates.stack(flight.position + flight.basis.z * 60.0) }
 	if withDummy { Dummy.open(surfaces, shadows.target, flight.position + Vec3(30, 0, 0), flight.basis.z) }
 	ref hull = Player.Hull(flight.position)
 	var gemsShown UInt32 = 0            # The count in the title of the window.
@@ -289,6 +299,11 @@ func flightLoop()
 			var about = Run.time * 0.4
 			flight.cameraLook = flight.camera + Vec3(about.cos(), -0.15, about.sin()) * 10.0
 			flight.cameraUp = Vec3(0, 1, 0)
+		}
+		if fromSide {
+			flight.camera = flight.position + flight.basis.x * 30.0 + flight.basis.y * 4.0 + flight.basis.z * 18.0
+			flight.cameraLook = flight.position + flight.basis.z * 18.0
+			flight.cameraUp = flight.basis.y
 		}
 		if faceSun != 0 { flight.cameraLook = flight.camera + Vec3(0.8, 1, -0.35) * (faceSun * 10.0) }
 		Feel.step(passed, playing and flight.boosting and flight.deadFor <= 0)
@@ -547,7 +562,7 @@ func flightLoop()
 		drawParticles(step, pass, sparks, viewProjection, Vec4(1, 0.85, 0.2, 1), 0.45)
 		
 		# The rocks of the farthest level, as pictures. Last of what is solid: it draws with a pipe of its own.
-		farRocks.draw(step, pass, viewProjection, flight.camera, rockVisible, FarRocks.level * rockRoom * rockCopies, Rocks.levelTint(FarRocks.level), rockDraw)
+		farRocks.draw(step, pass, viewProjection, viewBefore, flight.camera, rockVisible, FarRocks.level * rockRoom * rockCopies, Rocks.levelTint(FarRocks.level), rockDraw)
 		
 		pass.end()
 		Dummy.drawSurface(step, surfaces, viewProjection)
