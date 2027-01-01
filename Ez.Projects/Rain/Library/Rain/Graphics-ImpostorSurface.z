@@ -147,14 +147,16 @@ func surfaceAt(shapes Ez.GPU.Texture2D, cell Vec2, tile Vec2, way Vec3, size Vec
 	return (cell + surfaceKept(at, edge)) * (1.0 / views)
 }
 
-# A number from 0 to 1 for a pixel of the screen, unlike that of the pixels round it: what a surface and
-# the tiles it stands in for are faded into each other with, one keeping the pixels above a part and the
-# other those below.
-func surfaceSpeck(pixel Vec2) Num
+# For a fragment stage: a number from 0 to 1 for its pixel of the screen, unlike that of the pixels round
+# it. A surface and the tiles it stands in for are faded into each other with it, one keeping the pixels
+# where it is above a part and the other those where it is not: every pixel is of one of the two.
+# The pixel is the one the GPU says (`GPU.pixel`), the same for every triangle that covers it. A place
+# worked out from where a triangle is on the screen is a little off for a large triangle, and then the
+# two leave pixels that neither draws.
+func surfaceSpeck() Num
 {
-	# The pixel is worked out by each shader from where its triangle is on the screen, which is a little off
-	# for a large triangle: the whole pixel is taken, so that two shaders get the same number for it.
-	var first = (pixel.x.floor() + 0.5) * 0.067110 + (pixel.y.floor() + 0.5) * 0.005837
+	var pixel = Ez.GPU.pixel()
+	var first = pixel.x.floor() * 0.067110 + pixel.y.floor() * 0.005837
 	var second = (first - first.floor()) * 52.98292
 	return second - second.floor()
 }

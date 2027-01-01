@@ -24,7 +24,8 @@ using Ez.Math
 #	-near 10        Where the tiles begin to give way to the surface,
 #	-far 22         and where there are none left.
 #	-speed 3        How fast the camera flies.
-#	-height 2.5     How high it begins.
+#	-height 2.5     How high it begins,
+#	-heading 0.5    and which way it flies, as an angle round y.
 #	-show 0         What is shown at first: 0 both, 1 the surface alone, 2 the tiles alone.
 #	-color 0        1 colors the surface by its views, 2 by the way it faces.
 #	-flat 0         1 begins without what makes the pictures stand up.
@@ -40,22 +41,16 @@ struct Draw
 	var me.transform Mat4       # The world to the screen, or the tiles to the picture of a view.
 	var me.place Vec4           # Where the tile lies. `w`: 1 writes the shapes into the atlas, 0 the colors.
 	var me.camera Vec4          # Where the camera is. `w`: what is shown (0 as it is, 1 the views, 2 the normals).
-	var me.fade Vec4            # `x`, `y`: where the tiles give way to the surface, from and to. `z`, `w`: the size of the window.
+	var me.fade Vec4            # `x`, `y`: where the tiles give way to the surface, from and to.
 	var me.size Vec4            # What `ImpostorSurface.size()` gives,
 	var me.far Vec4             # and `ImpostorSurface.far(parallax)`.
 }
 
-# How far a pixel is on the way from tiles to surface, from 0 to 1, and its speck.
+# How far a pixel is on the way from tiles to surface, from 0 to 1.
 func fadePart(world Vec3, draw Draw) Num
 {
 	var distance = (world - draw.camera.xyz).length()
 	return ((distance - draw.fade.x) / (draw.fade.y - draw.fade.x).max(0.001)).clamp(0.0, 1.0)
-}
-
-func speckOf(clip Vec4, draw Draw) Num
-{
-	var w = clip.w.max(0.0001)
-	return surfaceSpeck(Vec2((clip.x / w * 0.5 + 0.5) * draw.fade.z, (clip.y / w * 0.5 + 0.5) * draw.fade.w))
 }
 
 # The tile into the atlas.
@@ -86,7 +81,7 @@ module TileBake Ez.GPU.Shader
 # The tile itself, near the camera.
 module Tile Ez.GPU.Shader
 {
-	struct Surface { var me.position Vec4  var me.world Vec3  var me.normal Vec3  var me.color Vec4  var me.clip Vec4 }
+	struct Surface { var me.position Vec4  var me.world Vec3  var me.normal Vec3  var me.color Vec4 }
 	
 	var draw Draw
 	var light SceneLight            # Uniform 1 of the fragment stage.
@@ -96,7 +91,6 @@ module Tile Ez.GPU.Shader
 		var surface Surface
 		surface.world = vertex.position + draw.place.xyz
 		surface.position = draw.transform.transform(Vec4(surface.world, 1.0))
-		surface.clip = surface.position
 		surface.normal = vertex.normal
 		surface.color = vertex.color
 		return surface
@@ -104,7 +98,7 @@ module Tile Ez.GPU.Shader
 	
 	func frag(surface Surface) Vec4
 	{
-		if fadePart(surface.world, draw) > speckOf(surface.clip, draw) { Ez.GPU.discard() }
+		if fadePart(surface.world, draw) > surfaceSpeck() { Ez.GPU.discard() }
 		var normal = surface.normal * (1.0 / surface.normal.length().max(0.0001))
 		if draw.camera.w > 1.5 { return Vec4(normal * 0.5 + 0.5, 1.0) }
 		return Vec4(fogged(light, sunLit(light, surface.color.xyz, normal, 1.0), surface.world), 1.0)
@@ -115,7 +109,7 @@ module Tile Ez.GPU.Shader
 module Far Ez.GPU.Shader
 {
 	struct Vertex { var me.position Vec3 }
-	struct Surface { var me.position Vec4  var me.world Vec3  var me.clip Vec4 }
+	struct Surface { var me.position Vec4  var me.world Vec3 }
 	
 	var draw Draw
 	var light SceneLight            # Uniform 1 of the fragment stage.
@@ -127,13 +121,14 @@ module Far Ez.GPU.Shader
 		var surface Surface
 		surface.world = Vec3(vertex.position.x + draw.camera.x, 0.0, vertex.position.z + draw.camera.z)
 		surface.position = draw.transform.transform(Vec4(surface.world, 1.0))
-		surface.clip = surface.position
 		return surface
 	}
 	
 	func frag(surface Surface) Vec4
 	{
-		if fadePart(surface.world, draw) <= speckOf(surface.clip, draw) { Ez.GPU.discard() }
+		# A hair more than the tiles leave: where the two work out the same part a little apart, both draw the
+		# pixel and neither leaves it.
+		if fadePart(surface.world, draw) <= surfaceSpeck() - 0.004 { Ez.GPU.discard() }
 		
 		var views = draw.far.x
 		var toCamera = draw.camera.xyz - surface.world
@@ -313,6 +308,7 @@ init main()
 		if word == "-speed" { speed = number }
 		if word == "-show" { shown = Int32::number }
 		if word == "-height" { startHeight = number }
+		if word == "-heading" { heading = number }
 		if word == "-color" { colored = number }
 		if word == "-flat" { parallax = 1 - number }
 		word = argument
@@ -432,10 +428,9 @@ func render()
 	draw.camera = Vec4(at, colored)
 	draw.size = surface.size()
 	draw.far = surface.far(parallax)
-	var window = ViewSize()
-	draw.fade = Vec4(fadeNear, fadeFar, window.width, window.height)
-	if shown == 1 { draw.fade = Vec4(-2, -1, window.width, window.height) }         # Every pixel is past the tiles,
-	if shown == 2 { draw.fade = Vec4(100000, 200000, window.width, window.height) }  # or none is.
+	draw.fade = Vec4(fadeNear, fadeFar, 0, 0)
+	if shown == 1 { draw.fade = Vec4(-2, -1, 0, 0) }                # Every pixel is past the tiles,
+	if shown == 2 { draw.fade = Vec4(100000, 200000, 0, 0) }        # or none is.
 	
 	var light = SceneLight(at, Vec3(0.4, 0.8, 0.45))
 	light.sunColor = Vec4(1.0, 0.97, 0.9, 0)
