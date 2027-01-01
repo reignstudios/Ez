@@ -1,0 +1,118 @@
+using Ez.Math
+
+# Relief: depth in a surface that is drawn flat (silhouette parallax occlusion mapping).
+#
+# A model is drawn as it is, and each pixel looks for the point of a deeper surface that it sees: it walks
+# along the way the camera looks, through a height map, until it is under the surface. The color, the
+# normal and the depth of the pixel are those of that point, and toward the edge of the model the low
+# parts of the surface are left out, so the edge is as rough as the surface. It costs pixels and no
+# triangles: few layers on weak hardware, many on strong.
+#
+# A fragment stage asks, in this order:
+#
+#	var along = Vec3(toCamera.dot(tangent), toCamera.dot(bitangent), toCamera.dot(normal))
+#	var seen = reliefSeen(heights, uv, along, reach, level, reliefLayers())  # Where the surface is seen, and how deep.
+#	if reliefCut(along, seen) { GPU.discard() }                      # The edge of the model.
+#	var further = reliefFurther(along, seen, depth)
+#	GPU.writeDepth(reliefDepth(clip, further, distance))             # What meets the model meets its surface.
+#	reaching *= reliefLit(heights, seen, sunAlong, reach, level)     # The surface shades itself.
+#	... albedo.sample(Vec2(seen.x, seen.y)) ...                      # And the textures are read where it is seen.
+#
+# The space of the surface is its tangent (to the right in the texture), its bitangent (down the texture,
+# as the place in it grows) and its normal, each one long: `along` and `sunAlong` are the way to the
+# camera and to the sun in it. The height map is 1 where the surface is the model's own and 0 where it is
+# deepest. `reach` is how deep that is as a part of the texture, and `level` the level of the height map
+# to read: the walk reads inside a loop, where the GPU cannot choose one.
+
+# What `layers` is in `reliefSeen`: how many layers the walk goes through where the surface is seen from
+# straight above (`x`) and where it is seen at a slant (`y`).
+func reliefLayersLow() Vec2 { return Vec2(4.0, 12.0) }
+func reliefLayers() Vec2 { return Vec2(8.0, 24.0) }
+func reliefLayersHigh() Vec2 { return Vec2(16.0, 48.0) }
+
+def reliefSlant Num = 0.2           # A walk is no longer than for a surface seen this much from the side.
+def reliefEdgeBegins Num = 0.3      # How much the model faces the camera where its edge begins to be cut,
+def reliefEdgeCut Num = 1.0         # and how high the surface must be at the very edge to stay.
+def reliefShadeLayers Num = 10.0    # Layers of the walk toward the sun.
+def reliefShadeSoft Num = 0.02      # A point this little under the surface round it is still lit,
+def reliefShadeHard Num = 5.0       # and this quickly it is dark from there.
+
+# How deep the surface is at a place of the texture, from 0 (the model's own surface) to 1.
+func reliefDeep(heights Ez.GPU.Texture2D, at Vec2, level Num) Num
+{
+	return 1.0 - heights.sampleLevel(at, level).x
+}
+
+# Where the camera sees the surface: the place of the texture in `x` and `y`, and how deep it is there
+# in `z`, from 0 to 1.
+func reliefSeen(heights Ez.GPU.Texture2D, at Vec2, along Vec3, reach Num, level Num, layers Vec2) Vec3
+{
+	var facing = along.z.clamp(0.0, 1.0)
+	var count = layers.y + (layers.x - layers.y) * facing
+	var layer = 1.0 / count
+	var shift = Vec2(along.x, along.y) * (reach / (along.z.max(reliefSlant) * count))
+
+	var place = at
+	var deep = 0.0
+	var under = reliefDeep(heights, place, level)
+	for deep < under and deep < 1.0 {
+		place = place - shift
+		deep += layer
+		under = reliefDeep(heights, place, level)
+	}
+
+	# Between the last layer above the surface and the first under it.
+	var before = place + shift
+	var below = under - deep
+	var above = reliefDeep(heights, before, level) - deep + layer
+	var back = (below / (below - above).min(-0.00001)).clamp(0.0, 1.0)
+	place = place.lerp(before, back)
+	return Vec3(place.x, place.y, (deep - layer * back).clamp(0.0, 1.0))
+}
+
+# Whether the pixel is past the edge of the surface: the more the model turns away from the camera, the
+# higher the surface must be to be seen.
+func reliefCut(along Vec3, seen Vec3) Bool
+{
+	var edge = (1.0 - along.z / reliefEdgeBegins).clamp(0.0, 1.0)
+	return 1.0 - seen.z < edge * edge * reliefEdgeCut
+}
+
+# How much further from the camera the point that is seen is than the model's own, in the world. `depth`
+# is how deep the surface goes there, in the world.
+func reliefFurther(along Vec3, seen Vec3, depth Num) Num
+{
+	return seen.z * depth / along.z.max(reliefSlant)
+}
+
+# The depth of the pixel for `GPU.writeDepth`. `clip` holds what the vertex stage gave: in `x` and `y`
+# the `z` and `w` of the model's point on the screen, and in `z` and `w` the same of the camera's own
+# place (`transform.transform(Vec4(camera, 1.0))`). `further` is what `reliefFurther` gave, and
+# `distance` how far the model's point is from the camera.
+func reliefDepth(clip Vec4, further Num, distance Num) Num
+{
+	# The point lies on the line from the camera through the model's point, and both numbers run evenly along it.
+	var part = further / distance.max(0.0001)
+	var z = clip.x - (clip.z - clip.x) * part
+	var w = clip.y - (clip.w - clip.y) * part
+	return (z / w.max(0.0001)).clamp(0.0, 1.0)
+}
+
+# How much of the sun reaches the point that is seen, past the surface round it: 1 is all of it.
+# `sunAlong` is the way to the sun in the space of the surface.
+func reliefLit(heights Ez.GPU.Texture2D, seen Vec3, sunAlong Vec3, reach Num, level Num) Num
+{
+	if sunAlong.z <= 0.0 { return 1.0 } # The model itself faces away, and the light leaves it dark already.
+
+	var layer = seen.z / reliefShadeLayers
+	var shift = Vec2(sunAlong.x, sunAlong.y) * (reach * layer / sunAlong.z.max(reliefSlant))
+	var place = Vec2(seen.x, seen.y)
+	var deep = seen.z
+	var hidden = 0.0
+	for deep > layer * 0.5 and layer > 0.0 {
+		place = place + shift
+		deep -= layer
+		hidden = hidden.max(deep - reliefDeep(heights, place, level) - reliefShadeSoft)
+	}
+	return 1.0 - (hidden * reliefShadeHard).clamp(0.0, 1.0)
+}

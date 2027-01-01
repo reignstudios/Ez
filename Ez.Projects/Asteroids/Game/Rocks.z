@@ -310,6 +310,16 @@ func scatter(center Vec3)
 	alive += count
 }
 
+# One rock that stays where it is and does not turn: for looking at how a rock is drawn (`Game -rock`).
+func showOne(place Vec3, radius Num)
+{
+	ref rock = Rock(place, radius, 0)
+	rock.jumpTo(place, Basis3D())
+	rock.setVelocity(Vec3.zero)
+	rock.setSpin(Vec3.zero)
+	alive += 1
+}
+
 # A place in the field around `center`, more likely where the field is dense: places are tried until one
 # passes, so the rocks gather in clumps with room to see between them.
 func clusterPlace(center Vec3, radius Num) Vec3

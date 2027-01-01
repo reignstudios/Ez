@@ -180,10 +180,14 @@ What Rain and Ez need for it:
 
 Order within it: 1 on the near level of detail, then 3, then 4, then 2.
 
+**Built 2027-01-01, all four, as a first cut.** In Ez's shaders: `GPU.writeDepth(depth)`, `sampleLevel(at, level)` on both textures, and `log` and `log2` of a number (`Specification/Shaders.md`; tests `ShaderDepthLevel`, `ShaderDepthVertex`). In Rain: `Graphics-Relief.z`, shader functions any shader asks (`reliefSeen`, `reliefCut`, `reliefFurther`, `reliefDepth`, `reliefLit`), with 8 to 24 layers and a low and a high setting beside it. In Asteroids: the rocks of the nearest level of detail, with the height map of the texture set they already had, at 1k (`rock_boulder_dry_disp_1k.png`, made from the 4k one in Philip's artwork folder). The relief grows in from none where the level begins, so a rock does not jump as it comes near. `Game -rock` shows one large rock from near, still and not turned, for looking at it.
+
+Left open: the numbers are first guesses (`reliefUV`, `reliefDepth` in `Game.z`, and the defs in `Graphics-Relief.z`) and want Philip's eye; the rock model is 257 vertices, so its edge is still made of straight pieces, which the cut roughens but does not round; the picture smears where the surface is seen at a slant and breaks along the seams of the model's texture, as parallax does; the whole `Ship` shader now runs for hidden pixels too, since a stage that writes its depth cannot be left out early (a depth that only ever grows could be told to the GPU, which Ez cannot say yet); the shadow maps and the far levels know the model alone; how many layers is fixed in the shader and not a setting of the game yet.
+
 ## Order
 
 Suggested: **A1 and A2 first**, since D, F and good-looking E all build on them, and shadows are the most visible gain for what the game already draws. **B next**, as a short break between two large pieces; it makes the demo feel finished for little work. Then **A3 to A5**, then **C**, then **D**, **E** and **F** in the order Philip wants the long-term goals.
 
-**2027-01-01: A, B and C are built.** **G is built too, and D as far as its steps 1 and 2.** Next suggested: the rest of **D** (clusters), **E** and **F** in the order Philip chooses. **H** waits. Added by Philip the same day: **K** (SPOM, for detail on near rocks), **I** (light from the lasers, to be thought through first) and **J** (volumetric fog, a stretch goal after I).
+**2027-01-01: A, B and C are built.** **G is built too, and D as far as its steps 1 and 2.** Next suggested: the rest of **D** (clusters), **E** and **F** in the order Philip chooses. **H** waits. Added by Philip the same day: **K** (SPOM, for detail on near rocks, built the same day as a first cut), **I** (light from the lasers, to be thought through first) and **J** (volumetric fog, a stretch goal after I).
 
 C is last of the near ones because it is mostly putting together what exists, and its third step (health and gems on screen) is worth more once sound and shadows are in.

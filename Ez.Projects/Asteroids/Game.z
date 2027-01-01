@@ -21,6 +21,7 @@ var shadows SunShadows                  # The shadows of the sun: four maps, for
 var shadowPipe RenderPipe               # Draws into them.
 var sky Sky                             # Stars and a nebula, behind everything.
 var farRocks FarRocks.Far               # The rocks of the farthest level of detail: a picture each.
+var eye Vec3                            # Where the camera is this frame: every mesh is handed it (`MeshUniforms.camera`).
 var flatPipe RenderPipe                 # Draws the menu and what is shown while flying, over the world.
 var gui GUI.Resources
 def fogStart Num = 200                  # The dark of space begins to take a thing this far from the camera,
@@ -32,6 +33,11 @@ def shadowAbove Num = 300               # A rock this far toward the sun from wh
 def titleTurn Num = 0.15                # On the title screen the camera goes round the ship this fast,
 def titleDistance Num = 14              # and this far from it.
 def titleAside Num = 7                  # It looks this far past the ship, so the menu does not cover it.
+def reliefUV Num = 0.02                 # How deep the surface of a near rock goes in, as a part of its texture,
+def reliefDepth Num = 0.06              # and in the world, for a rock of size 1 (`Shaders.Ship`, "relief").
+var lookAtRock Bool = false             # `Game -rock`: the title screen looks at one large rock from near.
+def lookRadius Num = 6                  # That rock is this large,
+def lookAbove Num = 60                  # and this far above the ship.
 def impactSize Num = 1.5                # How much larger the smoke of a shot that lands is than a puff of the trail.
 
 init main()
@@ -71,6 +77,7 @@ init main()
 	var arguments = Ez.OS.arguments()
 	for argument = arguments.each() {
 		if argument == "-play" { Menu.skipTitle() }
+		if argument == "-rock" { lookAtRock = true }
 	}
 	
 	Sounds.open()
@@ -109,6 +116,7 @@ func flightLoop()
 	Spawns.scatter(flight.position)
 	Pirates.arrive(flight.position)
 	Rocks.scatter(flight.camera)
+	if lookAtRock { Rocks.showOne(flight.position + Vec3(0, lookAbove, 0), lookRadius) }
 	Crates.stack(flight.position + flight.basis.z * 60.0)
 	ref hull = Player.Hull(flight.position)
 	var gemsShown UInt32 = 0            # The count in the title of the window.
@@ -185,6 +193,13 @@ func flightLoop()
 			flight.camera = flight.position + Vec3(round.cos() * titleDistance, titleDistance * 0.3, round.sin() * titleDistance)
 			flight.cameraLook = flight.position + Vec3(-round.sin(), 0, round.cos()) * titleAside   # The ship is beside the menu.
 			flight.cameraUp = Vec3(0, 1, 0)
+			
+			# `-rock`: from one side of the rock, so that its edge and the light on it are both seen.
+			if lookAtRock {
+				var middle = flight.position + Vec3(0, lookAbove, 0)
+				flight.cameraLook = middle + Vec3(0.6, 0, -0.8) * lookRadius        # Past the rock, so the menu does not cover it.
+				flight.camera = middle + Vec3(1.6, 0.5, 1.2) * lookRadius
+			}
 		}
 		
 		if hull.miner.gems != gemsShown {
@@ -194,6 +209,7 @@ func flightLoop()
 		}
 		
 		var view = Mat4.lookAt(flight.camera, flight.cameraLook, Norm3D(flight.cameraUp))
+		eye = flight.camera
 		
 		# The camera is the ear: the first row of the view is its right side.
 		# The engine is not heard while the world stands still.
@@ -334,6 +350,7 @@ func flightLoop()
 		rockBatch.bindTo(pass, 0)
 		shadows.bindTo(pass, 2)
 		sky.bindTo(pass, 3)
+		material.sampler.bindTo(pass, 4, Textures.get("Media/Textures/rock_boulder_dry_disp_1k.png"))
 		shadows.pushTo(step, 1)
 		
 		light.pushTo(step, 0)
@@ -408,7 +425,11 @@ func flightLoop()
 		for level = UInt32.countTo(Rocks.levels) {
 			if level == FarRocks.level { continue }
 			var strength = Rocks.levelTint(level)
-			useMesh(step, pass, rock, viewProjection, Vec4(1, 1, 1, 1), shipModel, Vec4(1, 0, Num::(level * rockRoom), strength))
+			
+			# The nearest level has depth in its surface. For rocks the tint says how much (`Shaders.Ship`).
+			var relief = Vec4(0, 0, Rocks.levelNear, 0)
+			if level == 0 { relief = Vec4(reliefUV, reliefDepth, Rocks.levelNear, 0) }
+			useMesh(step, pass, rock, viewProjection, relief, shipModel, Vec4(1, 0, Num::(level * rockRoom), strength))
 			rockDraw.draw(pass, level)
 		}
 		
@@ -483,9 +504,11 @@ struct MeshUniforms
 	var me.model Mat4
 	var me.tint Vec4
 	var me.field Vec4
+	var me.camera Vec4          # Where the camera is.
 
 	init(transform Mat4, model Mat4, tint Vec4, field Vec4)
 	{
+		me.camera = Vec4(eye, 1)
 		me.transform = transform
 		me.model = model
 		me.tint = tint

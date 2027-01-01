@@ -61,6 +61,9 @@ module Ship Ez.GPU.Shader
 		var me.uv Vec2
 		var me.mode Int32
 		var me.tangent Vec4
+		var me.relief Vec4          # For a rock with depth in its surface. `x`: how deep, as a part of the texture; 0 is none.
+		                            # `y`: how deep in the world. `z`: the level of the height map to read. `w`: unused.
+		var me.clip Vec4            # `x`, `y`: the `z` and `w` of `position`. `z`, `w`: the same of the camera's own place.
 	}
 
 	# `mesh.field.x` says what is drawn: 0 the ship, 1 a rock, 2 a dust cube, 3 unlit, 4 one thing that glows:
@@ -70,6 +73,9 @@ module Ship Ez.GPU.Shader
 	# `y` is the size of a dust cube. For an outline `y` and `z` are its width as a part of the view's
 	# width and height, and `w` the depth.
 	# For rocks, `z` is where their records start in `instances`, and `w` how strongly their kind colors them.
+	# Their `mesh.tint` is no color but the relief, the depth in their surface: `x` how deep it goes as a
+	# part of the texture (0 is none), `y` how deep in the world for a rock of size 1, and `z` the size on
+	# screen, as a part of the distance, under which a rock has none: the relief grows in from there.
 	var mesh MeshUniforms
 	var light Rain.Graphics.SceneLight              # Uniform 0 of the fragment stage: the sun and the fog.
 	var sun Rain.Graphics.SunShadowUniforms         # Uniform 1: the shadows of the sun.
@@ -78,6 +84,7 @@ module Ship Ez.GPU.Shader
 	var normalMap Ez.GPU.Texture2D
 	var shadowMap Ez.GPU.Texture2D                  # Texture 2: the shadow maps of the sun.
 	var sky Ez.GPU.TextureCube                      # Texture 3: what is far away fades into it.
+	var heights Ez.GPU.Texture2D                    # Texture 4: how high the surface of a rock is, from 0 (deep) to 1.
 
 	# Turns `v` about x, then y, then z, by the angles of `by`.
 	func turn(v Vec3, by Vec3) Vec3
@@ -139,6 +146,8 @@ module Ship Ez.GPU.Shader
 		surface.uv = Vec2(0.0, 0.0)
 		surface.mode = 0
 		surface.tangent = Vec4(0.0, 0.0, 0.0, 0.0)
+		surface.relief = Vec4(0.0, 0.0, 0.0, 0.0)
+		surface.clip = Vec4(0.0, 0.0, 0.0, 1.0)
 		return surface
 	}
 
@@ -192,11 +201,25 @@ module Ship Ez.GPU.Shader
 		var instance = instances.get(index.instance + Int32::mesh.field.z)
 		var scale = instance.positionScale.w
 		if scale <= 0.0 { return hidden() }
-		if mesh.field.x == 1.0 { surface.color = Vec4(kindTint(instance.rotation.w, mesh.field.w), 1.0) }
-
 		var by = instance.rotation.xyz
 		surface.world = turn(vertex.position, by) * scale + instance.positionScale.xyz
 		surface.position = mesh.transform.transform(Vec4(surface.world, 1.0))
+
+		if mesh.field.x == 1.0
+		{
+			surface.color = Vec4(kindTint(instance.rotation.w, mesh.field.w), 1.0)
+
+			# The relief grows in as the rock comes near, from none where the level of detail begins.
+			var seen = scale / surface.position.w.max(0.001)
+			var grown = ((seen - mesh.tint.z) / (mesh.tint.z * 0.5).max(0.0001)).clamp(0.0, 1.0)
+
+			# About how many pixels of the height map one pixel of the screen covers: its level is the log of that.
+			var coarse = (surface.position.w / scale * reliefCoarse).max(1.0)
+			surface.relief = Vec4(mesh.tint.x * grown, mesh.tint.y * scale * grown, coarse.log2().min(4.0), 0.0)
+
+			var camera = mesh.transform.transform(Vec4(mesh.camera.xyz, 1.0))
+			surface.clip = Vec4(surface.position.z, surface.position.w, camera.z, camera.w)
+		}
 		surface.normal = turn(vertex.normal, by) * scale
 		surface.tangent = Vec4(turn(vertex.tangent.xyz, by) * scale, vertex.tangent.w)
 		return surface
@@ -204,12 +227,15 @@ module Ship Ez.GPU.Shader
 
 	func unit(v Vec3) Vec3 { return v * (1.0 / v.length()) }
 
+	def reliefCoarse Num = 0.2          # Pixels of the height map to a pixel of the screen, for a rock of size 1 at a distance of 1.
+
 	func frag(surface Surface) Vec4
 	{
 		if surface.mode == 3 { return surface.color }
 
 		var normal = unit(surface.normal)
 		var base = surface.color.xyz
+		var world = surface.world
 		
 		# The shadow falls on the surface itself, not on what the normal map makes of it.
 		var reaching = 1.0
@@ -217,21 +243,48 @@ module Ship Ez.GPU.Shader
 
 		if surface.mode == 1
 		{
+			var uv = surface.uv
 			var tangent = surface.tangent.xyz - normal * surface.tangent.xyz.dot(normal)
 			if tangent.dot() > 0.000001
 			{
 				tangent = unit(tangent)
 				var bitangent = normal.cross(tangent) * surface.tangent.w
-				var mapped = normalMap.sample(surface.uv).xyz * 2.0 - 1.0
+
+				if surface.relief.x > 0.0
+				{
+					var toCamera = light.camera.xyz - surface.world
+					var distance = toCamera.length().max(0.0001)
+					toCamera = toCamera * (1.0 / distance)
+					var along = Vec3(toCamera.dot(tangent), toCamera.dot(bitangent), toCamera.dot(normal))
+					var level = surface.relief.z
+
+					# The rock has depth in its surface (`Rain.Graphics`, relief): the pixel shows the point of
+					# the deeper surface that the camera sees, and is left out past the edge of the rock.
+					var seen = Rain.Graphics.reliefSeen(heights, uv, along, surface.relief.x, level, Rain.Graphics.reliefLayers())
+					if Rain.Graphics.reliefCut(along, seen) { Ez.GPU.discard() }
+					uv = Vec2(seen.x, seen.y)
+
+					# The pixel is as deep as that point, so that what meets the rock meets its surface.
+					var further = Rain.Graphics.reliefFurther(along, seen, surface.relief.y)
+					Ez.GPU.writeDepth(Rain.Graphics.reliefDepth(surface.clip, further, distance))
+					world = surface.world - toCamera * further
+
+					# The surface shades itself. The shadow maps know the model alone, so they are asked
+					# about its point, above.
+					var toSun = light.toSun.xyz
+					reaching *= Rain.Graphics.reliefLit(heights, seen, Vec3(toSun.dot(tangent), toSun.dot(bitangent), toSun.dot(normal)), surface.relief.x, level)
+				}
+
+				var mapped = normalMap.sample(uv).xyz * 2.0 - 1.0
 				normal = unit(tangent * mapped.x + bitangent * mapped.y + normal * mapped.z)
 			}
-			base = albedo.sample(surface.uv).xyz * surface.color.xyz
+			base = albedo.sample(uv).xyz * surface.color.xyz
 		}
 
 		# Rain works out the light and the fog, the same for every shader.
 		var shaded = Rain.Graphics.sunLit(light, base, normal, reaching)
 		if surface.mode == 4 { shaded = base }
-		return Vec4(Rain.Graphics.foggedToSky(light, sky, shaded, surface.world), surface.color.w)
+		return Vec4(Rain.Graphics.foggedToSky(light, sky, shaded, world), surface.color.w)
 	}
 }
 
