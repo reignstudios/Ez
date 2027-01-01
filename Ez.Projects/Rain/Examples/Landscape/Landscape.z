@@ -28,6 +28,8 @@ using Ez.Math
 #	-height 7       how high over the ground,
 #	-heading 0.6    and which way, as an angle round y.
 #	-show 0         What is shown at first: 0 both, 1 the surface alone, 2 the blades alone.
+#	-sun 0.55       Where the sun stands, as an angle round y,
+#	-sunhigh 0.55   and how high: low for long shadows.
 
 # --- Shaders --- #
 
@@ -100,9 +102,11 @@ module Blades Ez.GPU.Shader
 	struct Surface { var me.position Vec4  var me.world Vec3  var me.normal Vec3  var me.color Vec4 }
 	
 	var draw Draw
-	var light SceneLight            # Uniform 1 of the fragment stage.
+	var light SceneLight            # Uniform 1 of the fragment stage,
+	var sun SunShadowUniforms       # and uniform 2: `shadows.pushTo(step, 2)`.
 	var heights Ez.GPU.Texture2D    # Texture 0 of the vertex stage, read as its nearest pixel,
 	var colors Ez.GPU.Texture2D     # and texture 1.
+	var shadowMap Ez.GPU.Texture2D  # Texture 0 of the fragment stage.
 	
 	func vert(vertex BladeVertex) Surface
 	{
@@ -125,8 +129,31 @@ module Blades Ez.GPU.Shader
 		if fadePart(surface.world, draw) > surfaceSpeck() { Ez.GPU.discard() }
 		var normal = surface.normal * (1.0 / surface.normal.length().max(0.0001))
 		if draw.camera.w > 1.5 { return Vec4(normal * 0.5 + 0.5, 1.0) }
-		return Vec4(fogged(light, sunLit(light, surface.color.xyz, normal, 1.0), surface.world), 1.0)
+		# The shadow of the hills is asked for at the foot of the blade, with the way up as the way it faces:
+		# a blade is too thin to stand in its own shadow.
+		var reaching = sunReaching(sun, shadowMap, surface.world, Vec3(0.0, 1.0, 0.0))
+		return Vec4(fogged(light, sunLit(light, surface.color.xyz, normal, reaching), surface.world), 1.0)
 	}
+}
+
+# The ground as the sun sees it, for the maps of the shadows. Only the depth is kept.
+module GroundDepth Ez.GPU.Shader
+{
+	struct Surface { var me.position Vec4 }
+	
+	var draw Draw
+	var heights Ez.GPU.Texture2D    # Texture 0 of the vertex stage, read as its nearest pixel.
+	
+	func vert(vertex Terrain3DVertex) Surface
+	{
+		var ground = terrain3DPlace(vertex.place, Vec2(draw.camera.x, draw.camera.z))
+		var height = terrain3DLift(heights, vertex.place, ground, 64.0, draw.ground.x, draw.ground.z) * draw.ground.y
+		var surface Surface
+		surface.position = draw.transform.transform(Vec4(ground.x, height, ground.y, 1.0))
+		return surface
+	}
+	
+	func frag(surface Surface) Vec4 { return Vec4(0.0, 0.0, 0.0, 0.0) }
 }
 
 # The ground, and on it the grass as a surface.
@@ -135,12 +162,14 @@ module Ground Ez.GPU.Shader
 	struct Surface { var me.position Vec4  var me.world Vec3  var me.slope Vec2 }
 	
 	var draw Draw
-	var light SceneLight            # Uniform 1 of the fragment stage.
+	var light SceneLight            # Uniform 1 of the fragment stage,
+	var sun SunShadowUniforms       # and uniform 2: `shadows.pushTo(step, 2)`.
 	var heights Ez.GPU.Texture2D    # Texture 0 of the vertex stage, read as its nearest pixel.
 	var colors Ez.GPU.Texture2D     # Textures 0 and 1 of the fragment stage: the maps of the whole ground,
 	var normals Ez.GPU.Texture2D
 	var grassColors Ez.GPU.Texture2D    # and 2 and 3: the atlas of the grass.
 	var grassShapes Ez.GPU.Texture2D
+	var shadowMap Ez.GPU.Texture2D      # And 4: the maps of the shadows.
 	
 	func vert(vertex Terrain3DVertex) Surface
 	{
@@ -167,7 +196,8 @@ module Ground Ez.GPU.Shader
 		var base = colors.sample(at).xyz
 		var grows = grassGrows(colors.sampleLevel(at, 0.0).xyz)
 		if grows { base = base * 0.35 + Vec3(0.1, 0.22, 0.06) * 0.65 }     # The earth between the blades.
-		var bare = fogged(light, sunLit(light, base, normal, 1.0), surface.world)
+		var reaching = sunReaching(sun, shadowMap, surface.world, normal)
+		var bare = fogged(light, sunLit(light, base, normal, reaching), surface.world)
 		
 		# Plain ground where no grass grows, where the blades themselves are drawn, and far out.
 		var toCamera = draw.camera.xyz - surface.world
@@ -204,7 +234,7 @@ module Ground Ez.GPU.Shader
 		var faces = shape.xyz * covered * 2.0 - 1.0
 		faces = faces * (1.0 / faces.length().max(0.0001))
 		if draw.camera.w > 1.5 { return Vec4(faces * 0.5 + 0.5, 1.0) }
-		var grass = fogged(light, sunLit(light, color.xyz * covered, faces, 1.0), surface.world)
+		var grass = fogged(light, sunLit(light, color.xyz * covered, faces, reaching), surface.world)
 		
 		# Far out the blades are smaller than a pixel, and the grass goes over into the ground.
 		var thinned = ((distance - draw.fade.z) / (draw.fade.w - draw.fade.z).max(0.001)).clamp(0.0, 1.0)
@@ -243,6 +273,10 @@ var colored Num = 0
 var groundPipe RenderPipe
 var bladePipe RenderPipe
 var bakePipe RenderPipe
+var shadowPipe RenderPipe
+var shadows SunShadows
+var sunTurn Num = 0.55                  # Where the sun stands, as an angle round y,
+var sunHigh Num = 0.55                  # and how high: the `y` of the way to it, beside 1 along the ground.
 var ground Mesh3D
 var tileMesh Mesh3D
 var surface ImpostorSurface
@@ -330,6 +364,8 @@ init main()
 		if word == "-height" { above = number }
 		if word == "-heading" { heading = number }
 		if word == "-show" { shown = Int32::number }
+		if word == "-sun" { sunTurn = number }
+		if word == "-sunhigh" { sunHigh = number }
 		if word == "-color" { colored = number }
 		word = argument
 	}
@@ -340,6 +376,9 @@ init main()
 	groundPipe = RenderPipe(Ground)
 	bladePipe = RenderPipe(Blades)
 	bakePipe = RenderPipe(GrassBake, surface.colors)
+	shadows = SunShadows(2048, 4, 25, 600)
+	shadows.above = 250
+	shadowPipe = RenderPipe(GroundDepth, shadows.target)
 	ground = terrain3DRings(Ground, cells, cellWidth, rings)
 	tileMesh = grassTile(Blades, blades)
 	heights = Terrain3DHeights("../Terrain3D/Media/Peaks_Height.png", span, tall)
@@ -446,8 +485,9 @@ func render()
 	var step = RenderStep() !? return
 	if !surface.baked { bake(step) }
 	
+	var toScreen = camera.viewPort.viewProjectionMatrix
 	var draw Draw
-	draw.transform = camera.viewPort.viewProjectionMatrix
+	draw.transform = toScreen
 	draw.camera = Vec4(at, colored)
 	draw.ground = Vec4(span, tall, heightPixels, 0)
 	draw.size = surface.size()
@@ -456,10 +496,25 @@ func render()
 	if shown == 1 { draw.fade = Vec4(-2, -1, grassThins, grassEnds) }             # Every pixel is past the blades,
 	if shown == 2 { draw.fade = Vec4(100000, 200000, grassThins, grassEnds) }     # or none is.
 	
-	var light = SceneLight(at, Vec3(0.5, 0.8, 0.3))
+	var toSun = Vec3(sunTurn.cos(), sunHigh, sunTurn.sin())
+	var light = SceneLight(at, toSun)
 	light.sunColor = Vec4(1.0, 0.97, 0.9, 0)
-	light.toSun.w = 0.28
+	light.toSun.w = 0.42
 	light.setFog(skyColor(), fogStart, fogDepth)
+	
+	# The ground from the side of the sun, into each map of the shadows. The hills throw the shadows: a
+	# blade of grass is too small for a map that covers hills.
+	shadows.fit(camera.viewPort.viewMatrix, camera.viewPort.projectionMatrix, toSun)
+	for index = Int32.countTo(shadows.count) {
+		var map = shadows.begin(step, shadowPipe, index)
+		draw.transform = shadows.clip(index)
+		SDL.pushGPUVertexUniformData(step.commandBuffer, 0, draw, GPU.sizeof(Draw))
+		nearest.bindToVertex(map, 0, Textures.get("../Terrain3D/Media/Peaks_Height.png"))
+		ground.bindTo(map)
+		SDL.drawGPUIndexedPrimitives(map.renderPass, ground.indexCount, 1, 0, 0, 0)
+		map.end()
+	}
+	draw.transform = toScreen
 	
 	# The ground, with the grass on it where the blades are not drawn.
 	step.begin(groundPipe, true, true)
@@ -468,10 +523,12 @@ func render()
 	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, draw, GPU.sizeof(Draw))
 	SDL.pushGPUFragmentUniformData(step.commandBuffer, 0, draw, GPU.sizeof(Draw))
 	light.pushTo(step, 1)
+	shadows.pushTo(step, 2)
 	nearest.bindToVertex(pass, 0, Textures.get("../Terrain3D/Media/Peaks_Height.png"))
 	smooth.bindTo(pass, 0, Textures.get("../Terrain3D/Media/Peaks_Color.jpg"))
 	smooth.bindTo(pass, 1, Textures.get("../Terrain3D/Media/Peaks_Normal.png"))
 	surface.bindTo(pass, 2)
+	shadows.bindTo(pass, 4)
 	ground.bindTo(pass)
 	SDL.drawGPUIndexedPrimitives(pass.renderPass, ground.indexCount, 1, 0, 0, 0)
 	pass.end()
@@ -481,6 +538,8 @@ func render()
 		step.begin(groundPipe, false, false)
 		var bladePass = RenderPass(bladePipe, step)
 		light.pushTo(step, 1)
+		shadows.pushTo(step, 2)
+		shadows.bindTo(bladePass, 0)
 		nearest.bindToVertex(bladePass, 0, Textures.get("../Terrain3D/Media/Peaks_Height.png"))
 		smooth.bindToVertex(bladePass, 1, Textures.get("../Terrain3D/Media/Peaks_Color.jpg"))
 		tileMesh.bindTo(bladePass)
