@@ -135,6 +135,7 @@ init main()
 		if argument == "-shoot" { shootDummy = true }
 		if argument == "-nolights" { LaserLights.hide() }
 		if argument == "-nomarks" { Marks.hide() }
+		if argument == "-nofeel" { Feel.off() }
 		if argument == "-fire" { Player.fireAlways() }
 	}
 	
@@ -256,6 +257,7 @@ func flightLoop()
 				var knocked = Player.knockDamage(hull)
 				if knocked > 0 { Sounds.knock(flight.position, knocked) }
 				flight.damage += knocked
+				if knocked > 0 { Feel.knock(0.3 + knocked * 1.5) }
 			}
 			Gems.update(dt)
 		}
@@ -288,7 +290,8 @@ func flightLoop()
 			flight.cameraUp = Vec3(0, 1, 0)
 		}
 		if faceSun != 0 { flight.cameraLook = flight.camera + Vec3(0.8, 1, -0.35) * (faceSun * 10.0) }
-		var view = Mat4.lookAt(flight.camera, flight.cameraLook, Norm3D(flight.cameraUp))
+		Feel.step(passed, playing and flight.boosting and flight.deadFor <= 0)
+		var view = Mat4.lookAt(flight.camera, Feel.looks(flight.camera, flight.cameraLook, flight.cameraUp, Run.time), Norm3D(flight.cameraUp))
 		eye = flight.camera
 		
 		# The camera is the ear: the first row of the view is its right side.
@@ -322,6 +325,7 @@ func flightLoop()
 		# The player's ship is destroyed at a damage of 1. It is gone for a while then, and comes back
 		# at a spawn point, any.
 		flight.damage += Num::playerHits * Player.shotDamage
+		if playerHits > 0 { Feel.knock(0.4) }
 		if !playing { }
 		else flight.deadFor > 0 {
 			flight.deadFor -= dt
@@ -354,7 +358,7 @@ func flightLoop()
 		var aspRatio =
 			Num::step.width /
 			Num::step.height
-		var projection = Mat4.perspective(0.85, aspRatio, 0.1, viewFar)
+		var projection = Mat4.perspective(Feel.view(), aspRatio, 0.1, viewFar)
 		var viewProjection = projection.transform(view)
 		dispatchRocks(step.commandBuffer, viewProjection)
 		
