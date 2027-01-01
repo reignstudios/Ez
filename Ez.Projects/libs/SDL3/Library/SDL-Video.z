@@ -37,3 +37,11 @@ func setWindowTitle(window Window*, title const C.Char*) Bool @C("SDL_SetWindowT
 func setWindowFullscreen(window Window*, fullscreen Bool) Bool @C("SDL_SetWindowFullscreen")
 
 func getWindowFromID(id WindowID) Window* @C("SDL_GetWindowFromID")
+
+# A picture in the memory of the program, for writing it to a file.
+struct Surface @C("SDL_Surface")
+def pixelFormatBGRX32 C.Int @C("SDL_PIXELFORMAT_BGRX32")
+def pixelFormatRGBX32 C.Int @C("SDL_PIXELFORMAT_RGBX32")
+func createSurfaceFrom(width C.Int, height C.Int, format C.Int, pixels C.Void[], pitch C.Int) Surface* @C("SDL_CreateSurfaceFrom")
+func destroySurface(surface Surface*) @C("SDL_DestroySurface")
+func savePNG(surface Surface*, file const C.Char*) Bool @C("SDL_SavePNG")

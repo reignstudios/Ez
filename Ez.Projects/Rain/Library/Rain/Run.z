@@ -18,6 +18,8 @@
 #	-frame 60       every frame lasts a 60th of a second, however long it takes,
 #	-hold 300       from frame 300 on no time passes: the picture of that frame stays to be looked at,
 #	-end 400        the program ends at frame 400,
+#	-shot 300 Name.png      the picture of frame 300 is written to that file, by the program itself:
+#	                        what it draws to the window, whether the window is seen or not,
 #	-at x y z turn tilt     where the camera is and which way it looks (`EditorCamera` takes it up).
 #
 # With `-hold` and no `-frame`, a frame lasts a 60th of a second. Without any of them a frame lasts as
@@ -34,6 +36,10 @@ var place Vec3                  # where the camera is,
 var turn Num = 0                # which way it looks, as an angle round y,
 var tilt Num = 0                # and how far up.
 var previous UInt64 = 0
+var shotAt Int64 = -1           # `-shot`: the frame,
+var shotFile Text = ""          # and the file.
+var stillGpu SDL.GPUTexture* = nil
+var still Graphics.Texture?     # What the frame of the still is drawn into, in place of the window.
 var titled Bool = false
 
 # Reads the arguments of the program. Once, before anything asks the run.
@@ -42,6 +48,7 @@ func begin()
 	var arguments = Ez.OS.arguments()
 	var word = ""
 	var count = 0
+	var shotWord = false
 	var x Num = 0
 	var y Num = 0
 	var z Num = 0
@@ -51,6 +58,9 @@ func begin()
 		if word == "-frame" and number > 0 { lasts = 1.0 / number }
 		if word == "-hold" { holdAt = Int64::number }
 		if word == "-end" { endAt = Int64::number }
+		if shotWord { shotFile = copy argument }
+		shotWord = word == "-shot"
+		if shotWord { shotAt = Int64::number }
 		if count > 0 {
 			if count == 5 { x = number }
 			if count == 4 { y = number }
@@ -105,5 +115,65 @@ func ended() Bool
 # True when the run decides what is seen, and the program is not to take the mouse for itself.
 func scripted() Bool
 {
-	return holdAt >= 0 or endAt >= 0
+	return holdAt >= 0 or endAt >= 0 or shotAt >= 0
+}
+
+# True in the frame whose picture is written to a file.
+func stillDue() Bool
+{
+	return shotAt >= 0 and frame == shotAt
+}
+
+# For `RenderStep`: the texture the frame of the still is drawn into, of the size and the kind of the window's.
+func stillTexture(width UInt32, height UInt32) SDL.GPUTexture*
+{
+	var format = SDL.getGPUSwapchainTextureFormat(context.device, context.window)
+	out made = Graphics.Texture(Graphics.describeTarget(width, height, format, SDL.gpu_textureusage_color_target))
+	stillGpu = made.gpu
+	still = take made
+	return stillGpu
+}
+
+# For `RenderStep.submit`, in the frame of the still: ends the frame, waits for the GPU, and writes the
+# picture to the file. The window shows nothing new in that frame.
+func saveStill(command SDL.GPUCommandBuffer*, width UInt32, height UInt32)
+{
+	var device = context.device
+	var size = width * height * 4
+	var info = SDL.GPUTransferBufferCreateInfo(SDL.GPUTransferBufferUsage.download, size)
+	var buffer = SDL.createGPUTransferBuffer(device, info)
+	if !buffer { fault Problem("No memory for the still: `SDL.getError()`") }
+	
+	var pass = SDL.beginGPUCopyPass(command)
+	var source SDL.GPUTextureRegion
+	C.String.memset(source, 0, SDL.GPUTextureRegion.memSize)
+	source.texture = stillGpu
+	source.w = width
+	source.h = height
+	source.d = 1
+	var target SDL.GPUTextureTransferInfo
+	target.transfer_buffer = buffer
+	target.offset = 0
+	target.pixels_per_row = width
+	target.rows_per_layer = height
+	SDL.downloadFromGPUTexture(pass, source, target)
+	SDL.endGPUCopyPass(pass)
+	SDL.submitGPUCommandBuffer(command)
+	SDL.waitForGPUIdle(device)
+	
+	var pixels = SDL.mapGPUTransferBuffer(device, buffer, false)
+	var kind = SDL.pixelFormatBGRX32
+	var format = SDL.getGPUSwapchainTextureFormat(device, context.window)
+	if format == SDL.GPUTextureFormat.r8g8b8a8_unorm or format == SDL.GPUTextureFormat.r8g8b8a8_unorm_srgb { kind = SDL.pixelFormatRGBX32 }
+	var surface = SDL.createSurfaceFrom(C.Int::width, C.Int::height, kind, pixels, C.Int::(width * 4))
+	var saved = false
+	if surface {
+		saved = SDL.savePNG(surface, shotFile)
+		SDL.destroySurface(surface)
+	}
+	SDL.unmapGPUTransferBuffer(device, buffer)
+	SDL.releaseGPUTransferBuffer(device, buffer)
+	if saved { Log.info("RUN `name` frame `frame` is in `shotFile`") }
+	else { Log.error("RUN `name`: the still `shotFile` was not written: `SDL.getError()`") }
+	shotAt = -1
 }

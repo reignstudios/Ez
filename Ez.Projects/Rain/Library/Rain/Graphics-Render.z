@@ -122,6 +122,8 @@ tuple RenderStep
 	var me.device SDL.GPUDevice*
 	var me.commandBuffer SDL.GPUCommandBuffer*
 	var me.swapchainTexture SDL.GPUTexture*
+	var me.windowTexture SDL.GPUTexture*    # What is drawn to for the window: its texture, or that of a still (`Run`).
+	var me.still Bool
 	var me.width UInt32
 	var me.height UInt32
 	
@@ -168,6 +170,9 @@ tuple RenderStep
 			SDL.submitGPUCommandBuffer(me.commandBuffer)
 			fail
 		}
+		me.windowTexture = me.swapchainTexture
+		me.still = Run.stillDue()
+		if me.still { me.windowTexture = Run.stillTexture(me.width, me.height) }
 	}
 	
 	# The passes that follow draw to the window. A pipe with depth gets a depth texture of the size that is
@@ -179,7 +184,7 @@ tuple RenderStep
 			if pipe.depthWidth != me.width or pipe.depthHeight != me.height { pipe.resizeDepth(me.width, me.height) }
 			depth = pipe.depth.gpu
 		}
-		me.aim(me.swapchainTexture, depth, clearColor, clearDepth)
+		me.aim(me.windowTexture, depth, clearColor, clearDepth)
 	}
 	
 	# The color a pass that clears begins with, in place of black. After `begin`, before the pass is made.
@@ -226,6 +231,10 @@ tuple RenderStep
 	
 	func me.submit()
 	{
+		if me.still {
+			Run.saveStill(me.commandBuffer, me.width, me.height)
+			return
+		}
 		SDL.submitGPUCommandBuffer(me.commandBuffer)
 	}
 }
