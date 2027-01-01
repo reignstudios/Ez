@@ -917,6 +917,8 @@ struct GPUTextureTransferInfo @C("SDL_GPUTextureTransferInfo")
 struct GPUTextureRegion @C("SDL_GPUTextureRegion", 40, 8)
 {
 	var me.texture GPUTexture* @C("texture")
+	var me.mip_level UInt32 @C("mip_level")
+	var me.layer UInt32 @C("layer")         # Of a cube, its side: +x, -x, +y, -y, +z, -z.
 	var me.w UInt32 @C("w")
 	var me.h UInt32 @C("h")
 	var me.d UInt32 @C("d")

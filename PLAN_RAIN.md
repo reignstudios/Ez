@@ -5,6 +5,7 @@ Written 2027-01-01, with Philip. The Asteroids game (`Ez.Projects/Asteroids/PLAN
 ## Where Rain stands
 
 - **Drawing**: passes to the window, with depth, and since 2027-01-01 into a `RenderTarget` (colors, depth, or both), which a shader of a later pass reads. Meshes, instance buffers, compute stages that cull and sort, indirect draws, shaders written in Ez.
+- **Sky**: `Sky` draws six pictures as a cube behind everything, since 2027-01-01, in Asteroids.
 - **Light**: one sun and fog, from `SceneLight` of Rain, the same for every shader. Shadows from `SunShadows`, four maps fitted to the camera's view, in `Examples/Shadows` and in Asteroids.
 - **Models**: `Mesh3D` from Assimp files. `Examples/Animation` reads bones and animation and prints them; nothing draws a skinned mesh.
 - **Physics**: `Rain.Physics` on Box3D: boxes and balls, layers, rays, knocks. No joints, no height field, no mesh shapes, though Box3D has all three and the bindings name them.
@@ -118,9 +119,11 @@ After A, for shadows on it. It does not wait on E.
 
 Asked for by Philip on 2027-01-01. Small, and it builds on what A made.
 
-1. A cube texture in Rain and in Ez's shaders (`GPU.TextureCube`, read with a direction), loaded from six pictures or one cross.
-2. The sky as a pass behind everything: a triangle over the screen, at the far depth, that reads the cube along the way each pixel looks.
-3. In Asteroids: stars and a nebula in place of black, and the fog fades to the sky where it fades to black today.
+1. **Built 2027-01-01.** A cube texture in Ez's shaders (`GPU.TextureCube`, read with `sample(way)`; `Specification/Shaders.md`, "Buffers and textures"; test `ShaderTextureCube`) and in Rain: `Texture.cube("Media/Sky/Space_", ".png")` loads six pictures, 'px', 'nx', 'py', 'ny', 'pz', 'nz'.
+2. **Built 2027-01-01.** The sky behind everything: `Sky` (`Graphics-Sky.z`, `Shaders.Sky`) draws one triangle over the screen at the far depth, where nothing nearer was drawn, and reads the cube along the way each pixel looks.
+3. **Built 2027-01-01.** In Asteroids: stars and a nebula in place of black, and what is far away fades into what the sky shows behind it (`foggedToSky` in `Graphics-Light.z`) where it faded to black. The six pictures in `Media/Sky` are placeholders, written by `Placeholder.py` there; a real sky takes their place by the same names.
+
+Left open: one picture laid out as a cross is not read, only six files; the cube has no smaller levels, so small stars may flicker as the camera turns; the sky is drawn for the window only, not into a `RenderTarget`; the dust specks still fade to black; which way each side is turned was checked by eye only, with a sky that has no up or down, so a real sky may show a side mirrored or turned.
 4. Later: the light in shadow taken from the sky, so shaded sides have its color.
 
 ### H. Motion blur
@@ -133,6 +136,6 @@ What it will need first: the scene drawn into a target and shown by a pass of it
 
 Suggested: **A1 and A2 first**, since D, F and good-looking E all build on them, and shadows are the most visible gain for what the game already draws. **B next**, as a short break between two large pieces; it makes the demo feel finished for little work. Then **A3 to A5**, then **C**, then **D**, **E** and **F** in the order Philip wants the long-term goals.
 
-**2027-01-01: A, B and C are built.** Next suggested: **G**, which is short and shows at once, then **D**, **E** and **F** in the order Philip chooses. **H** waits.
+**2027-01-01: A, B and C are built.** **G is built too.** Next suggested: **D**, **E** and **F** in the order Philip chooses. **H** waits.
 
 C is last of the near ones because it is mostly putting together what exists, and its third step (health and gems on screen) is worth more once sound and shadows are in.

@@ -1,0 +1,53 @@
+using Ez.Math
+
+# A sky: six pictures as the sides of a cube round the camera, drawn behind everything.
+#
+#	var sky = Sky("Media/Sky/Space_", ".png")       # 'Space_px.png', 'nx', 'py', 'ny', 'pz', 'nz' (`Texture.cube`).
+#
+#	sky.draw(step, pass, view, projection)          # In the pass to the window, after what is solid and
+#	                                                # before what is see-through: it fills what is left.
+#
+# A shader that lets what is far away fade into the sky has the cube as a texture of its own
+# (`var sky GPU.TextureCube`, handed over with `sky.bindTo(pass, slot)`) and asks `foggedToSky`.
+object Sky @needs(Context)
+{
+	var me.texture Texture
+	var me.sampler Sampler
+	var me.pipeline GraphicsPipeline
+	
+	init(start Text, ending Text)
+	{
+		me.texture = Texture.cube(start, ending)
+		me.sampler = Sampler(Sampler.Filter.linear, Sampler.Edge.clamp) !? { fault Problem("Could not make the sampler of the sky: `SDL.getError()`") }
+		
+		# For the window and its depth: where nothing nearer was drawn, and the depth stays as it is.
+		var shaders = MeshShader(Shaders.Sky)
+		var target = SDL.GPUColorTargetDescription(SDL.getGPUSwapchainTextureFormat(context.device, context.window))
+		var targets = SDL.GPUGraphicsPipelineTargetInfo(1, target, depthFormatOf3D(), true)
+		var raster = SDL.GPURasterizerState(SDL.GPUFillMode.fill, SDL.GPUCullMode.none)
+		var depth = SDL.GPUDepthStencilState(SDL.GPUCompareOp.less_or_equal, true, false, false)
+		var info = SDL.GPUGraphicsPipelineCreateInfo(shaders.vertexShader.gpuShader, shaders.fragmentShader.gpuShader, raster, depth, targets)
+		me.pipeline = GraphicsPipeline(info)
+	}
+	
+	# Draws the sky where the pass has drawn nothing yet. `view` and `projection` are the camera's. The
+	# pipe of the pass is another afterwards: what draws next binds its own.
+	func me.draw(step RenderStep, pass RenderPass, view Mat4, projection Mat4)
+	{
+		var data Shaders.Sky.View
+		data.right = Vec4(Vec3(view.x.x, view.y.x, view.z.x) * (1.0 / projection.x.x), 0)
+		data.up = Vec4(Vec3(view.x.y, view.y.y, view.z.y) * (1.0 / projection.y.y), 0)
+		data.forward = Vec4(Vec3(view.x.z, view.y.z, view.z.z) * -1.0, 0)
+		
+		SDL.bindGPUGraphicsPipeline(pass.renderPass, me.pipeline.gpu)
+		me.sampler.bindTo(pass, 0, me.texture)
+		SDL.pushGPUVertexUniformData(step.commandBuffer, 0, data, GPU.sizeof(Shaders.Sky.View))
+		SDL.drawGPUPrimitives(pass.renderPass, 3, 1, 0, 0)
+	}
+	
+	# The cube as texture `slot` of the fragment stage of a pass, for a shader that fades into the sky.
+	func me.bindTo(pass RenderPass, slot UInt32)
+	{
+		me.sampler.bindTo(pass, slot, me.texture)
+	}
+}

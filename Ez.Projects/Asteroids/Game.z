@@ -19,6 +19,7 @@ var debris SmokeTrail.Trail
 var sparks SmokeTrail.Trail             # What a weak point leaves when it is destroyed.
 var shadows SunShadows                  # The shadows of the sun: four maps, for what the camera sees up to `shadowReach`.
 var shadowPipe RenderPipe               # Draws into them.
+var sky Sky                             # Stars and a nebula, behind everything.
 var flatPipe RenderPipe                 # Draws the menu and what is shown while flying, over the world.
 var gui GUI.Resources
 def fogStart Num = 200                  # The dark of space begins to take a thing this far from the camera,
@@ -60,6 +61,7 @@ init main()
 	debris = SmokeTrail.Trail(Shaders.RockDust, RockDust.capacity)
 	sparks = SmokeTrail.Trail(Shaders.RockDust, 512)
 	
+	sky = Sky("Media/Sky/Space_", ".png")
 	flatPipe = RenderPipe.flat(Rain.Graphics.Shaders.Sprite)
 	gui = GUI.Resources() !? fatal "GUI resources failed"
 	
@@ -320,6 +322,7 @@ func flightLoop()
 		var pass = material.begin(step, true, true)
 		rockBatch.bindTo(pass, 0)
 		shadows.bindTo(pass, 2)
+		sky.bindTo(pass, 3)
 		shadows.pushTo(step, 1)
 		
 		light.pushTo(step, 0)
@@ -414,6 +417,8 @@ func flightLoop()
 		drawParticles(step, pass, debris, viewProjection, Vec4(1, 1, 1, 1), 1.5)
 		drawParticles(step, pass, sparks, viewProjection, Vec4(1, 0.85, 0.2, 1), 0.45)
 		
+		# The sky fills what nothing solid covers, before the dust, which is see-through.
+		sky.draw(step, pass, view, projection)
 		dust.draw(step.commandBuffer, pass.renderPass, viewProjection, right, up, light)
 		pass.end()
 		

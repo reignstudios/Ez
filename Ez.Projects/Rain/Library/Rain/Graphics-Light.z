@@ -58,3 +58,13 @@ func fogged(light SceneLight, color Vec3, world Vec3) Vec3
 	var taken = ((distance - light.camera.w) / light.fog.w.max(0.0001)).clamp(0.0, 1.0)
 	return color.lerp(light.fog.xyz, taken)
 }
+
+# The same where there is a sky: what is far away fades into what the sky shows behind it, so a thing does
+# not stand dark against a bright part of it. `sky` is the cube of a `Sky` (`sky.bindTo`).
+func foggedToSky(light SceneLight, sky Ez.GPU.TextureCube, color Vec3, world Vec3) Vec3
+{
+	var way = world - light.camera.xyz
+	var taken = ((way.length() - light.camera.w) / light.fog.w.max(0.0001)).clamp(0.0, 1.0)
+	if taken <= 0.0 { return color }
+	return color.lerp(sky.sample(way).xyz, taken)
+}

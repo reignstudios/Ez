@@ -66,7 +66,7 @@ object Texture @needs(Context)
 			fault Problem("Could not make the texture '`path`': `SDL.getError()`")
 		}
 		
-		uploadPixels(gpu, surface.pixels, surface.pitch / 4, surface.w, surface.h, true) !! {
+		uploadPixels(gpu, 0, surface.pixels, surface.pitch / 4, surface.w, surface.h, true) !! {
 			destroy(surface)
 			SDL.releaseGPUTexture(device, gpu)
 			fault Problem("Could not fill the texture '`path`': `SDL.getError()`")
@@ -79,12 +79,67 @@ object Texture @needs(Context)
 		me.gpu = gpu
 	}
 	
+	# The six sides of a cube, from six image files of one size, each as wide as high: `Texture.cube("Media/Sky/Space_", ".png")`
+	# loads 'Space_px.png', 'nx', 'py', 'ny', 'pz' and 'nz', the sides toward +x, -x, +y and so on, each as
+	# it is seen from the middle of the cube. A shader reads it along a direction (`GPU.TextureCube`).
+	init cube(start Text, ending Text)
+	{
+		var device = context.device
+		var gpu SDL.GPUTexture* = nil
+		var size UInt32 = 0
+		
+		for side = UInt32.countTo(6)
+		{
+			var name = "px"
+			if side == 1 { name = "nx" }
+			if side == 2 { name = "py" }
+			if side == 3 { name = "ny" }
+			if side == 4 { name = "pz" }
+			if side == 5 { name = "nz" }
+			var path = "`start``name``ending`"
+			
+			var surface = decode(path)
+			if !surface {
+				if gpu { SDL.releaseGPUTexture(device, gpu) }
+				fault Problem("Could not load the side '`path`' of a cube texture: `SDL.getError()`")
+			}
+			
+			# The first side says how large the cube is.
+			if side == 0 {
+				size = surface.w
+				var info = describeTarget(size, size, SDL.GPUTextureFormat.r8g8b8a8_unorm, 0)
+				info.type = SDL.GPUTextureType.cube
+				info.layer_count_or_depth = 6
+				gpu = SDL.createGPUTexture(device, info)
+			}
+			if !gpu or surface.w != size or surface.h != size {
+				var wide = surface.w
+				var high = surface.h
+				destroy(surface)
+				if gpu { SDL.releaseGPUTexture(device, gpu) }
+				fault Problem("The side '`path`' of a cube texture is `wide` by `high`, where `size` by `size` is needed: `SDL.getError()`")
+			}
+			
+			uploadPixels(gpu, side, surface.pixels, surface.pitch / 4, size, size, false) !! {
+				destroy(surface)
+				SDL.releaseGPUTexture(device, gpu)
+				fault Problem("Could not fill the side '`path`' of a cube texture: `SDL.getError()`")
+			}
+			destroy(surface)
+		}
+		
+		me.device = device
+		me.gpu = gpu
+		me.width = size
+		me.height = size
+	}
+	
 	fini() { if isOpen(me.device) { SDL.releaseGPUTexture(me.device, me.gpu) } }
 	
 	# Fills it with RGBA pixels, row after row. For a texture that was made empty, without smaller levels.
 	func me.write(pixels C.Void*, width UInt32, height UInt32)
 	{
-		uploadPixels(me.gpu, pixels, width, width, height, false)
+		uploadPixels(me.gpu, 0, pixels, width, width, height, false)
 	}
 }
 
@@ -144,7 +199,8 @@ func describeTarget(width UInt32, height UInt32, format SDL.GPUTextureFormat, us
 }
 
 # Fills a texture with RGBA pixels, `rowPixels` to a row of the memory. `levels` also makes its smaller levels.
-func uploadPixels(texture SDL.GPUTexture*, pixels C.Void*, rowPixels UInt32, width UInt32, height UInt32, levels Bool)
+# `layer` is 0, or the side of a cube.
+func uploadPixels(texture SDL.GPUTexture*, layer UInt32, pixels C.Void*, rowPixels UInt32, width UInt32, height UInt32, levels Bool)
 {
 	var device = Rain.context.device
 	var bytes UInt32 = rowPixels * 4 * height
@@ -169,6 +225,7 @@ func uploadPixels(texture SDL.GPUTexture*, pixels C.Void*, rowPixels UInt32, wid
 	var target SDL.GPUTextureRegion
 	C.String.memset(target, 0, SDL.GPUTextureRegion.memSize)
 	target.texture = texture
+	target.layer = layer
 	target.w = width
 	target.h = height
 	target.d = 1

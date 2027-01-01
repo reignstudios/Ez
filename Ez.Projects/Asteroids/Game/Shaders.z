@@ -77,6 +77,7 @@ module Ship Ez.GPU.Shader
 	var albedo Ez.GPU.Texture2D
 	var normalMap Ez.GPU.Texture2D
 	var shadowMap Ez.GPU.Texture2D                  # Texture 2: the shadow maps of the sun.
+	var sky Ez.GPU.TextureCube                      # Texture 3: what is far away fades into it.
 
 	# Turns `v` about x, then y, then z, by the angles of `by`.
 	func turn(v Vec3, by Vec3) Vec3
@@ -220,7 +221,7 @@ module Ship Ez.GPU.Shader
 		# Rain works out the light and the fog, the same for every shader.
 		var shaded = Rain.Graphics.sunLit(light, base, normal, reaching)
 		if surface.mode == 4 { shaded = base }
-		return Vec4(Rain.Graphics.fogged(light, shaded, surface.world), surface.color.w)
+		return Vec4(Rain.Graphics.foggedToSky(light, sky, shaded, surface.world), surface.color.w)
 	}
 }
 
