@@ -1,0 +1,510 @@
+using Rain
+using Rain.Graphics
+using Ez.Math
+
+# Grass on ground without end: a `Terrain3D` with an impostor surface of grass laid over it.
+#
+# The ground is that of 'Examples/Terrain3D', and the grass that of 'Examples/ImpostorSurface': a tile of
+# blades, drawn once from every side into an atlas. Near the camera the blades themselves are drawn, each
+# stood on the ground where its foot is. Further out the ground itself shows the grass: each of its pixels
+# reads the atlas as the tile is seen from the camera, and where a blade is in the picture it takes the
+# color of the blade and a depth that much nearer. Between the two, the pixels of one give way to the
+# pixels of the other.
+#
+# Ground that slopes needs one thing more than ground that lies level. The blades stand straight up
+# whatever the ground does, so a slope is the level tile with every point lifted by the ground under it.
+# Seen the other way round: from a pixel of the slope the tile looks as the level tile does from a way to
+# the camera that is lowered by as much as the ground rises along it (`slopedWay`).
+#
+# Grass grows where the color of the ground is green, and not on rock, snow or water (`grassGrows`).
+#
+# - The camera flies by itself, over the ground. Left and right turn it, up and down change how high it flies.
+# - 1 shows both, 2 the surface alone, 3 the blades alone. N colors by the way the grass faces.
+#
+#	-near 14        Where the blades begin to give way to the surface,
+#	-far 30         and where there are none left.
+#	-blades 500     How many blades a tile has.
+#	-speed 10       How fast the camera flies,
+#	-height 7       how high over the ground,
+#	-heading 0.6    and which way, as an angle round y.
+#	-show 0         What is shown at first: 0 both, 1 the surface alone, 2 the blades alone.
+
+# --- Shaders --- #
+
+# A vertex of a blade. `root` is where the blade stands in the tile, along x and z.
+struct BladeVertex { var me.position Vec3  var me.normal Vec3  var me.color Vec4  var me.root Vec2 }
+
+# What all three shaders are drawn with: uniform 0 of both stages.
+struct Draw
+{
+	var me.transform Mat4       # The world to the screen, or the tiles to the picture of a view.
+	var me.place Vec4           # Where the tile lies. `w`: 1 writes the shapes into the atlas, 0 the colors.
+	var me.camera Vec4          # Where the camera is. `w`: 2 colors by the way the grass faces.
+	var me.ground Vec4          # `x`: how wide the square of the world is that the maps lie over. `y`: how tall the
+	                            # ground is at its highest. `z`: how wide the height map is, in pixels.
+	var me.fade Vec4            # `x`, `y`: where the blades give way to the surface, from and to.
+	                            # `z`, `w`: where the surface gives way to the plain ground, from and to.
+	var me.size Vec4            # What `ImpostorSurface.size()` gives,
+	var me.far Vec4             # and `ImpostorSurface.far(parallax)`.
+}
+
+# How far a pixel is on the way from blades to surface, from 0 to 1.
+func fadePart(world Vec3, draw Draw) Num
+{
+	var distance = (world - draw.camera.xyz).length()
+	return ((distance - draw.fade.x) / (draw.fade.y - draw.fade.x).max(0.001)).clamp(0.0, 1.0)
+}
+
+# Whether grass grows on ground of a color: where it is green, more than it is red or blue.
+func grassGrows(color Vec3) Bool
+{
+	return color.y - color.x.max(color.z) > 0.03
+}
+
+# The way to the camera as the level tile is seen, from a pixel of ground that rises by `slope` along x
+# and along z. `way` is the way to the camera in the world, one long. The result is not one long: its
+# `y` is how fast the way rises over the ground.
+func slopedWay(way Vec3, slope Vec2) Vec3
+{
+	return Vec3(way.x, way.y - slope.x * way.x - slope.y * way.z, way.z)
+}
+
+# The tile into the atlas.
+module GrassBake Ez.GPU.Shader
+{
+	struct Surface { var me.position Vec4  var me.normal Vec3  var me.color Vec4  var me.height Num }
+	
+	var draw Draw
+	
+	func vert(vertex BladeVertex) Surface
+	{
+		var surface Surface
+		surface.position = draw.transform.transform(Vec4(vertex.position + draw.place.xyz, 1.0))
+		surface.normal = vertex.normal
+		surface.color = Vec4(vertex.color.xyz, draw.place.w)
+		surface.height = (vertex.position.y / draw.size.w).clamp(0.0, 1.0)
+		return surface
+	}
+	
+	func frag(surface Surface) Vec4
+	{
+		if surface.color.w < 0.5 { return Vec4(surface.color.xyz, 1.0) }
+		var normal = surface.normal * (1.0 / surface.normal.length().max(0.0001))
+		return Vec4(normal * 0.5 + 0.5, surface.height)
+	}
+}
+
+# The blades themselves, near the camera.
+module Blades Ez.GPU.Shader
+{
+	struct Surface { var me.position Vec4  var me.world Vec3  var me.normal Vec3  var me.color Vec4 }
+	
+	var draw Draw
+	var light SceneLight            # Uniform 1 of the fragment stage.
+	var heights Ez.GPU.Texture2D    # Texture 0 of the vertex stage, read as its nearest pixel,
+	var colors Ez.GPU.Texture2D     # and texture 1.
+	
+	func vert(vertex BladeVertex) Surface
+	{
+		# The blade stands on the ground under its foot, and not at all where no grass grows.
+		var root = Vec2(vertex.root.x + draw.place.x, vertex.root.y + draw.place.z)
+		var height = terrain3DHeight(heights, root, draw.ground.x, draw.ground.z) * draw.ground.y
+		var under = colors.sampleLevel(terrain3DFold(root, draw.ground.x, 2048.0), 0.0).xyz
+		
+		var surface Surface
+		surface.world = Vec3(vertex.position.x + draw.place.x, vertex.position.y + height, vertex.position.z + draw.place.z)
+		if !grassGrows(under) { surface.world = Vec3(root.x, height, root.y) }
+		surface.position = draw.transform.transform(Vec4(surface.world, 1.0))
+		surface.normal = vertex.normal
+		surface.color = vertex.color
+		return surface
+	}
+	
+	func frag(surface Surface) Vec4
+	{
+		if fadePart(surface.world, draw) > surfaceSpeck() { Ez.GPU.discard() }
+		var normal = surface.normal * (1.0 / surface.normal.length().max(0.0001))
+		if draw.camera.w > 1.5 { return Vec4(normal * 0.5 + 0.5, 1.0) }
+		return Vec4(fogged(light, sunLit(light, surface.color.xyz, normal, 1.0), surface.world), 1.0)
+	}
+}
+
+# The ground, and on it the grass as a surface.
+module Ground Ez.GPU.Shader
+{
+	struct Surface { var me.position Vec4  var me.world Vec3  var me.slope Vec2 }
+	
+	var draw Draw
+	var light SceneLight            # Uniform 1 of the fragment stage.
+	var heights Ez.GPU.Texture2D    # Texture 0 of the vertex stage, read as its nearest pixel.
+	var colors Ez.GPU.Texture2D     # Textures 0 and 1 of the fragment stage: the maps of the whole ground,
+	var normals Ez.GPU.Texture2D
+	var grassColors Ez.GPU.Texture2D    # and 2 and 3: the atlas of the grass.
+	var grassShapes Ez.GPU.Texture2D
+	
+	func vert(vertex Terrain3DVertex) Surface
+	{
+		var ground = terrain3DPlace(vertex.place, Vec2(draw.camera.x, draw.camera.z))
+		var height = terrain3DLift(heights, vertex.place, ground, 64.0, draw.ground.x, draw.ground.z) * draw.ground.y
+		
+		# How fast the ground rises along x and along z, over a cell of the ring each way.
+		var step = vertex.place.z
+		var alongX = terrain3DHeight(heights, ground + Vec2(step, 0.0), draw.ground.x, draw.ground.z) - terrain3DHeight(heights, ground - Vec2(step, 0.0), draw.ground.x, draw.ground.z)
+		var alongZ = terrain3DHeight(heights, ground + Vec2(0.0, step), draw.ground.x, draw.ground.z) - terrain3DHeight(heights, ground - Vec2(0.0, step), draw.ground.x, draw.ground.z)
+		
+		var surface Surface
+		surface.world = Vec3(ground.x, height, ground.y)
+		surface.position = draw.transform.transform(Vec4(surface.world, 1.0))
+		surface.slope = Vec2(alongX, alongZ) * (draw.ground.y / (step * 2.0))
+		return surface
+	}
+	
+	func frag(surface Surface) Vec4
+	{
+		var ground = Vec2(surface.world.x, surface.world.z)
+		var at = terrain3DFold(ground, draw.ground.x, 2048.0)
+		var normal = terrain3DNormal(normals.sample(at), ground, draw.ground.x)
+		var base = colors.sample(at).xyz
+		var grows = grassGrows(colors.sampleLevel(at, 0.0).xyz)
+		if grows { base = base * 0.35 + Vec3(0.1, 0.22, 0.06) * 0.65 }     # The earth between the blades.
+		var bare = fogged(light, sunLit(light, base, normal, 1.0), surface.world)
+		
+		# Plain ground where no grass grows, where the blades themselves are drawn, and far out.
+		var toCamera = draw.camera.xyz - surface.world
+		var distance = toCamera.length().max(0.0001)
+		var fade = fadePart(surface.world, draw)
+		if !grows or fade <= surfaceSpeck() - 0.004 or distance > draw.fade.w { return Vec4(bare, 1.0) }
+		
+		var views = draw.far.x
+		var way = toCamera * (1.0 / distance)
+		var sloped = slopedWay(way, surface.slope)
+		var rises = sloped.y.max(0.05)
+		var seen = surfaceLifted(sloped * (1.0 / sloped.length().max(0.0001)), draw.far.y)
+		var tile = surfaceTile(ground, Vec2(draw.size.x, draw.size.y))
+		
+		var grid = surfaceGrid(seen, views)
+		var first = Vec2(grid.x.floor().min(views - 1.0), grid.y.floor().min(views - 1.0))
+		var counts = surfaceWeights(grid - first)
+		var atA = surfaceAt(grassShapes, first, tile, seen, draw.size, draw.far)
+		var atB = surfaceAt(grassShapes, surfaceSecond(first, counts, views), tile, seen, draw.size, draw.far)
+		var atC = surfaceAt(grassShapes, surfaceThird(first, views), tile, seen, draw.size, draw.far)
+		
+		# `w` of the colors is how much of the pixel a blade covers: under half, the ground is seen between the blades.
+		var color = grassColors.sampleLevel(atA, 0.0) * counts.x + grassColors.sampleLevel(atB, 0.0) * counts.y + grassColors.sampleLevel(atC, 0.0) * counts.z
+		if color.w < 0.5 { return Vec4(bare, 1.0) }
+		var shape = grassShapes.sampleLevel(atA, 0.0) * counts.x + grassShapes.sampleLevel(atB, 0.0) * counts.y + grassShapes.sampleLevel(atC, 0.0) * counts.z
+		var covered = 1.0 / color.w
+		
+		# The blade stands over the ground, so it is nearer than the ground: the pixel gets the depth of the
+		# place on the way to the camera where the height of the blade is reached.
+		var nearer = surface.world + way * (shape.w * covered * draw.size.w / rises)
+		var onScreen = draw.transform.transform(Vec4(nearer, 1.0))
+		Ez.GPU.writeDepth((onScreen.z / onScreen.w.max(0.0001)).clamp(0.0, 1.0))
+		
+		var faces = shape.xyz * covered * 2.0 - 1.0
+		faces = faces * (1.0 / faces.length().max(0.0001))
+		if draw.camera.w > 1.5 { return Vec4(faces * 0.5 + 0.5, 1.0) }
+		var grass = fogged(light, sunLit(light, color.xyz * covered, faces, 1.0), surface.world)
+		
+		# Far out the blades are smaller than a pixel, and the grass goes over into the ground.
+		var thinned = ((distance - draw.fade.z) / (draw.fade.w - draw.fade.z).max(0.001)).clamp(0.0, 1.0)
+		return Vec4(grass * (1.0 - thinned) + bare * thinned, 1.0)
+	}
+}
+
+# --- What it is made with --- #
+
+def span Num = 1024                     # The maps lie over a square of the world this wide,
+def tall Num = 110                      # and the ground is this tall at its highest.
+def heightPixels Num = 1024             # How wide the height map is.
+def cells UInt32 = 64                   # A ring is this many cells across,
+def cellWidth Num = 1                   # the cells of the first ring are this wide,
+def rings UInt32 = 6                    # and there are this many rings.
+def fogStart Num = 350
+def fogDepth Num = 650
+
+def tileWide Num = 2
+def tileTall Num = 0.7
+def views UInt32 = 16
+def cell UInt32 = 128
+def lowest Num = 0.1
+def grassEnds Num = 260                 # Where the surface has gone over into the plain ground,
+def grassThins Num = 120                # and where it begins to.
+
+var blades Int32 = 500
+var fadeNear Num = 14
+var fadeFar Num = 30
+var speed Num = 10
+var above Num = 7
+var heading Num = 0.6
+var shown Int32 = 0                     # 0 both, 1 the surface alone, 2 the blades alone.
+var colored Num = 0
+
+var groundPipe RenderPipe
+var bladePipe RenderPipe
+var bakePipe RenderPipe
+var ground Mesh3D
+var tileMesh Mesh3D
+var surface ImpostorSurface
+var heights Terrain3DHeights
+var smooth Sampler
+var nearest Sampler
+ref camera Camera3D!
+var at Vec3
+
+func skyColor() Vec3 { return Vec3(0.62, 0.74, 0.86) }
+
+# --- The tile --- #
+
+# A number from 0 to 1 that is the same for the same `seed`, and unlike that of the next.
+func chance(seed Num) Num
+{
+	var turned = (seed * 12.9898).sin() * 43758.55
+	return turned - turned.floor()
+}
+
+# A tile of grass as a mesh: blades that stand on a square from -1 to 1. A blade is one triangle, drawn
+# from both sides, that leans a little. Its normal leans mostly up, so a field of them is lit softly.
+func grassTile(shader Ez.GPU.Shader, count Int32) out Mesh3D
+{
+	var vertexBlock = Block<BladeVertex>(Count::(count * 3))
+	var vertices BladeVertex[] = vertexBlock.items
+	var indexBlock = Block<UInt16>(Count::(count * 6))
+	var indices UInt16[] = indexBlock.items
+	var half = tileWide * 0.5
+	
+	for blade = Int32.countTo(count) {
+		var seed = Num::blade * 7.31 + 1.7
+		var height = 0.18 + chance(seed + 3) * 0.3
+		var wide = 0.035 + chance(seed + 4) * 0.03
+		var tip = Vec4(0.45 + chance(seed + 6) * 0.2, 0.72, 0.22, 1)
+		
+		# One blade in twenty is a tall stalk with a bright head.
+		if blade % 20 == 0 {
+			height = tileTall * (0.75 + chance(seed + 8) * 0.25)
+			wide = 0.06
+			tip = Vec4(0.95, 0.85 - chance(seed + 9) * 0.5, 0.25 + chance(seed + 10) * 0.6, 1)
+		}
+		
+		var foot = Vec3((chance(seed) * 2 - 1) * half, 0, (chance(seed + 1) * 2 - 1) * half)
+		var turn = chance(seed + 2) * 6.283185
+		var side = Vec3(turn.cos(), 0, turn.sin()) * wide
+		var lean = Vec3(-turn.sin(), 0, turn.cos()) * ((chance(seed + 5) - 0.5) * 0.2)
+		
+		var first = blade * 3
+		var vertex BladeVertex
+		vertex.normal = Vec3(-turn.sin() * 0.45, 1, turn.cos() * 0.45)
+		vertex.root = Vec2(foot.x, foot.z)
+		vertex.color = Vec4(0.13, 0.3, 0.07, 1)
+		vertex.position = foot - side
+		vertices[first] = vertex
+		vertex.position = foot + side
+		vertices[first + 1] = vertex
+		vertex.color = tip
+		vertex.position = foot + lean + Vec3(0, height, 0)
+		vertices[first + 2] = vertex
+		
+		var index = blade * 6
+		indices[index] = UInt16::first
+		indices[index + 1] = UInt16::(first + 1)
+		indices[index + 2] = UInt16::(first + 2)
+		indices[index + 3] = UInt16::first
+		indices[index + 4] = UInt16::(first + 2)
+		indices[index + 5] = UInt16::(first + 1)
+	}
+	return Mesh3D(shader, vertices, UInt32::(count * 3), indices, UInt32::(count * 6))
+}
+
+# --- The program --- #
+
+init main()
+{
+	var arguments = Ez.OS.arguments()
+	var word = ""
+	for argument = arguments.each() {
+		var number = Num::C.Lib.atof(argument)
+		if word == "-blades" { blades = Int32::number }
+		if word == "-near" { fadeNear = number }
+		if word == "-far" { fadeFar = number }
+		if word == "-speed" { speed = number }
+		if word == "-height" { above = number }
+		if word == "-heading" { heading = number }
+		if word == "-show" { shown = Int32::number }
+		if word == "-color" { colored = number }
+		word = argument
+	}
+	
+	Rain.open("Landscape", 1280, 720, 0)
+	at = Vec3(0, 150, 0)
+	surface = ImpostorSurface(views, cell, Vec2(tileWide, tileWide), tileTall, lowest)
+	groundPipe = RenderPipe(Ground)
+	bladePipe = RenderPipe(Blades)
+	bakePipe = RenderPipe(GrassBake, surface.colors)
+	ground = terrain3DRings(Ground, cells, cellWidth, rings)
+	tileMesh = grassTile(Blades, blades)
+	heights = Terrain3DHeights("../Terrain3D/Media/Peaks_Height.png", span, tall)
+	smooth = Sampler() !? { fault Problem("Could not make a sampler: `SDL.getError()`") }
+	nearest = Sampler(Sampler.Filter.nearest) !? { fault Problem("Could not make a sampler: `SDL.getError()`") }
+	at.y = heights.heightAt(0, 0) + above
+	
+	camera = Camera3D(0.3)
+	if !camera { return }
+	camera.setPlanes(0.2, 2500)
+	run()
+}
+
+func run()
+{
+	var quit = Input.KeyBind("Quit")
+	quit.map(Input.Key.escape)
+	quit.map(Events.WindowEvent.quit)
+	var left = Input.KeyBind("Left")
+	left.map(Input.Key.left)
+	left.map(Input.Key.a)
+	var right = Input.KeyBind("Right")
+	right.map(Input.Key.right)
+	right.map(Input.Key.d)
+	var up = Input.KeyBind("Up")
+	up.map(Input.Key.up)
+	up.map(Input.Key.w)
+	var down = Input.KeyBind("Down")
+	down.map(Input.Key.down)
+	down.map(Input.Key.s)
+	var both = Input.KeyBind("Both")
+	both.map(Input.Key.num1)
+	var farAlone = Input.KeyBind("Surface")
+	farAlone.map(Input.Key.num2)
+	var bladesAlone = Input.KeyBind("Blades")
+	bladesAlone.map(Input.Key.num3)
+	var byNormal = Input.KeyBind("Normals")
+	byNormal.map(Input.Key.n)
+	
+	var previous = SDL.getTicks()
+	for {
+		Events.update()
+		if quit.justPressed() { return }
+		if both.justPressed() { shown = 0 }
+		if farAlone.justPressed() { shown = 1 }
+		if bladesAlone.justPressed() { shown = 2 }
+		if byNormal.justPressed() { if colored == 2 { colored = 0 } else { colored = 2 } }
+		
+		var ticks = SDL.getTicks()
+		var dt = Num::(ticks - previous) / 1000.0
+		previous = ticks
+		
+		if left.isPressed() { heading -= dt * 0.8 }
+		if right.isPressed() { heading += dt * 0.8 }
+		if up.isPressed() { above += dt * 10 }
+		if down.isPressed() { above = (above - dt * 10).max(1.5) }
+		
+		var way = Vec3(heading.cos(), 0, heading.sin())
+		at = at + way * (speed * dt)
+		
+		# The camera keeps its height over the ground, which it asks of the heights, and goes there softly.
+		var wanted = heights.heightAt(at.x, at.z) + above
+		at.y += (wanted - at.y) * (dt * 2).min(1)
+		at.y = at.y.max(heights.heightAt(at.x, at.z) + 1.2)
+		
+		if !camera { return }
+		camera.lookFrom(at, at + way * 30 - Vec3(0, above * 0.9, 0))
+		render()
+	}
+}
+
+# The tile among its neighbors from every side, into the atlas: the colors, then the shapes.
+func bake(step RenderStep)
+{
+	var draw Draw
+	draw.size = surface.size()
+	for what = UInt32.countTo(2) {
+		var pass = surface.begin(step, bakePipe, what == 1)
+		tileMesh.bindTo(pass)
+		for view = UInt32.countTo(surface.count()) {
+			surface.aim(pass, view)
+			draw.transform = surface.view(view)
+			var z = surface.firstTile()
+			for z <= surface.lastTile() {
+				var x = surface.firstTile()
+				for x <= surface.lastTile() {
+					if surface.shows(view, x, z) {
+						draw.place = Vec4(surface.tilePlace(x, z), Num::what)
+						SDL.pushGPUVertexUniformData(step.commandBuffer, 0, draw, GPU.sizeof(Draw))
+						SDL.drawGPUIndexedPrimitives(pass.renderPass, tileMesh.indexCount, 1, 0, 0, 0)
+					}
+					x += 1
+				}
+				z += 1
+			}
+		}
+		pass.end()
+	}
+	surface.finish(step)
+}
+
+func render()
+{
+	var step = RenderStep() !? return
+	if !surface.baked { bake(step) }
+	
+	var draw Draw
+	draw.transform = camera.viewPort.viewProjectionMatrix
+	draw.camera = Vec4(at, colored)
+	draw.ground = Vec4(span, tall, heightPixels, 0)
+	draw.size = surface.size()
+	draw.far = surface.far(1)
+	draw.fade = Vec4(fadeNear, fadeFar, grassThins, grassEnds)
+	if shown == 1 { draw.fade = Vec4(-2, -1, grassThins, grassEnds) }             # Every pixel is past the blades,
+	if shown == 2 { draw.fade = Vec4(100000, 200000, grassThins, grassEnds) }     # or none is.
+	
+	var light = SceneLight(at, Vec3(0.5, 0.8, 0.3))
+	light.sunColor = Vec4(1.0, 0.97, 0.9, 0)
+	light.toSun.w = 0.28
+	light.setFog(skyColor(), fogStart, fogDepth)
+	
+	# The ground, with the grass on it where the blades are not drawn.
+	step.begin(groundPipe, true, true)
+	step.clearTo(skyColor())
+	var pass = RenderPass(groundPipe, step)
+	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, draw, GPU.sizeof(Draw))
+	SDL.pushGPUFragmentUniformData(step.commandBuffer, 0, draw, GPU.sizeof(Draw))
+	light.pushTo(step, 1)
+	nearest.bindToVertex(pass, 0, Textures.get("../Terrain3D/Media/Peaks_Height.png"))
+	smooth.bindTo(pass, 0, Textures.get("../Terrain3D/Media/Peaks_Color.jpg"))
+	smooth.bindTo(pass, 1, Textures.get("../Terrain3D/Media/Peaks_Normal.png"))
+	surface.bindTo(pass, 2)
+	ground.bindTo(pass)
+	SDL.drawGPUIndexedPrimitives(pass.renderPass, ground.indexCount, 1, 0, 0, 0)
+	pass.end()
+	
+	# The blades near the camera, each tile where the surface has it, over the same colors and depth.
+	if shown != 1 {
+		step.begin(groundPipe, false, false)
+		var bladePass = RenderPass(bladePipe, step)
+		light.pushTo(step, 1)
+		nearest.bindToVertex(bladePass, 0, Textures.get("../Terrain3D/Media/Peaks_Height.png"))
+		smooth.bindToVertex(bladePass, 1, Textures.get("../Terrain3D/Media/Peaks_Color.jpg"))
+		tileMesh.bindTo(bladePass)
+		var reach = Int32::(fadeFar / tileWide) + 2
+		var middleX = Int32::(at.x / tileWide + 0.5).floor()
+		var middleZ = Int32::(at.z / tileWide + 0.5).floor()
+		var z = middleZ - reach
+		for z <= middleZ + reach {
+			var x = middleX - reach
+			for x <= middleX + reach {
+				var place = Vec3(Num::x * tileWide, 0, Num::z * tileWide)
+				place.y = heights.heightAt(place.x, place.z)
+				if (place - at).length() < fadeFar + tileWide * 2 {
+					draw.place = Vec4(place.x, 0, place.z, 0)
+					SDL.pushGPUVertexUniformData(step.commandBuffer, 0, draw, GPU.sizeof(Draw))
+					SDL.pushGPUFragmentUniformData(step.commandBuffer, 0, draw, GPU.sizeof(Draw))
+					SDL.drawGPUIndexedPrimitives(bladePass.renderPass, tileMesh.indexCount, 1, 0, 0, 0)
+				}
+				x += 1
+			}
+			z += 1
+		}
+		bladePass.end()
+	}
+	
+	step.submit()
+}
