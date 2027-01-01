@@ -24,15 +24,15 @@ module Lit Ez.GPU.Shader
 	# Uniform 0 of the vertex stage: the box to the screen, the box to the world, and its color.
 	struct Draw { var me.transform Mat4  var me.model Mat4  var me.color Vec4 }
 	
-	# The color of the sun, and in `w` how much light there is in its shadow. `show.x` is 1 to color each
-	# pixel by the map that shades it.
-	struct Light { var me.color Vec4  var me.show Vec4 }
+	# `show.x` is 1 to color each pixel by the map that shades it.
+	struct Debug { var me.show Vec4 }
 	
 	struct Surface { var me.position Vec4  var me.color Vec4  var me.normal Vec3  var me.world Vec3 }
 	
 	var draw Draw
 	var sun SunShadowUniforms       # Uniform 0 of the fragment stage: `shadows.pushTo(step, 0)`.
-	var light Light                 # Uniform 1.
+	var light SceneLight            # Uniform 1: `light.pushTo(step, 1)`.
+	var debug Debug                 # Uniform 2.
 	var shadowMap Ez.GPU.Texture2D  # Texture 0: `shadows.bindTo(pass, 0)`.
 	
 	func vert(vertex Vertex) Surface
@@ -43,32 +43,6 @@ module Lit Ez.GPU.Shader
 		surface.normal = draw.model.transform(Vec4(vertex.normal, 0.0)).xyz
 		surface.world = draw.model.transform(Vec4(vertex.position, 1.0)).xyz
 		return surface
-	}
-	
-	# 1 when the light got as far as `depth` at a place of the maps, and 0 when something was nearer the sun.
-	func tap(at Vec2, depth Num) Num
-	{
-		if shadowMap.sample(at).x < depth { return 0.0 }
-		return 1.0
-	}
-	
-	# Three places side by side.
-	func taps(at Vec2, depth Num, reach Num) Num
-	{
-		return tap(Vec2(at.x - reach, at.y), depth) + tap(at, depth) + tap(Vec2(at.x + reach, at.y), depth)
-	}
-	
-	# How much of the sun reaches a point, from 0 to 1.
-	func sunAt(world Vec3, normal Vec3) Num
-	{
-		var place = shadowPlace(sun, world, normal)
-		if place.w > 0.5 { return 1.0 }
-		
-		# Nine places of the map, a pixel apart, so the edge of a shadow is a little soft.
-		var at = Vec2(place.x, place.y)
-		var reach = sun.toSun.w
-		var sum = taps(Vec2(at.x, at.y - reach), place.z, reach) + taps(at, place.z, reach) + taps(Vec2(at.x, at.y + reach), place.z, reach)
-		return sum / 9.0
 	}
 	
 	# A color for each map: red for the nearest, then green, blue and yellow, and white past the last.
@@ -85,11 +59,12 @@ module Lit Ez.GPU.Shader
 	func frag(surface Surface) Vec4
 	{
 		var normal = surface.normal * (1.0 / surface.normal.length())
-		var facing = normal.dot(sun.toSun.xyz).max(0.0)
-		var lit = facing * sunAt(surface.world, normal)
 		var base = surface.color.xyz
-		if light.show.x > 0.5 { base = mapColor(surface.world) }
-		return Vec4(base * light.color.xyz * (light.color.w + lit), surface.color.w)
+		if debug.show.x > 0.5 { base = mapColor(surface.world) }
+		
+		# Rain works out the shadow and the light: the same for every shader that asks.
+		var reaching = sunReaching(sun, shadowMap, surface.world, normal)
+		return Vec4(sunLit(light, base, normal, reaching), surface.color.w)
 	}
 }
 
@@ -180,6 +155,7 @@ func render()
 	var turn = now * 0.2
 	var toSun = Vec3(turn.cos(), 1.1, turn.sin())
 	var toScreen = camera.viewPort.viewProjectionMatrix
+	var eye = camera.place.position
 	shadows.fit(camera.viewPort.viewMatrix, camera.viewPort.projectionMatrix, toSun)
 	
 	# First into the shadow maps, from the sun: once for each.
@@ -197,11 +173,15 @@ func render()
 	shadows.bindTo(pass, 0)
 	shadows.pushTo(step, 0)
 	
-	var light Lit.Light
-	light.color = Vec4(1.0, 0.96, 0.88, 0.3)
-	light.show = Vec4(0, 0, 0, 0)
-	if showMaps { light.show.x = 1 }
-	SDL.pushGPUFragmentUniformData(step.commandBuffer, 1, light, GPU.sizeof(Lit.Light))
+	var light = SceneLight(eye, toSun)
+	light.sunColor = Vec4(1.0, 0.96, 0.88, 0)
+	light.toSun.w = 0.3             # The light in the shadow.
+	light.pushTo(step, 1)
+	
+	var debug Lit.Debug
+	debug.show = Vec4(0, 0, 0, 0)
+	if showMaps { debug.show.x = 1 }
+	SDL.pushGPUFragmentUniformData(step.commandBuffer, 2, debug, GPU.sizeof(Lit.Debug))
 	
 	cube.bindTo(pass)
 	drawBoxes(step, pass, toScreen, true)

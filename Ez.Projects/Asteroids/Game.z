@@ -21,6 +21,8 @@ var shadows SunShadows                  # The shadows of the sun: four maps, for
 var shadowPipe RenderPipe               # Draws into them.
 var flatPipe RenderPipe                 # Draws the menu and what is shown while flying, over the world.
 var gui GUI.Resources
+def fogStart Num = 200                  # The dark of space begins to take a thing this far from the camera,
+def fogDepth Num = 200                  # and this much further it is gone.
 def shadowSize UInt32 = 2048            # One map is this many pixels wide and high.
 def shadowFirst Num = 30                # The sharpest map is for what is this near the camera,
 def shadowReach Num = 400               # and nothing further away than this has a shadow: the fog has it by then.
@@ -284,8 +286,10 @@ func flightLoop()
 		RockDust.update(sparks, step.commandBuffer, dt, sparkCount, Rocks.plateSize, Rocks.plateAt, Rocks.plateWay)
 		
 		# The shadows: the ships, the crates and the rocks as the sun sees them, into each of its maps.
-		var environment = Environment.FragmentUniforms(flight.camera)
-		shadows.fit(view, projection, environment.lightDirection.xyz * -1.0)
+		var light = SceneLight(flight.camera, Vec3(0.8, 1, -0.35))
+		light.sunColor = Vec4(1, 0.95, 0.85, 0)
+		light.setFog(Vec3(0, 0, 0), fogStart, fogDepth)
+		shadows.fit(view, projection, light.toSun.xyz)
 		for index = Int32.countTo(shadows.count)
 		{
 			var map = shadows.begin(step, shadowPipe, index)
@@ -318,7 +322,7 @@ func flightLoop()
 		shadows.bindTo(pass, 2)
 		shadows.pushTo(step, 1)
 		
-		SDL.pushGPUFragmentUniformData(step.commandBuffer, 0, environment, UInt32::Environment.FragmentUniforms.memSize)
+		light.pushTo(step, 0)
 		
 		if flight.deadFor <= 0 {
 			useMesh(step, pass, mesh, viewProjection, Vec4(0.43, 0.75, 1, 1), shipModel, 0)
@@ -410,7 +414,7 @@ func flightLoop()
 		drawParticles(step, pass, debris, viewProjection, Vec4(1, 1, 1, 1), 1.5)
 		drawParticles(step, pass, sparks, viewProjection, Vec4(1, 0.85, 0.2, 1), 0.45)
 		
-		dust.draw(step.commandBuffer, pass.renderPass, viewProjection, right, up, environment)
+		dust.draw(step.commandBuffer, pass.renderPass, viewProjection, right, up, light)
 		pass.end()
 		
 		# The menu and what is shown while flying, over the world.

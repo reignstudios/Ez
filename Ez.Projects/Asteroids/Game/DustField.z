@@ -67,7 +67,7 @@ piece Dust
 		SDL.endGPUComputePass(pass)
 	}
 
-	func me.draw(command SDL.GPUCommandBuffer*, pass SDL.GPURenderPass*, projection Mat4, right Vec3, up Vec3, environment Environment.FragmentUniforms)
+	func me.draw(command SDL.GPUCommandBuffer*, pass SDL.GPURenderPass*, projection Mat4, right Vec3, up Vec3, light Rain.Graphics.SceneLight)
 	{
 		var vertex DustVertexUniforms
 		vertex.projection = projection
@@ -78,7 +78,7 @@ piece Dust
 		var particles = me.particles.gpu
 		SDL.bindGPUVertexStorageBuffers(pass, 0, particles, 1)
 		SDL.pushGPUVertexUniformData(command, 0, vertex, UInt32::DustVertexUniforms.memSize)
-		SDL.pushGPUFragmentUniformData(command, 0, environment, UInt32::Environment.FragmentUniforms.memSize)
+		SDL.pushGPUFragmentUniformData(command, 0, light, UInt32::Rain.Graphics.SceneLight.memSize)
 		SDL.drawGPUPrimitives(pass, 6, particleCount, 0, 0)
 	}
 }

@@ -71,8 +71,8 @@ module Ship Ez.GPU.Shader
 	# width and height, and `w` the depth.
 	# For rocks, `z` is where their records start in `instances`, and `w` how strongly their kind colors them.
 	var mesh MeshUniforms
-	var light Environment.FragmentUniforms
-	var sun Rain.Graphics.SunShadowUniforms         # Uniform 1 of the fragment stage.
+	var light Rain.Graphics.SceneLight              # Uniform 0 of the fragment stage: the sun and the fog.
+	var sun Rain.Graphics.SunShadowUniforms         # Uniform 1: the shadows of the sun.
 	var instances Ez.GPU.Buffer<Instance>
 	var albedo Ez.GPU.Texture2D
 	var normalMap Ez.GPU.Texture2D
@@ -193,41 +193,16 @@ module Ship Ez.GPU.Shader
 
 	func unit(v Vec3) Vec3 { return v * (1.0 / v.length()) }
 
-	# 1 when the light got as far as `depth` at a place of the shadow maps, and 0 when something was nearer the sun.
-	func tap(at Vec2, depth Num) Num
-	{
-		if shadowMap.sample(at).x < depth { return 0.0 }
-		return 1.0
-	}
-
-	# Three places side by side.
-	func taps(at Vec2, depth Num, reach Num) Num
-	{
-		return tap(Vec2(at.x - reach, at.y), depth) + tap(at, depth) + tap(Vec2(at.x + reach, at.y), depth)
-	}
-
-	# How much of the sun reaches a point, from 0 to 1: nine places of the map, a pixel apart, so the edge
-	# of a shadow is a little soft.
-	func sunAt(world Vec3, normal Vec3) Num
-	{
-		var place = Rain.Graphics.shadowPlace(sun, world, normal)
-		if place.w > 0.5 { return 1.0 }
-
-		var at = Vec2(place.x, place.y)
-		var reach = sun.toSun.w
-		var sum = taps(Vec2(at.x, at.y - reach), place.z, reach) + taps(at, place.z, reach) + taps(Vec2(at.x, at.y + reach), place.z, reach)
-		return sum / 9.0
-	}
-
 	func frag(surface Surface) Vec4
 	{
 		if surface.mode == 3 { return surface.color }
 
-		var toLight = unit(-light.lightDirection.xyz)
 		var normal = unit(surface.normal)
 		var base = surface.color.xyz
-		var sunlit = 1.0
-		if surface.mode != 4 { sunlit = sunAt(surface.world, normal) }
+		
+		# The shadow falls on the surface itself, not on what the normal map makes of it.
+		var reaching = 1.0
+		if surface.mode != 4 { reaching = Rain.Graphics.sunReaching(sun, shadowMap, surface.world, normal) }
 
 		if surface.mode == 1
 		{
@@ -237,20 +212,15 @@ module Ship Ez.GPU.Shader
 				tangent = unit(tangent)
 				var bitangent = normal.cross(tangent) * surface.tangent.w
 				var mapped = normalMap.sample(surface.uv).xyz * 2.0 - 1.0
-				mapped.xy *= light.materialParams.x
 				normal = unit(tangent * mapped.x + bitangent * mapped.y + normal * mapped.z)
 			}
 			base = albedo.sample(surface.uv).xyz * surface.color.xyz
 		}
 
-		var diffuse = normal.dot(toLight).max(0.0) * sunlit
-		var distance = (surface.world - light.cameraPositionFogDistance.xyz).length()
-		var fog = (distance - light.cameraPositionFogDistance.w) / light.fogColorFogFalloff.w.max(0.0001)
-
-		var lit = light.lightColorEnabled.xyz * (0.2 + diffuse)
-		var shaded = base * Vec3(1.0, 1.0, 1.0).lerp(lit, light.lightColorEnabled.w)
+		# Rain works out the light and the fog, the same for every shader.
+		var shaded = Rain.Graphics.sunLit(light, base, normal, reaching)
 		if surface.mode == 4 { shaded = base }
-		return Vec4(shaded.lerp(light.fogColorFogFalloff.xyz, fog.clamp(0.0, 1.0)), surface.color.w)
+		return Vec4(Rain.Graphics.fogged(light, shaded, surface.world), surface.color.w)
 	}
 }
 
@@ -509,7 +479,7 @@ module Specks Ez.GPU.Shader
 	}
 
 	var view DustField.DustVertexUniforms
-	var light Environment.FragmentUniforms
+	var light Rain.Graphics.SceneLight
 	var particles Ez.GPU.Buffer<Speck>
 
 	func vert(index Ez.GPU.VertexIndex) Surface
@@ -542,9 +512,7 @@ module Specks Ez.GPU.Shader
 		var circle = centered.dot()
 		if circle > 1.0 { Ez.GPU.discard() }
 
-		var distance = (surface.world - light.cameraPositionFogDistance.xyz).length()
-		var fog = ((distance - light.cameraPositionFogDistance.w) / light.fogColorFogFalloff.w.max(0.0001)).clamp(0.0, 1.0)
 		var base = Vec3(0.85, 0.88, 0.92) * (1.0 - circle * 0.5)
-		return Vec4(base.lerp(light.fogColorFogFalloff.xyz, fog), surface.alpha * (1.0 - circle * 0.35))
+		return Vec4(Rain.Graphics.fogged(light, base, surface.world), surface.alpha * (1.0 - circle * 0.35))
 	}
 }

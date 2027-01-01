@@ -20,7 +20,7 @@ using Ez.Math
 #	shadows.bindTo(pass, 0)                                 # In the pass to the window: the texture,
 #	shadows.pushTo(step, 0)                                 # and `SunShadowUniforms` as a uniform of the fragment stage.
 #
-# The shader asks `shadowPlace(sun, world, normal)` where a point is in the texture, and reads it there.
+# The shader asks `sunReaching(sun, shadowMap, world, normal)` how much of the sun reaches a point.
 #
 # The way Godot and Bevy do it: a cascade is a square of a fixed size, as wide as the slice is from corner to
 # corner, so it does not change while the camera turns, and it moves in whole pixels of its map, so a shadow
@@ -98,6 +98,34 @@ func shadowPlace(sun SunShadowUniforms, world Vec3, normal Vec3) Vec4
 	var moved = world + normal * (pixel * 3.0 * slant) + sun.toSun.xyz * pixel
 	var at = to.transform(Vec4(moved, 1.0))
 	return Vec4(at.x, at.y, at.z, 0.0)
+}
+
+# For a shader: how much of the sun reaches a point of the world, from 0, in shadow, to 1. `maps` is the
+# texture of the shadow maps (`shadows.bindTo`), and `normal` is of the surface itself, as long as 1.
+# It reads nine places of the map, a pixel apart, so the edge of a shadow is a little soft.
+func sunReaching(sun SunShadowUniforms, maps Ez.GPU.Texture2D, world Vec3, normal Vec3) Num
+{
+	var place = shadowPlace(sun, world, normal)
+	if place.w > 0.5 { return 1.0 }
+	
+	var reach = sun.toSun.w
+	var sum = shadowRow(maps, Vec2(place.x, place.y - reach), place.z, reach)
+	sum += shadowRow(maps, Vec2(place.x, place.y), place.z, reach)
+	sum += shadowRow(maps, Vec2(place.x, place.y + reach), place.z, reach)
+	return sum / 9.0
+}
+
+# Three places of the shadow maps side by side: how many of them the light got to as far as `depth`.
+func shadowRow(maps Ez.GPU.Texture2D, at Vec2, depth Num, reach Num) Num
+{
+	return shadowTap(maps, Vec2(at.x - reach, at.y), depth) + shadowTap(maps, at, depth) + shadowTap(maps, Vec2(at.x + reach, at.y), depth)
+}
+
+# 1 when the light got as far as `depth` at a place of the shadow maps, and 0 when something was nearer the sun.
+func shadowTap(maps Ez.GPU.Texture2D, at Vec2, depth Num) Num
+{
+	if maps.sample(at).x < depth { return 0.0 }
+	return 1.0
 }
 
 object SunShadows

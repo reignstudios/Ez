@@ -1,0 +1,60 @@
+using Ez.Math
+
+# The light of a scene: one sun, the light there is in its shadow, and a fog that takes what is far away.
+# A shader has it as a uniform of its fragment stage, and asks the functions below, so every shader of a
+# program is lit the same way. With the shadows of the sun ('Graphics-Shadows.z'):
+#
+#	var light SceneLight            # In the shader module: uniforms of the fragment stage,
+#	var sun SunShadowUniforms
+#	var shadowMap GPU.Texture2D     # and the texture of the shadow maps.
+#
+#	var reaching = sunReaching(sun, shadowMap, surface.world, normal)
+#	var color = fogged(light, sunLit(light, base, normal, reaching), surface.world)
+#
+# The program makes one each frame and pushes it: `light.pushTo(step, slot)`.
+struct SceneLight
+{
+	var me.toSun Vec4 @public       # The way to the sun, as long as 1. `w` is how much light there is in its shadow.
+	var me.sunColor Vec4 @public    # The color of the sun. `w` is not used.
+	var me.camera Vec4 @public      # Where the camera is. `w` is how far from it the fog begins,
+	var me.fog Vec4 @public         # the color of the fog, and in `w` over how much further it takes everything.
+	
+	# A white sun, a fifth of it in the shadow, and no fog to speak of.
+	init(camera Vec3, toSun Vec3)
+	{
+		var way = toSun * (1.0 / toSun.length().max(0.000001))
+		me.toSun = Vec4(way, 0.2)
+		me.sunColor = Vec4(1, 1, 1, 0)
+		me.camera = Vec4(camera, 1000000)
+		me.fog = Vec4(0, 0, 0, 1)
+	}
+	
+	# The fog begins `start` from the camera, and `depth` further nothing else is seen.
+	func me.setFog(color Vec3, start Num, depth Num)
+	{
+		me.camera.w = start
+		me.fog = Vec4(color, depth)
+	}
+	
+	# As uniform `slot` of the fragment stage, for the draws that follow.
+	func me.pushTo(step RenderStep, slot UInt32)
+	{
+		SDL.pushGPUFragmentUniformData(step.commandBuffer, slot, me, GPU.sizeof(SceneLight))
+	}
+}
+
+# For a shader: the color of a surface in the light. `normal` is as long as 1, and `reaching` is how much of
+# the sun gets there, from 0, in shadow, to 1 (`sunReaching`, or 1 without shadows).
+func sunLit(light SceneLight, base Vec3, normal Vec3, reaching Num) Vec3
+{
+	var facing = normal.dot(light.toSun.xyz).max(0.0)
+	return base * light.sunColor.xyz * (light.toSun.w + facing * reaching)
+}
+
+# For a shader: a color at a point of the world, with what the fog takes of it.
+func fogged(light SceneLight, color Vec3, world Vec3) Vec3
+{
+	var distance = (world - light.camera.xyz).length()
+	var taken = ((distance - light.camera.w) / light.fog.w.max(0.0001)).clamp(0.0, 1.0)
+	return color.lerp(light.fog.xyz, taken)
+}
