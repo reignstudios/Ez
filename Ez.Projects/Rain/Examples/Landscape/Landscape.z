@@ -51,6 +51,7 @@ using Ez.Math
 #	-contact 0.5    How far a contact shadow is looked for, 0 for none,
 #	-thick 0.6      and how thick a thing is taken to be. `-showcontact` shows them alone.
 #	-hit 3          Throws a rock at the creature by itself after this many seconds (the H key throws one).
+#	-scale 0.5      Draws the world at that part of the window's size; `-notaa`, `-bilinear` ('Rain/Graphics-Scale.z').
 
 # --- Shaders --- #
 
@@ -742,6 +743,7 @@ var colored Num = 0
 var groundPipe RenderPipe
 var surfaces RenderTarget                # What is drawn with no light, for `Lit` to light.
 var litPipe RenderPipe
+var scale RenderScale                   # Draws the world no higher than 1080 pixels in a larger window, smoothed ('Rain/Graphics-Scale.z').
 var contactReach Num = 0.5              # How far a contact shadow is looked for, 0 for none (`-contact`, the X key),
 var contactThick Num = 0.6              # and how thick a thing is taken to be (`-thick`).
 var contactAlone Bool = false           # `-showcontact`, the C key: the contact shadows alone.
@@ -1127,6 +1129,8 @@ init main()
 	var size = Rain.context.getViewSize()
 	surfaces = RenderTarget.surfaces(UInt32::size.width, UInt32::size.height)
 	litPipe = RenderPipe.flat(Lit)
+	scale = RenderScale()
+	scale.speeds = false    # `w` of the speed of a surface is how much of its contact shadow is left out here.
 	groundPipe = RenderPipe(Ground, surfaces)
 	bladePipe = RenderPipe(Blades, surfaces)
 	bakePipe = RenderPipe(GrassBake, surface.colors)
@@ -1360,10 +1364,11 @@ func render()
 	var step = RenderStep() !? return
 	if !surface.baked { bake(step) }
 	if creatures { pose.upload(step) }
+	scale.begin(step)   # From here the step is as large as the world is drawn, which the window may be larger than.
 	
-	var toScreen = camera.viewPort.viewProjectionMatrix
 	var viewMatrix = camera.viewPort.viewMatrix
 	var projection = camera.viewPort.projectionMatrix
+	var toScreen = scale.aside(step, projection).transform(viewMatrix)  # Every frame a part of a pixel aside (`RenderScale.temporal`).
 	var draw Draw
 	draw.transform = toScreen
 	draw.camera = Vec4(at, colored)
@@ -1485,6 +1490,9 @@ func render()
 	shadows.bindTo(lighting, 5)
 	SDL.drawGPUPrimitives(lighting.renderPass, 3, 1, 0, 0)
 	lighting.end()
+	
+	# The picture to the window, smoothed and as large as it.
+	scale.show(step, surfaces, nearest, view)
 	
 	step.submit()
 }

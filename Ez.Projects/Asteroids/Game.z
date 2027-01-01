@@ -15,11 +15,7 @@ var rockDraw IndirectDraw                       # A draw for each level, with ho
 var dust DustField.Dust
 var blur MotionBlur                     # Smears what moves across the screen, by how the camera moved.
 var scale RenderScale                   # Draws the world smaller than a large window, and shows it as large: no higher than 1080 pixels.
-                                        # `Game -scale 0.5`: at that part of the window's size, whatever the window. `-scale 1`: as large as the window.
-                                        # Made larger by FSR 1, sharpened by `-sharp 0.8`; `-bilinear`: by the sampler alone.
-                                        # What is still is smoothed over many frames and what moves by FXAA (`RenderScale.temporal`): a pixel that goes
-                                        # `-still 0.25` pixels in a frame or less is still, and `-moving 2` or more moving. `-fresh 0.1`: how much of a still
-                                        # pixel is the new frame's. `-notaa`: none of it, and `-fxaa`: FXAA alone then.
+                                        # Its arguments are in 'Rain/Graphics-Scale.z': `Game -scale 0.5`, `-notaa`, `-bilinear`.
 var blurred Num = 1                     # `Game -blur 0`: the share of a frame's motion that is blurred, 0 for none.
 var haze Haze.Haze                      # The haze of the field, lit by the sun: the shadows of the rocks stand in it.
 var marks Marks.Marks                   # The marks shots leave on what they hit, drawn into the surfaces.
@@ -113,8 +109,6 @@ init main()
 	haze = Haze.Haze()
 	blur = MotionBlur()
 	scale = RenderScale()
-	scale.how = RenderScale.How.fsr1
-	scale.temporal = true
 	smoke = SmokeTrail.Trail(Shaders.Smoke, SmokeTrail.smokeCount)
 	lasers = SmokeTrail.Trail(Shaders.Lasers, Laser.capacity)
 	pirateLasers = SmokeTrail.Trail(Shaders.Lasers, Laser.capacity)
@@ -134,11 +128,6 @@ init main()
 		if word == "-thick" { contactThick = Num::C.Lib.atof(argument) }
 		if word == "-marks" { Marks.setSize(Num::C.Lib.atof(argument)) }
 		if word == "-blur" { blurred = Num::C.Lib.atof(argument) }
-		if word == "-scale" { scale.fixed = Num::C.Lib.atof(argument) }
-		if word == "-sharp" { scale.sharpness = Num::C.Lib.atof(argument) }
-		if word == "-still" { scale.stillBelow = Num::C.Lib.atof(argument) }
-		if word == "-moving" { scale.movingAbove = Num::C.Lib.atof(argument) }
-		if word == "-fresh" { scale.fresh = Num::C.Lib.atof(argument) }
 		if word == "-gems" { gemsAhead = UInt32::C.Lib.atof(argument) }
 		if word == "-stir" { stirSpeed = Num::C.Lib.atof(argument) }
 		if word == "-spin" { stirSpin = Num::C.Lib.atof(argument) }
@@ -147,9 +136,6 @@ init main()
 		word = argument
 		if argument == "-showcontact" { contactAlone = true }
 		if argument == "-play" { Menu.skipTitle() }
-		if argument == "-fxaa" { scale.smooth = true }
-		if argument == "-bilinear" { scale.how = RenderScale.How.bilinear }
-		if argument == "-notaa" { scale.temporal = false }
 		if argument == "-rock" { lookAtRock = true }
 		if argument == "-side" { fromSide = true }
 		if argument == "-nocrates" { withCrates = false }
@@ -397,8 +383,7 @@ func flightLoop()
 			Num::step.height
 		var projection = Mat4.perspective(Feel.view(), aspRatio, 0.1, viewFar)
 		var steady = projection.transform(view)         # The world to the screen, drawn to no side:
-		projection = scale.aside(step, projection)      # every frame is drawn a part of a pixel aside (`RenderScale.temporal`).
-		var viewProjection = projection.transform(view)
+		var viewProjection = scale.aside(step, projection).transform(view)  # every frame is drawn a part of a pixel aside (`RenderScale.temporal`).
 		dispatchRocks(step.commandBuffer, viewProjection)
 		
 		var forward = Vec3(-view.x.z, -view.y.z, -view.z.z)
@@ -635,7 +620,6 @@ func flightLoop()
 		lit.end()
 		
 		# The picture of the world to the window, blurred by how it moved.
-		seen.toScreen = steady
 		blur.show(step, surfaces, nearest, seen, blurred)
 		scale.show(step, surfaces, nearest, seen)
 		viewBefore = steady     # Drawn to no side, as `RenderScale.temporal` takes the speed of a surface.

@@ -294,6 +294,7 @@ module Temporal Ez.GPU.Shader
 		                        # `w`: how much of a still pixel is this frame's.
 		var me.moving Vec4      # `x`, `y`: how wide and high the picture is. `z`: a pixel that goes less than this many pixels
 		                        # in a frame is still, `w`: and one that goes this many is moving.
+		var me.reads Vec4       # `x`: 1 when `w` of the speed of a surface says how it moves, as `MotionBlur` reads it.
 	}
 	
 	struct Seen { var me.position Vec4 }
@@ -324,6 +325,7 @@ module Temporal Ez.GPU.Shader
 		# How far the pixel went across the screen since the frame before, as `MotionBlur` finds it: by
 		# the camera, from the depth, unless the surface is held to the camera or says how far it went.
 		var speed = speeds.sampleLevel(at, 0.0)
+		if frame.reads.x < 0.5 { speed = Vec4(0.0, 0.0, 0.0, 0.0) }
 		var moved = Vec2(0.0, 0.0)
 		# A surface that says so itself went from where it was, drawn to no side, to where it is drawn now: aside.
 		if speed.w > 1.5 { moved = Vec2(speed.x - frame.aside.x * 0.5, speed.y + frame.aside.y * 0.5) }

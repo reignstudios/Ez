@@ -30,15 +30,23 @@ using Ez.Math
 # a pixel aside, so the program hands its projection through `aside`, and `show` takes the surfaces:
 #
 #	scale.begin(step)
-#	var steady = projection.transform(view)         # The world to the screen, drawn to no side.
-#	projection = scale.aside(step, projection)      # Draw everything with this one.
+#	var toScreen = scale.aside(step, projection).transform(view)    # Draw everything with this one.
 #	...
-#	var seen = SurfaceView(view, projection, ...)
-#	seen.toScreen = steady                          # For `MotionBlur` and `show`, after the light.
+#	var seen = SurfaceView(view, projection, ...)                   # Of the projection itself: drawn to no side.
 #	scale.show(step, surfaces, nearest, seen)
 #
-# A surface that writes its own speed measures it from where it was a frame before drawn to no side
-# (`steady` of that frame) to where it is drawn now.
+# A surface that writes its own speed (`w` of it 2, as `MotionBlur` reads it) measures it from where it
+# was a frame before drawn to no side, to where it is drawn now. `speeds` is false for a program whose
+# surfaces keep something else in the `w` of their speed: every pixel then moves as the camera does.
+#
+# A `RenderScale` is made as Rain draws by itself: FSR 1 and `temporal`. The arguments of the program
+# change it, for a look at each part, in every program that has one:
+#
+#	-scale 0.5      `fixed`: that part of the window, whatever its size. 1: as large as the window.
+#	-bilinear       Made larger by the sampler alone.
+#	-sharp 0.8      `sharpness`.
+#	-notaa          Without `temporal`, and `-fxaa`: with `smooth` then.
+#	-still 0.25     `stillBelow`, `-moving 2`: `movingAbove`, `-fresh 0.1`: `fresh`.
 
 # What a pass of the render scale is handed: how large the picture is that it reads, and the one it writes.
 struct ScaleSizes
@@ -63,6 +71,7 @@ object RenderScale @needs(Context)
 	var me.smoothed Texture?        # The picture after FXAA, when another pass reads it.
 	var me.grown Texture?           # The picture as large as the window, between the two passes of FSR 1.
 	var me.temporal Bool @public    # TAA where the picture is still, FXAA where it moves.
+	var me.speeds Bool @public      # `w` of the speed of a surface says how it moves.
 	var me.stillBelow Num @public   # In pixels a frame.
 	var me.movingAbove Num @public
 	var me.fresh Num @public        # How much of a still pixel is this frame's: less is smoother, and slower to follow a change.
@@ -100,14 +109,15 @@ object RenderScale @needs(Context)
 		me.sampler = Sampler(Sampler.Filter.linear, Sampler.Edge.clamp) !? { fault Problem("Could not make the sampler of the render scale: `SDL.getError()`") }
 		me.most = 1080
 		me.fixed = 0
-		me.how = How.bilinear
+		me.how = How.fsr1
 		me.smooth = false
 		me.sharpness = 0.8
 		me.smoothed = nil
 		me.grown = nil
 		me.smoothPipe = RenderPipe.flat(Shaders.Fxaa)
 		me.temporalPipe = RenderPipe.flat(Shaders.Temporal)
-		me.temporal = false
+		me.temporal = true
+		me.speeds = true
 		me.stillBelow = 0.25
 		me.movingAbove = 2
 		me.fresh = 0.1
@@ -120,6 +130,27 @@ object RenderScale @needs(Context)
 		me.offset = Vec2(0, 0)
 		me.growPipe = RenderPipe.flat(Shaders.FsrEasu)
 		me.sharpPipe = RenderPipe.flat(Shaders.FsrRcas)
+		
+		# The word before says what a number is for.
+		var arguments = Ez.OS.arguments()
+		var asked = 0
+		for argument = arguments.each() {
+			var number = Num::C.Lib.atof(argument)
+			if asked == 1 { me.fixed = number }
+			if asked == 2 { me.sharpness = number }
+			if asked == 3 { me.stillBelow = number }
+			if asked == 4 { me.movingAbove = number }
+			if asked == 5 { me.fresh = number }
+			asked = 0
+			if argument == "-scale" { asked = 1 }
+			if argument == "-sharp" { asked = 2 }
+			if argument == "-still" { asked = 3 }
+			if argument == "-moving" { asked = 4 }
+			if argument == "-fresh" { asked = 5 }
+			if argument == "-fxaa" { me.smooth = true }
+			if argument == "-bilinear" { me.how = How.bilinear }
+			if argument == "-notaa" { me.temporal = false }
+		}
 	}
 	
 	# The scale for a window that is `height` pixels high.
@@ -211,7 +242,8 @@ object RenderScale @needs(Context)
 	# frame, whose `toScreen` is the world to the screen drawn to no side.
 	func me.show(step RenderStep, surfaces RenderTarget, nearest Sampler, seen SurfaceView)
 	{
-		if !me.scaled or !me.temporal {
+		if !me.scaled { return }
+		if !me.temporal {
 			me.show(step)
 			return
 		}
@@ -241,6 +273,8 @@ object RenderScale @needs(Context)
 		frame.aside = Vec4(me.offset.x, me.offset.y, 0, me.fresh)
 		if me.known { frame.aside.z = 1 }
 		frame.moving = Vec4(Num::me.width, Num::me.height, me.stillBelow, me.movingAbove)
+		frame.reads = Vec4(0, 0, 0, 0)
+		if me.speeds { frame.reads.x = 1 }
 		seen.pushTo(step, 0)
 		SDL.pushGPUFragmentUniformData(step.commandBuffer, 1, frame, GPU.sizeof(Shaders.Temporal.Frame))
 		nearest.bindTo(pass, 0, picture.gpu)
@@ -263,6 +297,7 @@ object RenderScale @needs(Context)
 	func me.show(step RenderStep)
 	{
 		if !me.scaled { return }
+		if me.temporal and (me.offset.x != 0 or me.offset.y != 0) { fault Problem("A RenderScale with 'temporal' is shown with the surfaces: show(step, surfaces, nearest, seen).") }
 		me.scaled = false
 		step.drawFull()
 		var larger = me.width < step.width or me.height < step.height
