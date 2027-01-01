@@ -40,7 +40,7 @@ piece ImportedScene
 }
 
 # What a model file gives for each vertex. An input of a shader takes one of them by its name.
-enum MeshChannel { none  position  normal  tangent  uv  color }
+enum MeshChannel { none  position  normal  tangent  uv  color  bones  weights }
 
 func channelOf(name Text) MeshChannel
 {
@@ -49,6 +49,8 @@ func channelOf(name Text) MeshChannel
 	if name == "tangent" { return MeshChannel.tangent }
 	if name == "uv" { return MeshChannel.uv }
 	if name == "color" { return MeshChannel.color }
+	if name == "bones" { return MeshChannel.bones }
+	if name == "weights" { return MeshChannel.weights }
 	return MeshChannel.none
 }
 
@@ -112,6 +114,52 @@ func fillChannel(mesh const Assimp.Mesh*, channel MeshChannel, vertices UInt8[],
 		}
 	}
 	if channel == MeshChannel.tangent and count > 3 and !asBytes { fillHandedness(mesh, vertices, vertexSize, offset) }
+}
+
+# Writes which bones move each vertex and how much: four numbers of each, at `bonesAt` and `weightsAt` of a
+# vertex. A bone is its number in the mesh, as a `Skeleton` of the same file counts them. The weights of a
+# vertex come to one, and a vertex no bone moves hangs on bone 0.
+func fillSkin(mesh const Assimp.Mesh*, vertices UInt8[], vertexSize UInt32, bonesAt UInt32, weightsAt UInt32)
+{
+	var start = UIntPtr::vertices
+	for i = UInt32.countTo(mesh.vertexCount) {
+		var bones = C.Float[]::(start + UIntPtr::(i * vertexSize + bonesAt))
+		var weights = C.Float[]::(start + UIntPtr::(i * vertexSize + weightsAt))
+		for slot = UInt32.countTo(4) {
+			bones[slot] = 0
+			weights[slot] = 0
+		}
+	}
+	
+	for b = UInt32.countTo(mesh.boneCount) {
+		var bone const Assimp.Bone* = mesh.bones[b]
+		for w = UInt32.countTo(bone.weightCount) {
+			var entry const Assimp.VertexWeight* = bone.weights[w]
+			if entry.vertex < mesh.vertexCount {
+				var bones = C.Float[]::(start + UIntPtr::(entry.vertex * vertexSize + bonesAt))
+				var weights = C.Float[]::(start + UIntPtr::(entry.vertex * vertexSize + weightsAt))
+				
+				# Into the place with the least weight, when this is more.
+				var least UInt32 = 0
+				for slot = UInt32.countTo(4) {
+					if weights[slot] < weights[least] { least = slot }
+				}
+				if entry.weight > weights[least] {
+					bones[least] = C.Float::b
+					weights[least] = entry.weight
+				}
+			}
+		}
+	}
+	
+	for i = UInt32.countTo(mesh.vertexCount) {
+		var weights = C.Float[]::(start + UIntPtr::(i * vertexSize + weightsAt))
+		var sum = weights[0] + weights[1] + weights[2] + weights[3]
+		if sum <= 0 { weights[0] = 1 }
+		else {
+			for slot = UInt32.countTo(4) { weights[slot] = weights[slot] / sum }
+		}
+	}
 }
 
 # Writes `w` of every tangent by Rain's standard (`Mesh3D(path, shader)`): 1 where `normal.cross(tangent)`

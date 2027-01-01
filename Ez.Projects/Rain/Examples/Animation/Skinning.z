@@ -1,84 +1,196 @@
-# Minimal Assimp animation example.
-# Loads a `.dae` file, then prints the imported animation data.
-# No rendering yet.
+using Rain
+using Rain.Graphics
+using Ez.Math
 
-# Owns an imported scene, and releases it when it goes out of scope.
-piece ImportedScene
+# A man who walks: a mesh that its bones move, in the vertex stage.
+#
+# The model file gives a mesh, in which each vertex names up to four bones and how much each moves it, the
+# tree of bones, and an animation: where each bone is at some moments. `Mesh3D(path, shader)` fills the
+# `bones` and `weights` of a vertex, a `Skeleton` holds the tree and the animation, and a `SkinPose` works
+# out each frame where every bone is and sends one matrix for each to the GPU. The vertex stage moves a
+# vertex by the matrices of its bones ('Graphics-Skin.z').
+#
+# - The camera goes round the man by itself.
+# - Space stops and starts the animation. R shows the man at rest, as he was modelled. B colors him by the
+#   bone that moves each vertex most.
+#
+#	-time 0.4       Stops the animation at a time, in seconds.
+#	-speed 1        How fast it plays.
+#	-turn 0.8       Stops the camera at an angle round the man.
+#	-rest 1         Shows the man at rest.
+#	-bones 1        Colors by bone.
+
+struct Vertex { var me.position Vec3  var me.normal Vec3  var me.uv Vec2  var me.bones Vec4  var me.weights Vec4 }
+
+module Skinned Ez.GPU.Shader
 {
-	var me.scene const Assimp.Scene*
+	# Uniform 0 of the vertex stage: the world to the screen, and the man to the world. `show.x` is 1 to color by bone.
+	struct Draw { var me.transform Mat4  var me.model Mat4  var me.show Vec4 }
+	struct Surface { var me.position Vec4  var me.world Vec3  var me.normal Vec3  var me.uv Vec2  var me.tint Vec4 }
 	
-	init(path const C.Char*, flags UInt32)
+	var draw Draw
+	var bones Ez.GPU.Buffer<SkinBone>   # Buffer 0 of the vertex stage: `pose.bindTo(pass, 0)`.
+	var light SceneLight                # Uniform 0 of the fragment stage.
+	var skin Ez.GPU.Texture2D           # Texture 0 of the fragment stage.
+	
+	func vert(vertex Vertex) Surface
 	{
-		me.scene = Assimp.importFile(path, flags)
-		if !me.scene { fail }
+		# Each of the four bones says where the vertex is, and each is heard for its weight.
+		var place = Vec4(vertex.position, 1.0)
+		var facing = Vec4(vertex.normal, 0.0)
+		var first = bones.get(Int32::vertex.bones.x).matrix
+		var second = bones.get(Int32::vertex.bones.y).matrix
+		var third = bones.get(Int32::vertex.bones.z).matrix
+		var fourth = bones.get(Int32::vertex.bones.w).matrix
+		var moved = first.transform(place) * vertex.weights.x + second.transform(place) * vertex.weights.y + third.transform(place) * vertex.weights.z + fourth.transform(place) * vertex.weights.w
+		var turned = first.transform(facing) * vertex.weights.x + second.transform(facing) * vertex.weights.y + third.transform(facing) * vertex.weights.z + fourth.transform(facing) * vertex.weights.w
+		
+		var surface Surface
+		var world = draw.model.transform(Vec4(moved.xyz, 1.0))
+		surface.world = world.xyz
+		surface.position = draw.transform.transform(world)
+		surface.normal = draw.model.transform(Vec4(turned.xyz, 0.0)).xyz
+		surface.uv = vertex.uv
+		
+		# A color for the bone that moves the vertex most.
+		var most = vertex.bones.x
+		var weight = vertex.weights.x
+		if vertex.weights.y > weight { most = vertex.bones.y  weight = vertex.weights.y }
+		if vertex.weights.z > weight { most = vertex.bones.z  weight = vertex.weights.z }
+		if vertex.weights.w > weight { most = vertex.bones.w }
+		surface.tint = Vec4(0.5 + 0.5 * (most * 2.1).sin(), 0.5 + 0.5 * (most * 3.3 + 1.0).sin(), 0.5 + 0.5 * (most * 4.7 + 2.0).sin(), draw.show.x)
+		return surface
 	}
 	
-	fini()
+	func frag(surface Surface) Vec4
 	{
-		Assimp.releaseImport(me.scene)
+		var normal = surface.normal * (1.0 / surface.normal.length().max(0.0001))
+		var base = skin.sample(surface.uv).xyz
+		if surface.tint.w > 0.5 { base = surface.tint.xyz }
+		return Vec4(sunLit(light, base, normal, 1.0), 1.0)
 	}
 }
 
+
+var pipe RenderPipe
+var floorPipe RenderPipe
+var man Mesh3D
+var floor Mesh3D
+var skeleton Skeleton
+var pose SkinPose
+var smooth Sampler
+ref camera Camera3D!
+
+var playing Bool = true
+var atRest Bool = false
+var byBone Bool = false
+var speed Num = 1
+var clock Num = 0                       # Where the animation is, in seconds.
+var turn Num = 0.8                      # Where the camera is, as an angle round the man,
+var turning Bool = true                 # and whether it goes round.
+
 init main()
 {
-	var path const C.Char* = "CppExample/simple/model.dae"
-	var imported = ImportedScene(path, Assimp.triangulate) !? {
-		C.IO.puts(Assimp.getErrorString())
-		fatal "Assimp import failed."
+	var arguments = Ez.OS.arguments()
+	var word = ""
+	for argument = arguments.each() {
+		var number = Num::C.Lib.atof(argument)
+		if word == "-time" { clock = number  playing = false }
+		if word == "-speed" { speed = number }
+		if word == "-turn" { turn = number  turning = false }
+		if word == "-rest" { atRest = number > 0.5 }
+		if word == "-bones" { byBone = number > 0.5 }
+		word = argument
 	}
-	var scene = imported.scene
 	
-	IO.printf("Meshes: %u\n", scene.meshCount)
-	IO.printf("Animations: %u\n", scene.animationCount)
+	Rain.open("Skinning", 1280, 720, 0)
+	pipe = RenderPipe(Skinned)
+	floorPipe = RenderPipe(Shaders.VertColor)
+	man = Mesh3D("CppExample/man/model.dae", Skinned)
+	floor = Mesh3D(MeshPreset3D(MeshPreset3D.Kind.cube))
+	skeleton = Skeleton("CppExample/man/model.dae")
+	pose = SkinPose(skeleton)
+	smooth = Sampler() !? { fault Problem("Could not make a sampler: `SDL.getError()`") }
+	Log.info("Skeleton: `skeleton.nodeCount` nodes, `skeleton.boneCount` bones, `skeleton.clipCount` animations, the first `skeleton.length(0)` seconds long")
 	
-	var a UInt32 = 0
-	for a < scene.animationCount {
-		var anim const Assimp.Animation* = scene.animations[a]
+	camera = Camera3D(0.3)
+	if !camera { return }
+	run()
+}
+
+func run()
+{
+	var quit = Input.KeyBind("Quit")
+	quit.map(Input.Key.escape)
+	quit.map(Events.WindowEvent.quit)
+	var pause = Input.KeyBind("Pause")
+	pause.map(Input.Key.spacebar)
+	var rest = Input.KeyBind("Rest")
+	rest.map(Input.Key.r)
+	var colors = Input.KeyBind("Bones")
+	colors.map(Input.Key.b)
+	
+	var previous = SDL.getTicks()
+	for {
+		Events.update()
+		if quit.justPressed() { return }
+		if pause.justPressed() { playing = !playing }
+		if rest.justPressed() { atRest = !atRest }
+		if colors.justPressed() { byBone = !byBone }
 		
-		C.IO.puts("Animation:")
-		C.IO.puts(anim.name.data)
-		IO.printf("  Duration: %f\n", anim.duration)
-		IO.printf("  Ticks per second: %f\n", anim.ticksPerSecond)
-		IO.printf("  Node channels: %u\n", anim.channelCount)
-		IO.printf("  Mesh channels: %u\n", anim.meshChannelCount)
-		IO.printf("  Morph mesh channels: %u\n", anim.morphMeshChannelCount)
+		var ticks = SDL.getTicks()
+		var dt = Num::(ticks - previous) / 1000.0
+		previous = ticks
+		if playing { clock += dt * speed }
+		if turning { turn += dt * 0.3 }
 		
-		var c UInt32 = 0
-		for c < anim.channelCount {
-			var channel const Assimp.NodeAnim* = anim.channels[c]
-			C.IO.puts(channel.nodeName.data)
-			IO.printf("  Position keys: %u\n", channel.positionKeyCount)
-			IO.printf("  Rotation keys: %u\n", channel.rotationKeyCount)
-			IO.printf("  Scaling keys: %u\n", channel.scalingKeyCount)
-			
-			if channel.positionKeyCount > 0 {
-				var key const Assimp.VectorKey[] = channel.positionKeys
-				IO.printf("    First position time: %f\n", key[0].time)
-				IO.printf("    First position x: %f\n", key[0].value.x)
-				IO.printf("    First position y: %f\n", key[0].value.y)
-				IO.printf("    First position z: %f\n", key[0].value.z)
-			}
-			
-			if channel.rotationKeyCount > 0 {
-				var key const Assimp.QuatKey[] = channel.rotationKeys
-				IO.printf("    First rotation time: %f\n", key[0].time)
-				IO.printf("    First rotation w: %f\n", key[0].value.w)
-				IO.printf("    First rotation x: %f\n", key[0].value.x)
-				IO.printf("    First rotation y: %f\n", key[0].value.y)
-				IO.printf("    First rotation z: %f\n", key[0].value.z)
-			}
-			
-			if channel.scalingKeyCount > 0 {
-				var key const Assimp.VectorKey[] = channel.scalingKeys
-				IO.printf("    First scaling time: %f\n", key[0].time)
-				IO.printf("    First scaling x: %f\n", key[0].value.x)
-				IO.printf("    First scaling y: %f\n", key[0].value.y)
-				IO.printf("    First scaling z: %f\n", key[0].value.z)
-			}
-			
-			c = c + 1
-		}
-		
-		a = a + 1
+		if !camera { return }
+		camera.lookFrom(Vec3(turn.cos() * 15, 6.5, turn.sin() * 15), Vec3(0, 3.4, 0))
+		render()
 	}
+}
+
+func render()
+{
+	var step = RenderStep() !? return
+	
+	# Where the bones are now, sent before the pass begins.
+	var clip Int32 = 0
+	if atRest { clip = -1 }
+	pose.set(skeleton, clip, clock)
+	pose.upload(step)
+	
+	var toScreen = camera.viewPort.viewProjectionMatrix
+	step.begin(pipe, true, true)
+	step.clearTo(Vec3(0.16, 0.18, 0.22))
+	var pass = RenderPass(pipe, step)
+	
+	var draw Skinned.Draw
+	draw.transform = toScreen
+	draw.model = Mat4()
+	draw.show = Vec4(0, 0, 0, 0)
+	if byBone { draw.show.x = 1 }
+	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, draw, GPU.sizeof(Skinned.Draw))
+	
+	var light = SceneLight(camera.place.position, Vec3(0.4, 0.8, 0.5))
+	light.sunColor = Vec4(1.0, 0.97, 0.92, 0)
+	light.toSun.w = 0.35
+	light.pushTo(step, 0)
+	
+	pose.bindTo(pass, 0)
+	smooth.bindTo(pass, 0, Textures.get("CppExample/man/diffuse.png"))
+	man.bindTo(pass)
+	SDL.drawGPUIndexedPrimitives(pass.renderPass, man.indexCount, 1, 0, 0, 0)
+	pass.end()
+	
+	# The floor he stands on.
+	step.begin(pipe, false, false)
+	var floorPass = RenderPass(floorPipe, step)
+	floor.bindTo(floorPass)
+	var slab = toScreen.transform(Mat4(Vec3(0, -0.1, 0), Basis3D(), Vec3(6, 0.1, 6)))
+	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, slab, GPU.sizeof(Mat4))
+	SDL.drawGPUIndexedPrimitives(floorPass.renderPass, floor.indexCount, 1, 0, 0, 0)
+	floorPass.end()
+	
+	step.submit()
 }

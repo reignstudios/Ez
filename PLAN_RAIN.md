@@ -119,9 +119,10 @@ Left open after 1 and 2: the picture snaps from one view to the next as a rock t
 ### E. Skinned meshes and active ragdolls
 
 1. Skinning in the vertex stage, from a buffer of bone matrices. PLAN_ALL.md section 12 decided bones are kept apart from a prefab's nodes; this is where how they are stored is settled.
+   - **Done 2027-01-01** (`Graphics-Skin.z`, `Rain/Examples/Animation`). How bones are stored: a `Skeleton` is flat lists, apart from any scene. Every node of the file's tree in one list with its parent before it (`SkinNode`: parent, which bone of the mesh it moves, where it rests), the bind matrix of each bone, and the animations as clips of channels over one list of keys, in seconds. A `SkinPose` holds where each node stands now and the buffer of one matrix for each bone (`SkinBone`, bind to posed), which the vertex stage reads by the four `bones` and `weights` that `Mesh3D(path, shader)` fills into a vertex. `pose.node(index)` gives where a node is, for what a ragdoll or a hand needs. One clip plays, round and round; nothing is blended yet (step 2). Assimp's bones, nodes and matrices are in the binding now. Seen in stills at three moments; the man of the old C++ example runs.
 2. Playing and blending animations.
 3. Joints and capsule shapes in `Rain.Physics`.
-4. The port of JerkRagdolls: bone bodies, motors toward the animated pose, the whole-body pin.
+4. The port of JerkRagdolls: bone bodies, motors toward the animated pose, the whole-body pin. The model for it is the Player mesh of FloppyFliers, which is already rigged for animation by physics (Philip, 2027-01-01).
 5. A creature in the game to shoot.
 
 ### F. Terrain

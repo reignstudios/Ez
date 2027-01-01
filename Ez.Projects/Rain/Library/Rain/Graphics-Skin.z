@@ -1,0 +1,280 @@
+using Ez.Math
+
+# A skeleton: the bones that move the vertices of a mesh, and the animations that move the bones.
+#
+#	var man = Mesh3D("Media/Man.dae", Skinned)          # A shader that takes `bones` and `weights` in a vertex.
+#	var skeleton = Skeleton("Media/Man.dae")            # The bones and the animations of the same file.
+#	var pose = SkinPose(skeleton)
+#
+#	pose.set(skeleton, 0, seconds)                      # Each frame: the first animation at a time, round and round.
+#	pose.upload(step)                                   # Before the pass.
+#	pose.bindTo(pass, 0)                                # In the pass: buffer 0 of the vertex stage.
+#
+# The shader reads the bones as a buffer of records, `var bones GPU.Buffer<SkinBone>`, and moves a vertex
+# by the four it names, each for its weight:
+#
+#	var moved = bones.get(Int32::vertex.bones.x).matrix.transform(place) * vertex.weights.x
+#	          + bones.get(Int32::vertex.bones.y).matrix.transform(place) * vertex.weights.y ...
+#
+# A bone of the buffer is the matrix from the mesh as it was bound to the mesh as it is posed, so a mesh
+# with every bone at rest is drawn as it was modelled.
+#
+# Bones are kept apart from the nodes of a scene: a skeleton is lists of numbers, not things with a place.
+
+# A record of the buffer a skinned shader reads.
+struct SkinBone { var me.matrix Mat4 }
+
+# A node of the tree the bones hang in. Its parent comes before it in the list.
+struct SkinNode
+{
+	var me.parent Int32             # Its place in the list, or -1 for the root.
+	var me.bone Int32               # Which bone of the mesh it moves, or -1.
+	var me.rest Mat4                # Where it is in its parent when no animation moves it.
+}
+
+# What an animation does with one node: keys of its place, its turn and its size.
+struct SkinChannel
+{
+	var me.node Int32
+	var me.places Int32             # Where its keys begin in the list of keys, and how many.
+	var me.placeCount Int32
+	var me.turns Int32
+	var me.turnCount Int32
+	var me.sizes Int32
+	var me.sizeCount Int32
+}
+
+# A value at a time, in seconds: a place or a size in `xyz`, or a turn as a quaternion.
+struct SkinKey { var me.time Num  var me.value Vec4 }
+
+# An animation: some channels, and how long it is in seconds.
+struct SkinClip { var me.first Int32  var me.count Int32  var me.length Num }
+
+func matrixOf(from Assimp.Matrix4x4) Mat4
+{
+	return Mat4(Vec4(from.a1, from.b1, from.c1, from.d1), Vec4(from.a2, from.b2, from.c2, from.d2), Vec4(from.a3, from.b3, from.c3, from.d3), Vec4(from.a4, from.b4, from.c4, from.d4))
+}
+
+piece Skeleton
+{
+	var me.names List<Text>         # The name of each node.
+	var me.nodes List<SkinNode>
+	var me.offsets List<Mat4>       # For each bone: the mesh to the bone, as the mesh was bound.
+	var me.clips List<SkinClip>
+	var me.channels List<SkinChannel>
+	var me.keys List<SkinKey>
+	var me.boneCount Int32
+	var me.nodeCount Int32
+	var me.clipCount Int32
+	
+	# The bones of the first mesh of a model file, and every animation in it. A file that cannot be read
+	# or that has no bones is a fault.
+	init(path Text)
+	{
+		me.names = List<Text>()
+		me.nodes = List<SkinNode>()
+		me.offsets = List<Mat4>()
+		me.clips = List<SkinClip>()
+		me.channels = List<SkinChannel>()
+		me.keys = List<SkinKey>()
+		me.boneCount = 0
+		me.clipCount = 0
+		var imported = ImportedScene(path, Assimp.triangulate + Assimp.limitBoneWeights)
+		var scene = imported.scene
+		if scene.meshCount == 0 { fault Problem("No mesh in '`path`'.") }
+		var mesh const Assimp.Mesh* = scene.meshes[0]
+		if mesh.boneCount == 0 { fault Problem("The mesh of '`path`' has no bones.") }
+		
+		me.nodeCount = 0
+		me.addNode(scene.rootNode, -1)
+		
+		me.boneCount = Int32::mesh.boneCount
+		for b = UInt32.countTo(mesh.boneCount) {
+			var bone const Assimp.Bone* = mesh.bones[b]
+			me.offsets.add(matrixOf(bone.offsetMatrix))
+			var node = me.find(Text(bone.name.data))
+			if node < 0 { fault Problem("A bone of '`path`' has no node to move it.") }
+			var entry = me.nodes[Count::node]
+			entry.bone = Int32::b
+			me.nodes[Count::node] = entry
+		}
+		
+		me.clipCount = Int32::scene.animationCount
+		for a = UInt32.countTo(scene.animationCount) {
+			var animation const Assimp.Animation* = scene.animations[a]
+			var ticks = Num::animation.ticksPerSecond
+			if ticks <= 0 { ticks = 25 }
+			
+			var clip SkinClip
+			clip.first = Int32::me.channels.count
+			clip.count = 0
+			clip.length = Num::animation.duration / ticks
+			for c = UInt32.countTo(animation.channelCount) {
+				var from const Assimp.NodeAnim* = animation.channels[c]
+				var node = me.find(Text(from.nodeName.data))
+				if node >= 0 {
+					var channel SkinChannel
+					channel.node = node
+					channel.places = Int32::me.keys.count
+					channel.placeCount = Int32::from.positionKeyCount
+					for k = UInt32.countTo(from.positionKeyCount) {
+						var key const Assimp.VectorKey* = from.positionKeys[k]
+						me.addKey(Num::key.time / ticks, Vec4(key.value.x, key.value.y, key.value.z, 0))
+					}
+					channel.turns = Int32::me.keys.count
+					channel.turnCount = Int32::from.rotationKeyCount
+					for k = UInt32.countTo(from.rotationKeyCount) {
+						var key const Assimp.QuatKey* = from.rotationKeys[k]
+						me.addKey(Num::key.time / ticks, Vec4(key.value.x, key.value.y, key.value.z, key.value.w))
+					}
+					channel.sizes = Int32::me.keys.count
+					channel.sizeCount = Int32::from.scalingKeyCount
+					for k = UInt32.countTo(from.scalingKeyCount) {
+						var key const Assimp.VectorKey* = from.scalingKeys[k]
+						me.addKey(Num::key.time / ticks, Vec4(key.value.x, key.value.y, key.value.z, 0))
+					}
+					me.channels.add(channel)
+					clip.count += 1
+				}
+			}
+			me.clips.add(clip)
+		}
+	}
+	
+	func me.addKey(time Num, value Vec4)
+	{
+		var key SkinKey
+		key.time = time
+		key.value = value
+		me.keys.add(key)
+	}
+	
+	# A node and the nodes under it, into the lists: a parent before its children.
+	func me.addNode(from const Assimp.Node*, parent Int32)
+	{
+		var node SkinNode
+		node.parent = parent
+		node.bone = -1
+		node.rest = matrixOf(from.transformation)
+		var index = me.nodeCount
+		me.names.add(Text(from.name.data))
+		me.nodes.add(node)
+		me.nodeCount += 1
+		for c = UInt32.countTo(from.childCount) { me.addNode(from.children[c], index) }
+	}
+	
+	# Which node has a name, or -1.
+	func me.find(name Text) Int32
+	{
+		for index = Int32.countTo(me.nodeCount) {
+			if me.names[Count::index] == name { return index }
+		}
+		return -1
+	}
+	
+	# How long an animation is, in seconds.
+	func me.length(clip Int32) Num { return me.clips[Count::clip].length }
+	
+	# The value of some keys at a time: between the two keys round it, as far as the time is from one to the other.
+	func me.valueAt(first Int32, count Int32, time Num, turn Bool) Vec4
+	{
+		var last = first + count - 1
+		if count == 1 or time <= me.keys[Count::first].time { return me.keys[Count::first].value }
+		if time >= me.keys[Count::last].time { return me.keys[Count::last].value }
+		
+		var next = first + 1
+		for next < last and me.keys[Count::next].time < time { next += 1 }
+		var before = me.keys[Count::(next - 1)]
+		var after = me.keys[Count::next]
+		var part = (time - before.time) / (after.time - before.time).max(0.000001)
+		if turn {
+			var from = Quat(before.value.x, before.value.y, before.value.z, before.value.w)
+			var to = Quat(after.value.x, after.value.y, after.value.z, after.value.w)
+			var between = from.slerp(to, part)
+			return Vec4(between.x, between.y, between.z, between.w)
+		}
+		return before.value + (after.value - before.value) * part
+	}
+	
+	# Where a channel has its node in its parent at a time.
+	func me.placed(channel SkinChannel, time Num) Mat4
+	{
+		var place = Vec3(0, 0, 0)
+		var turn = Quat()
+		var size = Vec3(1, 1, 1)
+		if channel.placeCount > 0 { place = me.valueAt(channel.places, channel.placeCount, time, false).xyz }
+		if channel.turnCount > 0 {
+			var value = me.valueAt(channel.turns, channel.turnCount, time, true)
+			turn = Quat(value.x, value.y, value.z, value.w)
+		}
+		if channel.sizeCount > 0 { size = me.valueAt(channel.sizes, channel.sizeCount, time, false).xyz }
+		return Mat4(place, turn, size)
+	}
+}
+
+# A skeleton as it stands at one moment, and the buffer a shader reads it from.
+piece SkinPose @needs(Context)
+{
+	var me.locals List<Mat4>        # Each node in its parent,
+	var me.globals List<Mat4>       # and in the mesh.
+	var me.batch InstanceBatch<SkinBone>
+	
+	init(skeleton Skeleton)
+	{
+		me.locals = List<Mat4>()
+		me.globals = List<Mat4>()
+		for index = Int32.countTo(skeleton.nodeCount) {
+			me.locals.add(skeleton.nodes[Count::index].rest)
+			me.globals.add(Mat4())
+		}
+		me.batch = InstanceBatch<SkinBone>(UInt32::skeleton.boneCount, false)
+	}
+	
+	# Stands the skeleton as animation `clip` has it at a time in seconds. The animation goes round: a
+	# time past its end begins again. A clip that is not there leaves every node at rest.
+	func me.set(skeleton Skeleton, clip Int32, time Num)
+	{
+		for index = Int32.countTo(skeleton.nodeCount) { me.locals[Count::index] = skeleton.nodes[Count::index].rest }
+		
+		if clip >= 0 and clip < skeleton.clipCount {
+			var playing = skeleton.clips[Count::clip]
+			var at = time
+			if playing.length > 0 { at = time - (time / playing.length).floor() * playing.length }
+			for index = Int32.countTo(playing.count) {
+				var channel = skeleton.channels[Count::(playing.first + index)]
+				me.locals[Count::channel.node] = skeleton.placed(channel, at)
+			}
+		}
+		
+		for index = Int32.countTo(skeleton.nodeCount) {
+			var parent = skeleton.nodes[Count::index].parent
+			if parent < 0 { me.globals[Count::index] = me.locals[Count::index] }
+			else { me.globals[Count::index] = me.globals[Count::parent].transform(me.locals[Count::index]) }
+		}
+		
+		# Into the buffer, in the order of the bones.
+		me.batch.begin()
+		for bone = Int32.countTo(skeleton.boneCount) {
+			var record SkinBone
+			record.matrix = Mat4()
+			me.batch.add(record)
+		}
+		for index = Int32.countTo(skeleton.nodeCount) {
+			var bone = skeleton.nodes[Count::index].bone
+			if bone >= 0 {
+				var record SkinBone
+				record.matrix = me.globals[Count::index].transform(skeleton.offsets[Count::bone])
+				me.batch.items[bone] = record
+			}
+		}
+	}
+	
+	# Where a node is in the mesh, as it stands: for what is held in a hand, or a body of the physics.
+	func me.node(index Int32) Mat4 { return me.globals[Count::index] }
+	
+	# Sends the bones, after `set` and before the pass begins.
+	func me.upload(step RenderStep) { me.batch.upload(step) }
+	
+	# The bones as storage buffer `slot` of the vertex stage.
+	func me.bindTo(pass RenderPass, slot UInt32) { me.batch.bindTo(pass, slot) }
+}

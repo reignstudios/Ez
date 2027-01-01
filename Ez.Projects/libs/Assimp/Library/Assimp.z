@@ -10,6 +10,7 @@ struct Scene @C("struct aiScene")
 	var me.textures EmbeddedTexture*[] @C("mTextures")
 	var me.animationCount UInt32 @C("mNumAnimations")
 	var me.animations Animation*[] @C("mAnimations")
+	var me.rootNode Node* @C("mRootNode")
 }
 
 struct Mesh @C("struct aiMesh")
@@ -22,6 +23,56 @@ struct Mesh @C("struct aiMesh")
 	var me.textureCoords Vector3D[][] @C("mTextureCoords")
 	var me.faceCount UInt32 @C("mNumFaces")
 	var me.faces Face[] @C("mFaces")
+	var me.boneCount UInt32 @C("mNumBones")
+	var me.bones Bone*[] @C("mBones")
+}
+
+# Four rows of four numbers: `a1` to `a4` is the first row, and the place is in `a4`, `b4`, `c4`.
+struct Matrix4x4 @C("struct aiMatrix4x4")
+{
+	var me.a1 C.Float @C("a1")
+	var me.a2 C.Float @C("a2")
+	var me.a3 C.Float @C("a3")
+	var me.a4 C.Float @C("a4")
+	var me.b1 C.Float @C("b1")
+	var me.b2 C.Float @C("b2")
+	var me.b3 C.Float @C("b3")
+	var me.b4 C.Float @C("b4")
+	var me.c1 C.Float @C("c1")
+	var me.c2 C.Float @C("c2")
+	var me.c3 C.Float @C("c3")
+	var me.c4 C.Float @C("c4")
+	var me.d1 C.Float @C("d1")
+	var me.d2 C.Float @C("d2")
+	var me.d3 C.Float @C("d3")
+	var me.d4 C.Float @C("d4")
+}
+
+# How much one bone moves one vertex.
+struct VertexWeight @C("struct aiVertexWeight")
+{
+	var me.vertex UInt32 @C("mVertexId")
+	var me.weight C.Float @C("mWeight")
+}
+
+# A bone of a mesh: the vertices it moves, and the matrix from the mesh to the bone as the mesh was bound.
+# It has the name of the node that moves it.
+struct Bone @C("struct aiBone")
+{
+	var me.name String @C("mName")
+	var me.weightCount UInt32 @C("mNumWeights")
+	var me.weights VertexWeight[] @C("mWeights")
+	var me.offsetMatrix Matrix4x4 @C("mOffsetMatrix")
+}
+
+# A node of the tree of a scene, placed in its parent.
+struct Node @C("struct aiNode")
+{
+	var me.name String @C("mName")
+	var me.transformation Matrix4x4 @C("mTransformation")
+	var me.parent Node* @C("mParent")
+	var me.childCount UInt32 @C("mNumChildren")
+	var me.children Node*[] @C("mChildren")
 }
 
 struct Vector3D @C("struct aiVector3D")
@@ -48,6 +99,7 @@ def generateNormals UInt32 @C("aiProcess_GenNormals")
 def calculateTangentSpace UInt32 @C("aiProcess_CalcTangentSpace")
 def triangulate UInt32 @C("aiProcess_Triangulate")
 def flipUVs UInt32 @C("aiProcess_FlipUVs")
+def limitBoneWeights UInt32 @C("aiProcess_LimitBoneWeights")    # At most four bones move a vertex.
 
 func importFile(path const C.Char*, flags UInt32) const Scene* @C("aiImportFile")
 func releaseImport(scene const Scene*) @C("aiReleaseImport")

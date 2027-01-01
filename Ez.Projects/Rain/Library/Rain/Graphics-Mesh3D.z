@@ -85,7 +85,7 @@ object Mesh3D
 	}
 	
 	# The first mesh of a model file, with the vertices `shader` takes: at most 65536 of them. Each input of
-	# the shader is filled by its name: `position`, `normal`, `tangent`, `uv`,
+	# the shader is filled by its name: `position`, `normal`, `tangent`, `uv`, `bones` and `weights` (which bones of a `Skeleton` move the vertex, and how much: four decimals each),
 	# and `color`, which is white, as a `Vec4` or an `RGBA`. Another name is a fault, and so is a file that is missing or cannot be read.
 	# `Meshes.get(path, shader)` loads a file once.
 	#
@@ -97,7 +97,7 @@ object Mesh3D
 	{
 		# Assimp hands out texture places with `v` up the picture, whatever the file says: `flipUVs` makes it
 		# down the picture, as a texture is read, and as a glTF file has it.
-		var flags = Assimp.triangulate + Assimp.generateNormals + Assimp.calculateTangentSpace + Assimp.flipUVs
+		var flags = Assimp.triangulate + Assimp.generateNormals + Assimp.calculateTangentSpace + Assimp.flipUVs + Assimp.limitBoneWeights
 		var imported = ImportedScene(path, flags)
 		var scene = imported.scene
 		if scene.meshCount == 0 { fault Problem("No mesh in '`path`'.") }
@@ -109,6 +109,8 @@ object Mesh3D
 		var vertexBlock = Block<UInt8>(Count::(mesh.vertexCount * vertexSize))
 		var indexBlock = Block<UInt16>(mesh.faceCount * 3)
 		var indices UInt16[] = indexBlock.items
+		var bonesAt Int32 = -1          # Where in a vertex the bones go, for a shader that takes them,
+		var weightsAt Int32 = -1        # and their weights.
 		
 		for index = Int32.countTo(shader.vertexInputCount()) {
 			var input = shader.vertexInput(index)
@@ -116,9 +118,18 @@ object Mesh3D
 			var channel = channelOf(name)
 			var asBytes = input.kind == Ez.GPU.NumberKind.byteUnit
 			if channel == MeshChannel.none or (input.kind != Ez.GPU.NumberKind.decimal and !asBytes) {
-				fault Problem("The shader takes `name` in a vertex, which a model file does not give ('`path`'). It gives position, normal, tangent, uv and color, as decimals or as an RGBA.")
+				fault Problem("The shader takes `name` in a vertex, which a model file does not give ('`path`'). It gives position, normal, tangent, uv and color, as decimals or as an RGBA, and bones and weights as four decimals.")
 			}
-			fillChannel(mesh, channel, vertexBlock.items, vertexSize, UInt32::input.offset, input.count, asBytes)
+			if channel == MeshChannel.bones or channel == MeshChannel.weights {
+				if input.count != 4 or asBytes { fault Problem("The shader takes `name` in a vertex as something other than four decimals ('`path`').") }
+				if channel == MeshChannel.bones { bonesAt = Int32::input.offset }
+				else { weightsAt = Int32::input.offset }
+			}
+			else { fillChannel(mesh, channel, vertexBlock.items, vertexSize, UInt32::input.offset, input.count, asBytes) }
+		}
+		if bonesAt >= 0 or weightsAt >= 0 {
+			if bonesAt < 0 or weightsAt < 0 { fault Problem("A shader that takes bones in a vertex takes weights too, and the other way round ('`path`').") }
+			fillSkin(mesh, vertexBlock.items, vertexSize, UInt32::bonesAt, UInt32::weightsAt)
 		}
 		
 		for i = UInt32.countTo(mesh.faceCount)
