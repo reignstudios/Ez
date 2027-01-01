@@ -363,29 +363,12 @@ module Haze Ez.GPU.Shader
 	
 	func frag(seen Seen) Vec4
 	{
+		# As far as the pixel sees, and no further than the shadow maps reach (`sunHaze`).
 		var at = Rain.Graphics.surfaceAt(view)
-		var way = view.forward.xyz + view.right.xyz * (at.x * 2.0 - 1.0) + view.up.xyz * (1.0 - at.y * 2.0)
-		way = way * (1.0 / way.length())
-		
-		# As far as the pixel sees, and no further than the shadow maps reach.
-		var reach = sun.ends.w
-		var deep = reach
+		var far = 1000000.0
 		var depth = depths.sampleLevel(at, 0.0).x
-		if depth < 1.0 { deep = (Rain.Graphics.surfacePlace(view, at, depth) - view.camera.xyz).length().min(reach) }
-		
-		# Ten steps, begun at a speck of the pixel, so that they show as grain and not as bands.
-		var stride = deep / 10.0
-		var along = stride * Rain.Graphics.surfaceSpeck()
-		var sum = 0.0
-		for index = Int32.countTo(10) {
-			sum += Rain.Graphics.sunReachingOnce(sun, shadowMap, view.camera.xyz + way * along)
-			along += stride
-		}
-		
-		# The haze throws most of the light on along the way it came, so it is brightest toward the sun.
-		var toward = way.dot(light.toSun.xyz).max(0.0)
-		var thrown = 0.25 + 0.75 * toward * toward
-		return Vec4(light.sunColor.xyz * (light.sunColor.w * thrown * (sum / 10.0) * (deep / reach)), 0.0)
+		if depth < 1.0 { far = (Rain.Graphics.surfacePlace(view, at, depth) - view.camera.xyz).length() }
+		return Vec4(Rain.Graphics.sunHaze(light, sun, shadowMap, view, far, light.sunColor.w, sun.ends.w, 0.0, 0.0), 0.0)
 	}
 }
 

@@ -691,62 +691,23 @@ module Lit Ez.GPU.Shader
 		
 		var reaching = sunReaching(sun, shadowMap, asked, normal) * touching
 		
-		# Clouds: their shadows roll over the world. A noise lies on a level far overhead and moves with
-		# the time, and a place is in the shadow of what the noise is where its way to the sun meets that
-		# level. `sunColor.w`: how much of the sun a cloud takes. `view.camera.w`: the time.
-		# A cloud takes the sun itself, all of it: under one nothing throws a shadow of the sun. What a cloud
-		# lets through comes from all of the sky at once, so it has no way and no shadow: it is added evenly,
-		# less of it the more of the sun a cloud takes (`sunColor.w`).
-		var under = Vec3(0.0, 0.0, 0.0)
-		if light.sunColor.w > 0.0 {
-			var cloud = clouded(world)
-			reaching = reaching * (1.0 - cloud)
-			under = base * light.sunColor.xyz * (cloud * (1.0 - light.sunColor.w) * 0.6)
-		}
+		# Clouds: their shadows roll over the world, and under one nothing throws a shadow of the sun
+		# (`sunClouded`, `cloudLit`). `sunColor.w`: how much of the sun a cloud takes, 0 for no clouds.
+		var cloud = 0.0
+		if light.sunColor.w > 0.0 { cloud = clouded(world) }
 		var far = (world - view.camera.xyz).length()
-		return Vec4(fogged(light, sunLit(light, base, normal, reaching) + under + glow, world) + shafts(far), 1.0)
+		return Vec4(fogged(light, cloudLit(light, base, normal, reaching, cloud, light.sunColor.w) + glow, world) + shafts(far), 1.0)
 	}
 	
-	# How much a place is in the shadow of a cloud, from 0 to 1.
-	func clouded(world Vec3) Num
-	{
-		var up = (400.0 - world.y) / light.toSun.y.max(0.1)
-		var over = Vec2(world.x + light.toSun.x * up, world.z + light.toSun.z * up) * 0.006 + Vec2(0.87, 0.5) * (view.camera.w * 0.06)
-		var cloud = groundNoise(over) * 0.6 + groundNoise(over * 2.3) * 0.28 + groundNoise(over * 5.1) * 0.12
-		cloud = ((cloud - 0.45) / 0.2).clamp(0.0, 1.0)
-		return cloud * cloud * (3.0 - 2.0 * cloud)
-	}
+	# How much a place is under a cloud (`view.camera.w`: the time).
+	func clouded(world Vec3) Num { return sunClouded(light.toSun.xyz, world, 400.0, view.camera.w) }
 	
-	# The haze of the air, which the sun lights where no cloud is over it: shafts of light between the
-	# shadows of the clouds. What the haze throws to the camera along the way the pixel looks, as far as
-	# it sees (`far`), in a few steps that begin at a speck of the pixel, so that the steps show as grain
-	# and not as bands. `view.forward.w`: how much haze there is, 0 for none.
+	# The haze of the air, which the sun lights where no cloud and no hill is over it: shafts of light
+	# (`sunHaze`). `view.forward.w`: how much haze there is, 0 for none.
 	func shafts(far Num) Vec3
 	{
-		var much = view.forward.w
-		if much <= 0.0 or light.sunColor.w <= 0.0 { return Vec3(0.0, 0.0, 0.0) }
-		
-		var at = surfaceAt(view)
-		var way = view.forward.xyz + view.right.xyz * (at.x * 2.0 - 1.0) + view.up.xyz * (1.0 - at.y * 2.0)
-		way = way * (1.0 / way.length())
-		var deep = far.min(420.0)
-		var stride = deep / 8.0
-		var along = stride * surfaceSpeck()
-		var sum = 0.0
-		for index = Int32.countTo(8) {
-			var place = view.camera.xyz + way * along
-			# Under a cloud the haze is all dark, whatever a cloud takes of the sun on the ground: the shafts are seen by it.
-			var open = 1.0
-			if place.y < 400.0 { open = 1.0 - clouded(place) }
-			open = open * sunReachingOnce(sun, shadowMap, place)       # The ground shadows the haze too.
-			sum += open * open * open
-			along += stride
-		}
-		
-		# The haze throws most of the light on along the way it came, so it is brightest toward the sun.
-		var toward = way.dot(light.toSun.xyz).max(0.0)
-		var thrown = 0.3 + 0.7 * toward * toward * toward
-		return light.sunColor.xyz * (much * thrown * (sum / 8.0) * (deep / 420.0))
+		if light.sunColor.w <= 0.0 { return Vec3(0.0, 0.0, 0.0) }
+		return sunHaze(light, sun, shadowMap, view, far, view.forward.w, 420.0, 400.0, view.camera.w)
 	}
 }
 

@@ -1,0 +1,86 @@
+using Ez.Math
+
+# Haze and clouds: what the sun does to the air, for the shader that lights a scene from its surfaces.
+#
+# - **Haze** (`sunHaze`): the air throws a little of the sun's light to the camera, but not where something
+#   is between it and the sun. So the shadows of things stand in the air as shafts, and the light comes
+#   down in beams between them. A pixel walks the way it looks, as far as it sees, in ten steps that begin
+#   at a speck of the pixel, and asks the sun's maps at each; the steps show as grain and not as bands.
+# - **Clouds** (`sunClouded`): a noise on a level far overhead that moves with the time. A place is under
+#   a cloud when its way to the sun meets one there. A cloud takes the sun itself, so under one nothing
+#   throws a shadow, and what it lets through comes from all of the sky at once (`cloudLit`). The haze
+#   under a cloud is dark, so the beams come down between the clouds.
+#
+#	var cloud = sunClouded(light.toSun.xyz, world, 400.0, time)
+#	var color = cloudLit(light, base, normal, reaching, cloud, 0.65)
+#	color = fogged(light, color, world) + sunHaze(light, sun, shadowMap, view, far, 0.4, 420.0, 400.0, time)
+#
+# `far` is how far the pixel sees (a large number for the sky), and the haze is added after the fog, also
+# where there is no surface.
+
+# A number from 0 to 1 for a place, as chance has it.
+func hazeChance(at Vec2) Num
+{
+	var mixed = (at.x * 127.1 + at.y * 311.7).sin() * 43758.5
+	return mixed - mixed.floor()
+}
+
+# A noise from 0 to 1 that changes softly, about once over a length of 1.
+func hazeNoise(at Vec2) Num
+{
+	var corner = Vec2(at.x.floor(), at.y.floor())
+	var x = at.x - corner.x
+	var y = at.y - corner.y
+	x = x * x * (3.0 - 2.0 * x)
+	y = y * y * (3.0 - 2.0 * y)
+	var upper = hazeChance(corner) * (1.0 - x) + hazeChance(corner + Vec2(1.0, 0.0)) * x
+	var lower = hazeChance(corner + Vec2(0.0, 1.0)) * (1.0 - x) + hazeChance(corner + Vec2(1.0, 1.0)) * x
+	return upper * (1.0 - y) + lower * y
+}
+
+# For a shader: how much a place is under a cloud, from 0 to 1. The clouds are on the level `high` and
+# drift with `time`, in seconds. `toSun` is as long as 1.
+func sunClouded(toSun Vec3, world Vec3, high Num, time Num) Num
+{
+	var up = (high - world.y) / toSun.y.max(0.1)
+	var over = Vec2(world.x + toSun.x * up, world.z + toSun.z * up) * 0.006 + Vec2(0.87, 0.5) * (time * 0.06)
+	var cloud = hazeNoise(over) * 0.6 + hazeNoise(over * 2.3) * 0.28 + hazeNoise(over * 5.1) * 0.12
+	cloud = ((cloud - 0.45) / 0.2).clamp(0.0, 1.0)
+	return cloud * cloud * (3.0 - 2.0 * cloud)
+}
+
+# For a shader: `sunLit` for a place that is `cloud` under a cloud (`sunClouded`). `dark` is how much of
+# the sun a cloud takes, from 0 to 1: the rest comes evenly, from all of the sky, and has no shadow.
+func cloudLit(light SceneLight, base Vec3, normal Vec3, reaching Num, cloud Num, dark Num) Vec3
+{
+	return sunLit(light, base, normal, reaching * (1.0 - cloud)) + base * light.sunColor.xyz * (cloud * (1.0 - dark) * 0.6)
+}
+
+# For a shader: the light the haze throws to the camera along the way the pixel looks, to add to its
+# color. `far` is how far the pixel sees, `much` how much haze there is, and `deep` how far the haze is
+# walked at most: the whole of it, at `deep`, is as bright as `much`. `maps` are the sun's shadow maps.
+# With clouds on the level `high` the haze under them is dark; `high` 0 is no clouds.
+func sunHaze(light SceneLight, sun SunShadowUniforms, maps Ez.GPU.Texture2D, view SurfaceView, far Num, much Num, deep Num, high Num, time Num) Vec3
+{
+	if much <= 0.0 { return Vec3(0.0, 0.0, 0.0) }
+	
+	var at = surfaceAt(view)
+	var way = view.forward.xyz + view.right.xyz * (at.x * 2.0 - 1.0) + view.up.xyz * (1.0 - at.y * 2.0)
+	way = way * (1.0 / way.length())
+	var walked = far.min(deep)
+	var stride = walked / 10.0
+	var along = stride * surfaceSpeck()
+	var sum = 0.0
+	for index = Int32.countTo(10) {
+		var place = view.camera.xyz + way * along
+		var open = 1.0
+		if high > 0.0 and place.y < high { open = 1.0 - sunClouded(light.toSun.xyz, place, high, time) }
+		sum += open * open * open * sunReachingOnce(sun, maps, place)
+		along += stride
+	}
+	
+	# The haze throws most of the light on along the way it came, so it is brightest toward the sun.
+	var toward = way.dot(light.toSun.xyz).max(0.0)
+	var thrown = 0.3 + 0.7 * toward * toward * (0.4 + 0.6 * toward)
+	return light.sunColor.xyz * (much * thrown * (sum / 10.0) * (walked / deep))
+}
