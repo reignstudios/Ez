@@ -84,6 +84,38 @@ func grassGrows(color Vec3) Bool
 	return color.y - color.x.max(color.z) > 0.03
 }
 
+# For the fragment stage of the ground: how high the ground is at a place as it is drawn there, by a ring
+# whose cells are `cell` wide. Far out the cells are wide and the ground that is drawn is flat between
+# their corners, some way off what the height map says between them; and it is the drawn ground that a
+# blade stands on, and that is in the shadow maps. `ground` is `Draw.ground`.
+func groundDrawn(heights Ez.GPU.Texture2D, at Vec2, cell Num, rim Num, ground Vec4) Num
+{
+	# Toward the rim of a ring the ground goes over into that of the ring outside it, with cells twice as wide.
+	var own = groundOfCells(heights, at, cell, ground)
+	if rim <= 0.0 { return own }
+	return own * (1.0 - rim) + groundOfCells(heights, at, cell * 2.0, ground) * rim
+}
+
+func groundOfCells(heights Ez.GPU.Texture2D, at Vec2, cell Num, ground Vec4) Num
+{
+	var left = (at.x / cell).floor() * cell
+	var top = (at.y / cell).floor() * cell
+	var across = (at.x - left) / cell
+	var down = (at.y - top) / cell
+	var upper = terrain3DHeight(heights, Vec2(left, top), ground.x, ground.z) * (1.0 - across) + terrain3DHeight(heights, Vec2(left + cell, top), ground.x, ground.z) * across
+	var lower = terrain3DHeight(heights, Vec2(left, top + cell), ground.x, ground.z) * (1.0 - across) + terrain3DHeight(heights, Vec2(left + cell, top + cell), ground.x, ground.z) * across
+	return (upper * (1.0 - down) + lower * down) * ground.y
+}
+
+# For the vertex stage of the ground: how far the ground is lifted at a place, to the tips of the grass
+# where grass grows, and less far out, where the grass thins. `height` is how high the ground is about there.
+func grassLift(tints Ez.GPU.Texture2D, ground Vec2, height Num, draw Draw) Num
+{
+	if !grassGrows(tints.sampleLevel(terrain3DFold(ground, draw.ground.x, 2048.0), 0.0).xyz) { return 0.0 }
+	var away = (Vec3(ground.x, height, ground.y) - draw.camera.xyz).length()
+	return draw.size.w * (1.0 - ((away - draw.fade.z) / (draw.fade.w - draw.fade.z).max(0.001)).clamp(0.0, 1.0))
+}
+
 # The color of grass whose own color is `tint`, on ground of color `ground`: the ground's, as it is where
 # the tint is a half, which the foot of every blade is, and lighter and tinted toward the tip. So a blade
 # has the color of the ground where it stands on it, and the two look as one.
@@ -299,14 +331,16 @@ module CreatureDepth Ez.GPU.Shader
 # The ground, and on it the grass as a surface.
 module Ground Ez.GPU.Shader
 {
-	struct Surface { var me.position Vec4  var me.world Vec3  var me.slope Vec2 }
+	struct Surface { var me.position Vec4  var me.world Vec3  var me.slope Vec2  var me.lift Num  var me.cell Num  var me.rim Num }
 	
 	var draw Draw
 	var heights Ez.GPU.Texture2D    # Texture 0 of the vertex stage, read as its nearest pixel.
+	var tints Ez.GPU.Texture2D      # Texture 1 of the vertex stage: the colors of the ground.
 	var colors Ez.GPU.Texture2D     # Textures 0 and 1 of the fragment stage: the maps of the whole ground,
 	var normals Ez.GPU.Texture2D
 	var grassColors Ez.GPU.Texture2D    # and 2 and 3: the atlas of the grass.
 	var grassShapes Ez.GPU.Texture2D
+	var groundHeights Ez.GPU.Texture2D  # And 4: the heights, read as their nearest pixel.
 	
 	func vert(vertex Terrain3DVertex) Surface
 	{
@@ -318,8 +352,26 @@ module Ground Ez.GPU.Shader
 		var alongX = terrain3DHeight(heights, ground + Vec2(step, 0.0), draw.ground.x, draw.ground.z) - terrain3DHeight(heights, ground - Vec2(step, 0.0), draw.ground.x, draw.ground.z)
 		var alongZ = terrain3DHeight(heights, ground + Vec2(0.0, step), draw.ground.x, draw.ground.z) - terrain3DHeight(heights, ground - Vec2(0.0, step), draw.ground.x, draw.ground.z)
 		
+		# Where grass grows the ground is drawn at its tips, and less so far out, where the grass thins.
+		# Toward the rim of its ring a vertex is lifted as the ring outside it lifts the ground there, as its
+		# height is (`terrain3DLift`): the two rings are one surface there, or the sky shows between them.
+		var lift = 0.0
+		var rim = ((vertex.place.x.abs().max(vertex.place.y.abs()) / step - (64.0 * 0.5 - 10.0)) / 6.0).clamp(0.0, 1.0)
+		if draw.ground.w > 0.5 {
+			lift = grassLift(tints, ground, height, draw)
+			if rim > 0.0 {
+				var oddX = ((ground.x / step * 0.5 - (ground.x / step * 0.5).floor()) * 2.0 + 0.5).floor()
+				var oddZ = ((ground.y / step * 0.5 - (ground.y / step * 0.5).floor()) * 2.0 + 0.5).floor()
+				var to = Vec2(oddX * step, -oddZ * step)
+				lift = lift * (1.0 - rim) + (grassLift(tints, ground + to, height, draw) + grassLift(tints, ground - to, height, draw)) * 0.5 * rim
+			}
+		}
+		
 		var surface Surface
-		surface.world = Vec3(ground.x, height, ground.y)
+		surface.world = Vec3(ground.x, height + lift, ground.y)
+		surface.lift = lift
+		surface.cell = step
+		surface.rim = rim
 		surface.position = draw.transform.transform(Vec4(surface.world, 1.0))
 		surface.slope = Vec2(alongX, alongZ) * (draw.ground.y / (step * 2.0))
 		return surface
@@ -327,42 +379,144 @@ module Ground Ez.GPU.Shader
 	
 	func frag(surface Surface) SurfaceWritten
 	{
-		var ground = Vec2(surface.world.x, surface.world.z)
+		# The ground is drawn at the tips of the grass (`lift`), so the pixel walks down its way to where
+		# the ground is: `foot`.
+		var toCamera = draw.camera.xyz - surface.world
+		var far = toCamera.length().max(0.0001)
+		var way = toCamera * (1.0 / far)
+		var sloped = slopedWay(way, surface.slope)
+		var rises = sloped.y.max(0.05)
+		var foot = surface.world - way * (surface.lift / rises)
+		var lifted = surface.lift > 0.001
+		
+		# The depth of the triangle first: a pixel that says its depth on one way through the shader has to
+		# say it on every way.
+		var drawn = draw.transform.transform(Vec4(surface.world, 1.0))
+		Ez.GPU.writeDepth((drawn.z / drawn.w.max(0.0001)).clamp(0.0, 1.0))
+		
+		# Where the ground really is under the foot. The ground is not level, so the way may still be over
+		# it there: it goes on, a few steps, each as far as it is over the ground. At the crest of a hill
+		# the ground falls away under it and it meets none: only a blade can be in the pixel then, and it
+		# is looked for from where the ground would be if it went on as it does under the triangle.
+		var missed = false
+		if lifted {
+			var level = foot
+			var over = foot.y - groundDrawn(groundHeights, Vec2(foot.x, foot.z), surface.cell, surface.rim, draw.ground)
+			var step = 0.0
+			var walked = surface.lift / rises
+			for step < 5.0 and (over > 0.04 or over < -0.04) {
+				# On, while it is over the ground, and back, where the walk has gone under it: under the
+				# ground the pixel would lie behind its neighbours, as a step in the ground with a dark edge.
+				walked = (walked + over / rises.max(0.12)).max(0.0)
+				foot = surface.world - way * walked
+				over = foot.y - groundDrawn(groundHeights, Vec2(foot.x, foot.z), surface.cell, surface.rim, draw.ground)
+				step += 1.0
+			}
+			
+			# Still over the ground: the ground is not as the triangle has it, as where grass ends at rock
+			# that lies lower. On in longer and longer strides until the way is under the ground, and then
+			# half a stride back. Only a way that stays over the ground for all of it has met none.
+			if over > 0.08 {
+				var stride = 0.4
+				var strides = 0.0
+				for strides < 9.0 and over > 0.0 {
+					walked += stride
+					foot = surface.world - way * walked
+					over = foot.y - groundDrawn(groundHeights, Vec2(foot.x, foot.z), surface.cell, surface.rim, draw.ground)
+					if over > 0.0 { stride = stride * 1.5 }
+					strides += 1.0
+				}
+				if over > 0.0 {
+					missed = true
+					foot = level
+				}
+				else {
+					walked -= stride * 0.5
+					foot = surface.world - way * walked
+				}
+			}
+			var footOnScreen = draw.transform.transform(Vec4(foot, 1.0))
+			Ez.GPU.writeDepth((footOnScreen.z / footOnScreen.w.max(0.0001)).clamp(0.0, 1.0))
+		}
+		
+		var ground = Vec2(foot.x, foot.z)
 		var at = terrain3DFold(ground, draw.ground.x, 2048.0)
 		var normal = terrain3DNormal(normals.sample(at), ground, draw.ground.x)
 		var base = colors.sample(at).xyz
 		var grows = grassGrows(colors.sampleLevel(at, 0.0).xyz)
 		var bare = litSurface(base, normal, 0.95, 0.0)
 		
+		# The shadow maps hold the ground as its triangles are, so they are asked where the triangle of
+		# this pixel is and not where the walk has ended, which may be a little under them (`surfaceLifted`).
+		bare.speed.z = (surface.world - foot).length()
+		
 		# Plain ground where no grass grows, where the blades themselves are drawn, and far out.
-		var toCamera = draw.camera.xyz - surface.world
-		var distance = toCamera.length().max(0.0001)
-		var fade = fadePart(surface.world, draw)
-		if !grows or fade <= surfaceSpeck() - 0.004 or distance > draw.fade.w { return bare }
+		var distance = (draw.camera.xyz - foot).length().max(0.0001)
+		var fade = fadePart(foot, draw)
+		# Under lifted ground the way may come down on rock far behind the grass it goes through, so there
+		# the grass is looked for whatever the ground is at the foot, and judged by where the blade stands.
+		if distance > draw.fade.w or (!lifted and (!grows or fade <= surfaceSpeck() - 0.004)) {
+			if missed { Ez.GPU.discard() }
+			return bare
+		}
 		
 		var views = draw.far.x
-		var way = toCamera * (1.0 / distance)
-		var sloped = slopedWay(way, surface.slope)
-		var rises = sloped.y.max(0.05)
 		var seen = surfaceLifted(sloped * (1.0 / sloped.length().max(0.0001)), draw.far.y)
-		var tile = surfaceTile(ground, Vec2(draw.size.x, draw.size.y))
-		
 		var grid = surfaceGrid(seen, views)
 		var first = Vec2(grid.x.floor().min(views - 1.0), grid.y.floor().min(views - 1.0))
 		var counts = surfaceWeights(grid - first)
-		var atA = surfaceAt(grassShapes, first, tile, seen, draw.size, draw.far)
-		var atB = surfaceAt(grassShapes, surfaceSecond(first, counts, views), tile, seen, draw.size, draw.far)
-		var atC = surfaceAt(grassShapes, surfaceThird(first, views), tile, seen, draw.size, draw.far)
 		
-		# `w` of the colors is how much of the pixel a blade covers: under half, the ground is seen between the blades.
-		var color = grassColors.sampleLevel(atA, 0.0) * counts.x + grassColors.sampleLevel(atB, 0.0) * counts.y + grassColors.sampleLevel(atC, 0.0) * counts.z
-		if color.w < 0.5 { return bare }
-		var shape = grassShapes.sampleLevel(atA, 0.0) * counts.x + grassShapes.sampleLevel(atB, 0.0) * counts.y + grassShapes.sampleLevel(atC, 0.0) * counts.z
+		# The atlas says what the way meets over level ground: a blade, at some height over it. The blade
+		# stands on the real ground, though, which at a crest lies lower than the level one. Where the blade
+		# would be higher over the real ground than over the level one, it is not that part of a blade the
+		# way meets: the level ground is put that much lower and the atlas is asked again. Otherwise a blade
+		# is drawn above where it stands, and the crest has a rim of grass in the air over it.
+		var color = Vec4(0.0, 0.0, 0.0, 0.0)
+		var shape = Vec4(0.0, 0.0, 0.0, 0.0)
+		var nearer = foot
+		var met = false
+		var tries = 0.0
+		for tries < 3.0 and !met {
+			var tile = surfaceTile(Vec2(foot.x, foot.z), Vec2(draw.size.x, draw.size.y))
+			var atA = surfaceAt(grassShapes, first, tile, seen, draw.size, draw.far)
+			var atB = surfaceAt(grassShapes, surfaceSecond(first, counts, views), tile, seen, draw.size, draw.far)
+			var atC = surfaceAt(grassShapes, surfaceThird(first, views), tile, seen, draw.size, draw.far)
+			
+			# `w` of the colors is how much of the pixel a blade covers: under half, the ground is seen between the blades.
+			color = grassColors.sampleLevel(atA, 0.0) * counts.x + grassColors.sampleLevel(atB, 0.0) * counts.y + grassColors.sampleLevel(atC, 0.0) * counts.z
+			if color.w < 0.5 { tries = 3.0 }
+			else {
+				shape = grassShapes.sampleLevel(atA, 0.0) * counts.x + grassShapes.sampleLevel(atB, 0.0) * counts.y + grassShapes.sampleLevel(atC, 0.0) * counts.z
+				var high = shape.w / color.w * draw.size.w
+				nearer = foot + way * (high / rises)
+				var stands = high
+				if lifted { stands = nearer.y - groundDrawn(groundHeights, Vec2(nearer.x, nearer.z), surface.cell, surface.rim, draw.ground) }
+				if stands <= high + 0.06 {
+					met = true
+					# Seen nearly along the ground the walk is coarse, and may end under the ground: the blade
+					# stands on it, as high as the atlas says. Under the ground it would lie in the ground's own shadow.
+					if stands < high - 0.06 { nearer.y = nearer.y - stands + high }
+				}
+				else stands > draw.size.w { tries = 3.0 }
+				else { foot = foot - way * ((stands - high) / rises) }
+			}
+			tries += 1.0
+		}
+		
+		# The blade is judged by where it stands, not by where the way comes down behind it: grass grows
+		# there, it is not one of the blades that are drawn themselves, and it has the color of that ground.
+		var root = terrain3DFold(Vec2(nearer.x, nearer.z), draw.ground.x, 2048.0)
+		if met {
+			if !grassGrows(colors.sampleLevel(root, 0.0).xyz) or fadePart(nearer, draw) <= surfaceSpeck() - 0.004 { met = false }
+		}
+		if !met {
+			if missed { Ez.GPU.discard() }
+			return bare
+		}
+		base = colors.sample(root).xyz
+		normal = terrain3DNormal(normals.sample(root), Vec2(nearer.x, nearer.z), draw.ground.x)
+		distance = (draw.camera.xyz - nearer).length()
 		var covered = 1.0 / color.w
-		
-		# The blade stands over the ground, so it is nearer than the ground: the pixel gets the depth of the
-		# place on the way to the camera where the height of the blade is reached.
-		var nearer = surface.world + way * (shape.w * covered * draw.size.w / rises)
 		var onScreen = draw.transform.transform(Vec4(nearer, 1.0))
 		Ez.GPU.writeDepth((onScreen.z / onScreen.w.max(0.0001)).clamp(0.0, 1.0))
 		
@@ -373,7 +527,9 @@ module Ground Ez.GPU.Shader
 		# and the way it faces.
 		var thinned = ((distance - draw.fade.z) / (draw.fade.w - draw.fade.z).max(0.001)).clamp(0.0, 1.0)
 		var facing = faces.lerp(normal, thinned)
-		return litSurface(grassColor(color.xyz * covered, base).lerp(base, thinned), facing * (1.0 / facing.length().max(0.0001)), 0.9, 0.0)
+		var grass = litSurface(grassColor(color.xyz * covered, base).lerp(base, thinned), facing * (1.0 / facing.length().max(0.0001)), 0.9, 0.0)
+		grass.speed.z = (surface.world - nearer).dot(way).max(0.0)
+		return grass
 	}
 }
 
@@ -385,11 +541,12 @@ module Lit Ez.GPU.Shader
 	var light SceneLight            # Uniform 0 of the fragment stage,
 	var sun SunShadowUniforms       # uniform 1,
 	var view SurfaceView            # and uniform 2. `contact.w`: 1 shows the contact shadows alone, 2 the ways the surfaces face.
-	var colors Ez.GPU.Texture2D     # Textures 0 to 3: the surfaces.
+	var colors Ez.GPU.Texture2D     # Textures 0 to 4: the surfaces.
 	var shapes Ez.GPU.Texture2D
 	var glows Ez.GPU.Texture2D
+	var speeds Ez.GPU.Texture2D
 	var depths Ez.GPU.Texture2D
-	var shadowMap Ez.GPU.Texture2D  # Texture 4: the maps of the sun.
+	var shadowMap Ez.GPU.Texture2D  # Texture 5: the maps of the sun.
 	
 	func vert(index Ez.GPU.VertexIndex) Seen
 	{
@@ -408,12 +565,15 @@ module Lit Ez.GPU.Shader
 		var normal = unpackNormal(shapes.sampleLevel(at, 0.0).xy)
 		var base = colors.sampleLevel(at, 0.0).xyz
 		var glow = glows.sampleLevel(at, 0.0).xyz
+		if view.contact.w > 3.5 { var high = world.y * 0.02  return Vec4(high - high.floor(), (world.y * 0.2) - (world.y * 0.2).floor(), 0.0, 1.0) }
+		var asked = surfaceLifted(view, world, speeds.sampleLevel(at, 0.0).z)
+		if view.contact.w > 2.5 { var lit = sunReaching(sun, shadowMap, asked, normal)  return Vec4(lit, lit, lit, 1.0) }
 		if view.contact.w > 1.5 { return Vec4(normal * 0.5 + 0.5, 1.0) }
 		
 		var touching = contactReaching(view, depths, light.toSun.xyz, world, normal, surfaceSpeck())
 		if view.contact.w > 0.5 { return Vec4(touching, touching, touching, 1.0) }
 		
-		var reaching = sunReaching(sun, shadowMap, world, normal) * touching
+		var reaching = sunReaching(sun, shadowMap, asked, normal) * touching
 		return Vec4(fogged(light, sunLit(light, base, normal, reaching) + glow, world), 1.0)
 	}
 }
@@ -470,6 +630,7 @@ var smooth Sampler
 var nearest Sampler
 ref camera Camera3D!
 var editor EditorCamera                 # What the camera is moved with: W, A, S, D and the mouse ('Rain-EditorCamera.z').
+var lifting Num = 1                     # `-lift 0`: the ground is drawn where it is, and not at the tips of the grass.
 var flying Bool = false                 # `-fly`: the camera flies by itself over the ground, as it did at first.
 var at Vec3
 
@@ -803,6 +964,7 @@ init main()
 		if word == "-sunhigh" { sunHigh = number }
 		if word == "-color" { colored = number }
 		if word == "-contact" { contactReach = number }
+		if word == "-lift" { lifting = number }
 		if word == "-thick" { contactThick = number }
 		if argument == "-showcontact" { contactAlone = true }
 		if argument == "-fly" { flying = true }
@@ -894,6 +1056,8 @@ func run()
 	var byScreen = Input.KeyBind("Fullscreen")
 	byScreen.map(Input.Key.tab)
 	var filling = false
+	var byLift = Input.KeyBind("Lift")
+	byLift.map(Input.Key.l)
 	var byNormal = Input.KeyBind("Normals")
 	byNormal.map(Input.Key.n)
 	
@@ -915,6 +1079,7 @@ func run()
 			filling = !filling
 			SDL.setWindowFullscreen(Rain.context.window, filling)
 		}
+		if byLift.justPressed() { lifting = 1 - lifting }
 		if byNormal.justPressed() { if colored == 2 { colored = 0 } else { colored = 2 } }
 		
 		var ticks = SDL.getTicks()
@@ -1005,7 +1170,7 @@ func render()
 	var draw Draw
 	draw.transform = toScreen
 	draw.camera = Vec4(at, colored)
-	draw.ground = Vec4(span, tall, heightPixels, 0)
+	draw.ground = Vec4(span, tall, heightPixels, lifting)
 	draw.size = surface.size()
 	draw.far = surface.far(1)
 	draw.fade = Vec4(fadeNear, fadeFar, grassThins, grassEnds)
@@ -1052,6 +1217,8 @@ func render()
 	smooth.bindTo(pass, 0, Textures.get("../Terrain3D/Media/Peaks_Color.jpg"))
 	smooth.bindTo(pass, 1, Textures.get("../Terrain3D/Media/Peaks_Normal.png"))
 	surface.bindTo(pass, 2)
+	nearest.bindTo(pass, 4, Textures.get("../Terrain3D/Media/Peaks_Height.png"))
+	smooth.bindToVertex(pass, 1, Textures.get("../Terrain3D/Media/Peaks_Color.jpg"))
 	ground.bindTo(pass)
 	SDL.drawGPUIndexedPrimitives(pass.renderPass, ground.indexCount, 1, 0, 0, 0)
 	pass.end()
@@ -1107,13 +1274,14 @@ func render()
 	var view = SurfaceView(viewMatrix, projection, at, Num::surfaces.width, Num::surfaces.height)
 	view.setContact(contactReach, 12, contactThick)
 	if contactAlone { view.contact.w = 1 }
-	if colored > 1.5 { view.contact.w = 2 }
+	if colored > 1.5 { view.contact.w = colored }
 	view.pushTo(step, 2)
 	surfaces.bindColorTo(lighting, 0, nearest)
 	surfaces.bindShapeTo(lighting, 1, nearest)
 	surfaces.bindGlowTo(lighting, 2, nearest)
-	surfaces.bindDepthTo(lighting, 3, nearest)
-	shadows.bindTo(lighting, 4)
+	surfaces.bindSpeedTo(lighting, 3, nearest)
+	surfaces.bindDepthTo(lighting, 4, nearest)
+	shadows.bindTo(lighting, 5)
 	SDL.drawGPUPrimitives(lighting.renderPass, 3, 1, 0, 0)
 	lighting.end()
 	
