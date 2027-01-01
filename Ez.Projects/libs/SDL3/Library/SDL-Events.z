@@ -261,6 +261,9 @@ def button_x2 UInt8 @C("SDL_BUTTON_X2")
 # While on, the window keeps getting the mouse when it leaves the window, as during a drag.
 func captureMouse(enabled Bool) Bool @C("SDL_CaptureMouse")
 
+# While on, the pointer is hidden and held in the window, and the mouse reports only how far it moved (`xrel`, `yrel`).
+func setWindowRelativeMouseMode(window Window*, enabled Bool) Bool @C("SDL_SetWindowRelativeMouseMode")
+
 struct MouseButtonEvent @C("SDL_MouseButtonEvent")
 {
 	var me.type EventType    @C("type")

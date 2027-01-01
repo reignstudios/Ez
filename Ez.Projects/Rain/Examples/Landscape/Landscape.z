@@ -29,7 +29,9 @@ using Ez.Math
 # the camera bursts there. One that comes down near it becomes a body of `Rain.Physics` a moment before it
 # lands, and bounces and rolls over the ground (`Physics.Terrain3DGround`) until the camera has left it behind.
 #
-# - The camera flies by itself, over the ground. Left and right turn it, up and down change how high it flies.
+# - W, A, S and D move the camera and the mouse turns it, E and Q take it up and down, Shift goes faster
+#   (`EditorCamera`). Escape ends it.
+# - `-fly`: the camera flies by itself, over the ground. Left and right turn it, up and down change how high it flies.
 # - 1 shows both, 2 the surface alone, 3 the blades alone. N colors by the way the surfaces face.
 # - X turns the contact shadows off and on, C shows them alone.
 #
@@ -459,6 +461,8 @@ var heights Terrain3DHeights
 var smooth Sampler
 var nearest Sampler
 ref camera Camera3D!
+var editor EditorCamera                 # What the camera is moved with: W, A, S, D and the mouse ('Rain-EditorCamera.z').
+var flying Bool = false                 # `-fly`: the camera flies by itself over the ground, as it did at first.
 var at Vec3
 
 func skyColor() Vec3 { return Vec3(0.62, 0.74, 0.86) }
@@ -792,6 +796,7 @@ init main()
 		if word == "-contact" { contactReach = number }
 		if word == "-thick" { contactThick = number }
 		if argument == "-showcontact" { contactAlone = true }
+		if argument == "-fly" { flying = true }
 		if word == "-creature" { creatures = number > 0.5 }
 		if word == "-hit" { hitAt = number }
 		if word == "-ahead" { creatureAhead = number }
@@ -844,6 +849,10 @@ init main()
 	camera = Camera3D(0.3)
 	if !camera { return }
 	camera.setPlanes(0.2, 2500)
+	if !flying {
+		editor = EditorCamera(at, heading, -0.35)
+		editor.speed = speed
+	}
 	run()
 	all body Physics.Body3D { free body }
 	Physics.close()
@@ -856,16 +865,12 @@ func run()
 	quit.map(Events.WindowEvent.quit)
 	var left = Input.KeyBind("Left")
 	left.map(Input.Key.left)
-	left.map(Input.Key.a)
 	var right = Input.KeyBind("Right")
 	right.map(Input.Key.right)
-	right.map(Input.Key.d)
 	var up = Input.KeyBind("Up")
 	up.map(Input.Key.up)
-	up.map(Input.Key.w)
 	var down = Input.KeyBind("Down")
 	down.map(Input.Key.down)
-	down.map(Input.Key.s)
 	var both = Input.KeyBind("Both")
 	both.map(Input.Key.num1)
 	var farAlone = Input.KeyBind("Surface")
@@ -900,18 +905,27 @@ func run()
 		var dt = Num::(ticks - previous) / 1000.0
 		previous = ticks
 		
-		if left.isPressed() { heading -= dt * 0.8 }
-		if right.isPressed() { heading += dt * 0.8 }
-		if up.isPressed() { above += dt * 10 }
-		if down.isPressed() { above = (above - dt * 10).max(1.5) }
-		
 		var way = Vec3(heading.cos(), 0, heading.sin())
-		at = at + way * (speed * dt)
-		
-		# The camera keeps its height over the ground, which it asks of the heights, and goes there softly.
-		var wanted = heights.heightAt(at.x, at.z) + above
-		at.y += (wanted - at.y) * (dt * 2).min(1)
-		at.y = at.y.max(heights.heightAt(at.x, at.z) + 1.2)
+		if flying {
+			if left.isPressed() { heading -= dt * 0.8 }
+			if right.isPressed() { heading += dt * 0.8 }
+			if up.isPressed() { above += dt * 10 }
+			if down.isPressed() { above = (above - dt * 10).max(1.5) }
+			way = Vec3(heading.cos(), 0, heading.sin())
+			at = at + way * (speed * dt)
+			
+			# The camera keeps its height over the ground, which it asks of the heights, and goes there softly.
+			var wanted = heights.heightAt(at.x, at.z) + above
+			at.y += (wanted - at.y) * (dt * 2).min(1)
+			at.y = at.y.max(heights.heightAt(at.x, at.z) + 1.2)
+		}
+		else {
+			# The editor camera, kept over the ground.
+			editor.update(dt)
+			editor.position.y = editor.position.y.max(heights.heightAt(editor.position.x, editor.position.z) + 1.2)
+			at = editor.position
+			way = Vec3(editor.turn.cos(), 0, editor.turn.sin())
+		}
 		
 		solid.follow(at.x, at.z)
 		moveRocks(dt)
@@ -927,7 +941,8 @@ func run()
 		}
 		
 		if !camera { return }
-		camera.lookFrom(at, at + way * 30 - Vec3(0, above * 0.9, 0))
+		if flying { camera.lookFrom(at, at + way * 30 - Vec3(0, above * 0.9, 0)) }
+		else { editor.applyTo(camera) }
 		render()
 	}
 }

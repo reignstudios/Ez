@@ -1,0 +1,105 @@
+using Ez.Math
+
+# A camera to fly round a scene with: W, A, S and D move it, the mouse turns it. What an editor looks
+# through, and what an example is looked at with.
+#
+#	var editor = EditorCamera(Vec3(0, 2, 5), -1.57, -0.2)       # Where it is, and which way it looks.
+#	...
+#	editor.update(dt)                                           # Each frame, after `Events.update()`,
+#	editor.applyTo(camera)                                      # and then the camera looks as it does.
+#
+# - W and S go forward and back, A and D to the sides, E and Q up and down. Shift goes four times as fast,
+#   and the wheel of the mouse changes how fast it goes.
+# - It does not start or stop at once, in going or in turning: it takes up its speed and loses it
+#   softly (`ease`, `turnEase`), so the picture is steady.
+#
+# It takes the mouse for itself when it is made (`Input.captureMouse`): the pointer is gone, and the mouse
+# turns the camera however far it goes. `editor.capture(false)` gives it back, as for a menu.
+object EditorCamera
+{
+	var me.position Vec3 @public    # Where it is.
+	var me.turn Num @public         # Which way it looks, as an angle round y,
+	var me.tilt Num @public         # and how far up, as an angle: down is less than 0.
+	var me.speed Num @public        # How fast it goes, in units a second.
+	var me.ease Num @public         # How long it takes to take up that speed or lose it, in seconds,
+	var me.turnEase Num @public     # and how long to follow the mouse.
+	var me.aim Num @public          # How far it turns for one count of the mouse, as an angle.
+	var me.velocity Vec3
+	var me.wantedTurn Num
+	var me.wantedTilt Num
+	var me.forward Input.KeyBind
+	var me.back Input.KeyBind
+	var me.left Input.KeyBind
+	var me.right Input.KeyBind
+	var me.up Input.KeyBind
+	var me.down Input.KeyBind
+	var me.fast Input.KeyBind
+	
+	init(position Vec3, turn Num, tilt Num)
+	{
+		me.position = position
+		me.turn = turn
+		me.tilt = tilt
+		me.wantedTurn = turn
+		me.wantedTilt = tilt
+		me.speed = 10
+		me.ease = 0.25
+		me.turnEase = 0.08
+		me.aim = 0.0022
+		me.velocity = Vec3(0, 0, 0)
+		me.forward = Input.KeyBind("Camera forward")
+		me.forward.map(Input.Key.w)
+		me.back = Input.KeyBind("Camera back")
+		me.back.map(Input.Key.s)
+		me.left = Input.KeyBind("Camera left")
+		me.left.map(Input.Key.a)
+		me.right = Input.KeyBind("Camera right")
+		me.right.map(Input.Key.d)
+		me.up = Input.KeyBind("Camera up")
+		me.up.map(Input.Key.e)
+		me.down = Input.KeyBind("Camera down")
+		me.down.map(Input.Key.q)
+		me.fast = Input.KeyBind("Camera fast")
+		me.fast.map(Input.Key.leftShift)
+		Input.captureMouse(true)
+	}
+	
+	# Takes the mouse for the camera, or gives it back.
+	func me.capture(on Bool) { Input.captureMouse(on) }
+	
+	# The way it looks, as long as 1.
+	func me.way() Vec3
+	{
+		return Vec3(me.tilt.cos() * me.turn.cos(), me.tilt.sin(), me.tilt.cos() * me.turn.sin())
+	}
+	
+	# Each frame: turns it by the mouse and moves it by the keys, over `dt` seconds.
+	func me.update(dt Num)
+	{
+		if Input.mouseCaptured {
+			me.wantedTurn += Input.mouseMoved.x * me.aim
+			me.wantedTilt = (me.wantedTilt + Input.mouseMoved.y * me.aim).clamp(-1.5, 1.5)
+		}
+		var turned = (dt / me.turnEase.max(0.0001)).min(1)
+		me.turn += (me.wantedTurn - me.turn) * turned
+		me.tilt += (me.wantedTilt - me.tilt) * turned
+		
+		if Input.mouseWheel.y > 0 { me.speed = (me.speed * 1.25).min(2000) }
+		if Input.mouseWheel.y < 0 { me.speed = (me.speed / 1.25).max(0.25) }
+		
+		var ahead = me.way()
+		var side = Vec3(-me.turn.sin(), 0, me.turn.cos())
+		var wanted = ahead * (me.forward.value() - me.back.value()) + side * (me.right.value() - me.left.value()) + Vec3(0, 1, 0) * (me.up.value() - me.down.value())
+		var pace = me.speed
+		if me.fast.isPressed() { pace = pace * 4 }
+		wanted = wanted * pace
+		me.velocity += (wanted - me.velocity) * (dt / me.ease.max(0.0001)).min(1)
+		me.position += me.velocity * dt
+	}
+	
+	# The camera is where this one is, and looks as it does.
+	func me.applyTo(camera Camera3D)
+	{
+		camera.lookFrom(me.position, me.position + me.way())
+	}
+}
