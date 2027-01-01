@@ -78,6 +78,8 @@ func channelValue(mesh const Assimp.Mesh*, channel MeshChannel, i UInt32) Vec4
 		var normalVector = Vec3(normal.x, normal.y, normal.z)
 		var tangentVector = Vec3(tangent.x, tangent.y, tangent.z)
 		var bitangentVector = Vec3(bitangent.x, bitangent.y, bitangent.z)
+		# What Assimp says of the bitangent, which depends on where the tangents came from. `fillHandedness`
+		# puts the `w` of Rain's standard in its place wherever the texture places tell it.
 		var handedness Num = 1
 		if normalVector.cross(tangentVector).dot(bitangentVector) < 0 { handedness = -1 }
 		return Vec4(tangent.x, tangent.y, tangent.z, handedness)
@@ -107,6 +109,54 @@ func fillChannel(mesh const Assimp.Mesh*, channel MeshChannel, vertices UInt8[],
 			if count > 1 { numbers[1] = value.y }
 			if count > 2 { numbers[2] = value.z }
 			if count > 3 { numbers[3] = value.w }
+		}
+	}
+	if channel == MeshChannel.tangent and count > 3 and !asBytes { fillHandedness(mesh, vertices, vertexSize, offset) }
+}
+
+# Writes `w` of every tangent by Rain's standard (`Mesh3D(path, shader)`): 1 where `normal.cross(tangent)`
+# points up the picture, where `v` shrinks, and -1 where it points down it. It is worked out from the
+# triangles, since the bitangent Assimp gives points one way when the file had tangents and the other when
+# Assimp made them. A vertex of no triangle with an area in the picture keeps what Assimp said.
+func fillHandedness(mesh const Assimp.Mesh*, vertices UInt8[], vertexSize UInt32, offset UInt32)
+{
+	var coords const Assimp.Vector3D[] = mesh.textureCoords[0]
+	if !coords or !mesh.tangents { return }
+	
+	var start = UIntPtr::vertices
+	for i = UInt32.countTo(mesh.faceCount) {
+		var face const Assimp.Face* = mesh.faces[i]
+		var a = face.indices[0]
+		var b = face.indices[1]
+		var c = face.indices[2]
+		var pa const Assimp.Vector3D* = mesh.vertices[a]
+		var pb const Assimp.Vector3D* = mesh.vertices[b]
+		var pc const Assimp.Vector3D* = mesh.vertices[c]
+		var ta const Assimp.Vector3D* = coords[a]
+		var tb const Assimp.Vector3D* = coords[b]
+		var tc const Assimp.Vector3D* = coords[c]
+		
+		var edge1 = Vec3(pb.x - pa.x, pb.y - pa.y, pb.z - pa.z)
+		var edge2 = Vec3(pc.x - pa.x, pc.y - pa.y, pc.z - pa.z)
+		var u1 Num = tb.x - ta.x
+		var u2 Num = tc.x - ta.x
+		var v1 Num = tb.y - ta.y
+		var v2 Num = tc.y - ta.y
+		var area = u1 * v2 - u2 * v1
+		if area == 0 { continue }
+		
+		# Where `v` grows on the surface, and up the picture is against that.
+		var down = edge2 * u1 - edge1 * u2
+		if area < 0 { down = down * -1.0 }
+		
+		for corner = UInt32.countTo(3) {
+			var index = face.indices[corner]
+			var normal const Assimp.Vector3D* = mesh.normals[index]
+			var tangent const Assimp.Vector3D* = mesh.tangents[index]
+			var across = Vec3(normal.x, normal.y, normal.z).cross(Vec3(tangent.x, tangent.y, tangent.z))
+			var numbers = C.Float[]::(start + UIntPtr::(index * vertexSize + offset))
+			numbers[3] = 1
+			if across.dot(down) > 0 { numbers[3] = -1 }
 		}
 	}
 }

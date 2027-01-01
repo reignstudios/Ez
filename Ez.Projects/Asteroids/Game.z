@@ -53,6 +53,8 @@ init main()
 	material = Material(Shaders.Ship)
 	material.add(Textures.get("Media/Textures/rock_boulder_cracked_diff_1k.jpg"))
 	material.add(Textures.get("Media/Textures/rock_boulder_cracked_nor_gl_1k.png"))
+	checkNormalMap("Media/Textures/rock_boulder_cracked_nor_gl_1k.png")
+	checkHeightMap("Media/Textures/rock_boulder_cracked_disp_1k.png")
 	
 	rockPipe = ComputePipe(Shaders.RockField)
 	fitRocks(Rocks.count)

@@ -85,12 +85,19 @@ object Mesh3D
 	}
 	
 	# The first mesh of a model file, with the vertices `shader` takes: at most 65536 of them. Each input of
-	# the shader is filled by its name: `position`, `normal`, `tangent` (with the handedness in `w`), `uv`,
+	# the shader is filled by its name: `position`, `normal`, `tangent`, `uv`,
 	# and `color`, which is white, as a `Vec4` or an `RGBA`. Another name is a fault, and so is a file that is missing or cannot be read.
 	# `Meshes.get(path, shader)` loads a file once.
+	#
+	# The standard of a model in Rain, whatever its file: `uv` is a place in the picture with `v` down it, as
+	# a texture is read. `tangent` points where `u` grows on the surface, and `normal.cross(tangent.xyz) * tangent.w`,
+	# the bitangent, points up the picture, where `v` shrinks: the way green of a normal map points (the
+	# OpenGL kind, `nor_gl`). So a normal map is read as `tangent * x + bitangent * y + normal * z`.
 	init(path Text, shader Ez.GPU.Shader)
 	{
-		var flags = Assimp.triangulate + Assimp.generateNormals + Assimp.calculateTangentSpace
+		# Assimp hands out texture places with `v` up the picture, whatever the file says: `flipUVs` makes it
+		# down the picture, as a texture is read, and as a glTF file has it.
+		var flags = Assimp.triangulate + Assimp.generateNormals + Assimp.calculateTangentSpace + Assimp.flipUVs
 		var imported = ImportedScene(path, flags)
 		var scene = imported.scene
 		if scene.meshCount == 0 { fault Problem("No mesh in '`path`'.") }

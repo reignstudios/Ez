@@ -47,6 +47,7 @@ struct EmbeddedTexture @C("struct aiTexture")
 def generateNormals UInt32 @C("aiProcess_GenNormals")
 def calculateTangentSpace UInt32 @C("aiProcess_CalcTangentSpace")
 def triangulate UInt32 @C("aiProcess_Triangulate")
+def flipUVs UInt32 @C("aiProcess_FlipUVs")
 
 func importFile(path const C.Char*, flags UInt32) const Scene* @C("aiImportFile")
 func releaseImport(scene const Scene*) @C("aiReleaseImport")

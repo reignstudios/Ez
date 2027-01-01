@@ -166,6 +166,74 @@ func decode(path const C.Char*) Surface*
 	return surface
 }
 
+# The standard of a texture in Rain, which a file is to meet before the program reads it: a shader does not
+# mend a picture. Until the build makes textures ready, a program asks these two of the maps it loads, and
+# reads in the log what is wrong with a file.
+#
+# A normal map is the OpenGL kind (`nor_gl`, green up the picture) and holds its numbers as they are, with
+# no curve of sRGB: red and green are half on a flat surface, so they are about half over the whole picture.
+# A file saved through a curve leans every normal one way, which shows as light and dark steps where the
+# pieces of a model meet.
+func checkNormalMap(path Text)
+{
+	var surface = decode(path)
+	if !surface { return }
+	var pixels = UInt8[]::UIntPtr::surface.pixels
+	var red Num = 0
+	var green Num = 0
+	var count Num = 0
+	var step UInt32 = 7     # Every seventh pixel of every seventh row says enough.
+	var y UInt32 = 0
+	for y < surface.h {
+		var x UInt32 = 0
+		for x < surface.w {
+			var at = y * surface.pitch + x * 4
+			red += Num::pixels[at]
+			green += Num::pixels[at + 1]
+			count += 1
+			x += step
+		}
+		y += step
+	}
+	destroy(surface)
+	red = red / (count * 255)
+	green = green / (count * 255)
+	if (red - 0.5).abs() > 0.06 or (green - 0.5).abs() > 0.06 {
+		Log.warn("The normal map '`path`' leans: its red is `red` and its green `green` on the whole, where a normal map has 0.5. It may be saved with the curve of sRGB.")
+	}
+}
+
+# A height map is white (1) where the surface is the model's own and black where it is deepest, and most of
+# the surface is near the top: what lies under the top slides as one sheet when the relief is seen at a
+# slant ('Graphics-Relief.z'). So its brightest pixels reach white, and it is on the whole above the middle.
+func checkHeightMap(path Text)
+{
+	var surface = decode(path)
+	if !surface { return }
+	var pixels = UInt8[]::UIntPtr::surface.pixels
+	var sum Num = 0
+	var count Num = 0
+	var most Num = 0
+	var step UInt32 = 7
+	var y UInt32 = 0
+	for y < surface.h {
+		var x UInt32 = 0
+		for x < surface.w {
+			var height = Num::pixels[y * surface.pitch + x * 4] / 255
+			sum += height
+			most = most.max(height)
+			count += 1
+			x += step
+		}
+		y += step
+	}
+	destroy(surface)
+	var mean = sum / count
+	if most < 0.9 or mean < 0.55 {
+		Log.warn("The height map '`path`' lies low: its highest is `most` and it is `mean` on the whole, where the tops are to reach 1 with most of the surface near them.")
+	}
+}
+
 # A texture of the size of the pixels, with every smaller level.
 func describe(surface Surface*) SDL.GPUTextureCreateInfo
 {

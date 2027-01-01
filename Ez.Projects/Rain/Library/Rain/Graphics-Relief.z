@@ -17,8 +17,8 @@ using Ez.Math
 #	GPU.writeDepth(reliefDepth(clip, further, distance))             # What meets the model meets its surface.
 #	... albedo.sample(Vec2(seen.x, seen.y)) ...                      # And the textures are read where it is seen.
 #
-# The space of the surface is its tangent (to the right in the texture), its bitangent (down the texture,
-# as the place in it grows) and its normal, each one long: `along` is the way to the
+# The space of the surface is its tangent (to the right in the texture), its bitangent (up the texture,
+# as a model of Rain has it: `Mesh3D(path, shader)`) and its normal, each one long: `along` is the way to the
 # camera in it. The height map is 1 where the surface is the model's own and 0 where it is
 # deepest. `reach` is how deep that is as a part of the texture, and `level` the level of the height map
 # to read: the walk reads inside a loop, where the GPU cannot choose one.
@@ -48,7 +48,7 @@ func reliefSeen(heights Ez.GPU.Texture2D, at Vec2, along Vec3, reach Num, level 
 	var facing = along.z.clamp(0.0, 1.0)
 	var count = layers.y + (layers.x - layers.y) * facing
 	var layer = 1.0 / count
-	var shift = Vec2(along.x, along.y) * (reach / (along.z.max(reliefSlant) * count))
+	var shift = Vec2(along.x, -along.y) * (reach / (along.z.max(reliefSlant) * count))
 
 	var place = at
 	var deep = 0.0

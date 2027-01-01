@@ -277,10 +277,8 @@ module Ship Ez.GPU.Shader
 					world = surface.world - toCamera * further
 				}
 
-				# Green of a normal map is up in its picture, and the bitangent is down it: a model file's
-				# texture places are read with `v` turned over (Assimp), so the picture lies upside down on the model.
 				var mapped = normalMap.sample(uv).xyz * 2.0 - 1.0
-				normal = unit(tangent * mapped.x - bitangent * mapped.y + normal * mapped.z)
+				normal = unit(tangent * mapped.x + bitangent * mapped.y + normal * mapped.z)
 			}
 			base = albedo.sample(uv).xyz * surface.color.xyz
 		}
@@ -333,7 +331,7 @@ module RockBake Ez.GPU.Shader
 			tangent = Ship.unit(tangent)
 			var bitangent = normal.cross(tangent) * surface.tangent.w
 			var mapped = normalMap.sample(surface.uv).xyz * 2.0 - 1.0
-			normal = Ship.unit(tangent * mapped.x - bitangent * mapped.y + normal * mapped.z)
+			normal = Ship.unit(tangent * mapped.x + bitangent * mapped.y + normal * mapped.z)
 		}
 		return Vec4(normal * 0.5 + 0.5, 1.0)
 	}
