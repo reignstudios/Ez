@@ -76,6 +76,7 @@ module Ship Ez.GPU.Shader
 	# Their `mesh.tint` is no color but the relief, the depth in their surface: `x` how deep it goes as a
 	# part of the texture (0 is none), `y` how deep in the world for a rock of size 1, and `z` the size on
 	# screen, as a part of the distance, under which a rock has none: the relief grows in from there.
+	# `w` is how many times the textures lie over the model, each way.
 	var mesh MeshUniforms
 	var light Rain.Graphics.SceneLight              # Uniform 0 of the fragment stage: the sun and the fog.
 	var sun Rain.Graphics.SunShadowUniforms         # Uniform 1: the shadows of the sun.
@@ -211,10 +212,11 @@ module Ship Ez.GPU.Shader
 
 			# The relief grows in as the rock comes near, from none where the level of detail begins.
 			var seen = scale / surface.position.w.max(0.001)
-			var grown = ((seen - mesh.tint.z) / (mesh.tint.z * 0.5).max(0.0001)).clamp(0.0, 1.0)
+			var grown = ((seen - mesh.tint.z) / (mesh.tint.z * 0.25).max(0.0001)).clamp(0.0, 1.0)
+			surface.uv = vertex.uv * mesh.tint.w
 
 			# About how many pixels of the height map one pixel of the screen covers: its level is the log of that.
-			var coarse = (surface.position.w / scale * reliefCoarse).max(1.0)
+			var coarse = (surface.position.w / scale * reliefCoarse * mesh.tint.w).max(1.0)
 			surface.relief = Vec4(mesh.tint.x * grown, mesh.tint.y * scale * grown, coarse.log2().min(4.0), 0.0)
 
 			var camera = mesh.transform.transform(Vec4(mesh.camera.xyz, 1.0))
@@ -259,9 +261,9 @@ module Ship Ez.GPU.Shader
 					var level = surface.relief.z
 
 					# The rock has depth in its surface (`Rain.Graphics`, relief): the pixel shows the point of
-					# the deeper surface that the camera sees, and is left out past the edge of the rock.
-					var seen = Rain.Graphics.reliefSeen(heights, uv, along, surface.relief.x, level, Rain.Graphics.reliefLayers())
-					if Rain.Graphics.reliefCut(along, seen) { Ez.GPU.discard() }
+					# the deeper surface that the camera sees. The edge of the rock is not cut for now
+					# (`Rain.Graphics.reliefCut`): the parallax comes first.
+					var seen = Rain.Graphics.reliefSeen(heights, uv, along, surface.relief.x, level, Rain.Graphics.reliefLayersHigh())
 					uv = Vec2(seen.x, seen.y)
 
 					# The pixel is as deep as that point, so that what meets the rock meets its surface.
@@ -270,8 +272,10 @@ module Ship Ez.GPU.Shader
 					world = surface.world - toCamera * further
 				}
 
+				# Green of a normal map is up in its picture, and the bitangent is down it: a model file's
+				# texture places are read with `v` turned over (Assimp), so the picture lies upside down on the model.
 				var mapped = normalMap.sample(uv).xyz * 2.0 - 1.0
-				normal = unit(tangent * mapped.x + bitangent * mapped.y + normal * mapped.z)
+				normal = unit(tangent * mapped.x - bitangent * mapped.y + normal * mapped.z)
 			}
 			base = albedo.sample(uv).xyz * surface.color.xyz
 		}
@@ -297,6 +301,7 @@ module RockBake Ez.GPU.Shader
 	}
 
 	# `mesh.transform` is the model to the picture of a view. `mesh.field.x` is 0 for the colors and 1 for the normals.
+	# `mesh.tint.w` is how many times the textures lie over the model, as for the near rocks.
 	var mesh MeshUniforms
 	var albedo Ez.GPU.Texture2D
 	var normalMap Ez.GPU.Texture2D
@@ -306,7 +311,7 @@ module RockBake Ez.GPU.Shader
 		var surface Surface
 		surface.position = mesh.transform.transform(Vec4(vertex.position, 1.0))
 		surface.normal = vertex.normal
-		surface.uv = vertex.uv
+		surface.uv = vertex.uv * mesh.tint.w
 		surface.tangent = vertex.tangent
 		surface.mode = Int32::mesh.field.x
 		return surface
@@ -323,7 +328,7 @@ module RockBake Ez.GPU.Shader
 			tangent = Ship.unit(tangent)
 			var bitangent = normal.cross(tangent) * surface.tangent.w
 			var mapped = normalMap.sample(surface.uv).xyz * 2.0 - 1.0
-			normal = Ship.unit(tangent * mapped.x + bitangent * mapped.y + normal * mapped.z)
+			normal = Ship.unit(tangent * mapped.x - bitangent * mapped.y + normal * mapped.z)
 		}
 		return Vec4(normal * 0.5 + 0.5, 1.0)
 	}
