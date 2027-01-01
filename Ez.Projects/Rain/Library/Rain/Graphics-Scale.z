@@ -18,12 +18,40 @@ using Ez.Math
 # Between the two the step draws into a picture of its own in place of the window, so a pass that shows
 # a picture itself (`MotionBlur`) goes between them as it is. With a scale of 1 both do nothing.
 #
-# The picture is made as large as the window by the sampler alone for now (bilinear).
+# How the picture is made as large as the window is `how`: by the sampler alone (`bilinear`, soft), or
+# by FSR 1 (`fsr1`), which keeps an edge an edge and then sharpens, by `sharpness` from 0 to 1.
+#
+# `smooth` takes the steps off the edges first, in the picture as it was drawn (FXAA). It holds for a
+# window that is drawn as it is too.
+
+# What a pass of the render scale is handed: how large the picture is that it reads, and the one it writes.
+struct ScaleSizes
+{
+	var me.small Vec4       # Of what is read. `x` and `y`: how wide and high, in pixels. `z` and `w`: 1 over them.
+	var me.large Vec4       # Of what is written. `x` and `y`: how wide and high. `z`: how much `FsrRcas` sharpens.
+	
+	init(width UInt32, height UInt32, toWidth UInt32, toHeight UInt32)
+	{
+		me.small = Vec4(Num::width, Num::height, 1.0 / Num::width, 1.0 / Num::height)
+		me.large = Vec4(Num::toWidth, Num::toHeight, 0, 0)
+	}
+}
+
 object RenderScale @needs(Context)
 {
+	enum How { bilinear  fsr1 }
+	
+	var me.how How @public
+	var me.smooth Bool @public      # FXAA, before the picture is made larger.
+	var me.sharpness Num @public    # Of `fsr1`.
+	var me.smoothed Texture?        # The picture after FXAA, when another pass reads it.
+	var me.grown Texture?           # The picture as large as the window, between the two passes of FSR 1.
+	var me.smoothPipe RenderPipe
+	var me.growPipe RenderPipe
+	var me.sharpPipe RenderPipe
 	var me.picture Texture?
-	var me.width UInt32 @public     # How large the world was drawn in the last frame.
-	var me.height UInt32 @public
+	var me.width UInt32             # How large the picture is.
+	var me.height UInt32
 	var me.fullWidth UInt32         # The window the picture was made for.
 	var me.fullHeight UInt32
 	var me.scaled Bool              # Between `begin` and `show`, when the world is drawn smaller.
@@ -44,6 +72,14 @@ object RenderScale @needs(Context)
 		me.sampler = Sampler(Sampler.Filter.linear, Sampler.Edge.clamp) !? { fault Problem("Could not make the sampler of the render scale: `SDL.getError()`") }
 		me.most = 1080
 		me.fixed = 0
+		me.how = How.bilinear
+		me.smooth = false
+		me.sharpness = 0.8
+		me.smoothed = nil
+		me.grown = nil
+		me.smoothPipe = RenderPipe.flat(Shaders.Fxaa)
+		me.growPipe = RenderPipe.flat(Shaders.FsrEasu)
+		me.sharpPipe = RenderPipe.flat(Shaders.FsrRcas)
 	}
 	
 	# The scale for a window that is `height` pixels high.
@@ -63,15 +99,19 @@ object RenderScale @needs(Context)
 		var width = UInt32::(Num::step.width * scale + 0.5).max(1)
 		var height = UInt32::(Num::step.height * scale + 0.5).max(1)
 		if width >= step.width and height >= step.height {
-			me.width = step.width
-			me.height = step.height
-			return
+			width = step.width
+			height = step.height
+			if !me.smooth { return }
 		}
 		
 		if me.picture == nil or me.width != width or me.height != height or me.fullWidth != step.width or me.fullHeight != step.height {
+			var format = SDL.getGPUSwapchainTextureFormat(context.device, context.window)
 			if me.picture == nil or me.width != width or me.height != height {
-				var format = SDL.getGPUSwapchainTextureFormat(context.device, context.window)
 				me.picture = Texture(describeTarget(width, height, format, SDL.gpu_textureusage_color_target))
+				me.smoothed = Texture(describeTarget(width, height, format, SDL.gpu_textureusage_color_target))
+			}
+			if me.grown == nil or me.fullWidth != step.width or me.fullHeight != step.height {
+				me.grown = Texture(describeTarget(step.width, step.height, format, SDL.gpu_textureusage_color_target))
 			}
 			me.width = width
 			me.height = height
@@ -92,15 +132,49 @@ object RenderScale @needs(Context)
 		if !me.scaled { return }
 		me.scaled = false
 		step.drawFull()
+		var larger = me.width < step.width or me.height < step.height
+		ref picture = me.picture
+		ref smoothed = me.smoothed
+		ref grown = me.grown
+		if !picture or !smoothed or !grown { return }
+		
+		# The steps off the edges: into a picture of the same size, or the window when that is the size.
+		var from = picture.gpu
+		if me.smooth {
+			if larger { step.drawInto(smoothed.gpu) }
+			me.draw(step, me.smoothPipe, from, ScaleSizes(me.width, me.height, me.width, me.height))
+			step.drawToWindow()
+			from = smoothed.gpu
+		}
+		if !larger { return }
+		
+		if me.how == How.fsr1 {
+			step.drawInto(grown.gpu)
+			me.draw(step, me.growPipe, from, ScaleSizes(me.width, me.height, step.width, step.height))
+			step.drawToWindow()
+			var sizes = ScaleSizes(step.width, step.height, step.width, step.height)
+			sizes.large.z = me.sharpness.clamp(0, 1)
+			me.draw(step, me.sharpPipe, grown.gpu, sizes)
+			return
+		}
+		
 		step.begin(me.pipe, false, false)
 		var pass = RenderPass(me.pipe, step, false)
-		
 		var window Shaders.Upscale.Window
 		window.size = Vec4(Num::step.width, Num::step.height, 0, 0)
 		SDL.pushGPUFragmentUniformData(step.commandBuffer, 0, window, GPU.sizeof(Shaders.Upscale.Window))
-		
-		ref picture = me.picture
-		if picture { me.sampler.bindTo(pass, 0, picture) }
+		me.sampler.bindTo(pass, 0, from)
+		SDL.drawGPUPrimitives(pass.renderPass, 3, 1, 0, 0)
+		pass.end()
+	}
+	
+	# One pass over what the step draws to, which reads `from`.
+	func me.draw(step RenderStep, pipe RenderPipe, from SDL.GPUTexture*, sizes ScaleSizes)
+	{
+		step.begin(pipe, false, false)
+		var pass = RenderPass(pipe, step, false)
+		SDL.pushGPUFragmentUniformData(step.commandBuffer, 0, sizes, GPU.sizeof(ScaleSizes))
+		me.sampler.bindTo(pass, 0, from)
 		SDL.drawGPUPrimitives(pass.renderPass, 3, 1, 0, 0)
 		pass.end()
 	}

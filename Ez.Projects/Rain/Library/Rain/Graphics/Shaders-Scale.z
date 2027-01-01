@@ -26,3 +26,255 @@ module Upscale Ez.GPU.Shader
 		return Vec4(picture.sampleLevel(at, 0.0).xyz, 1.0)
 	}
 }
+
+# How bright a color is to the eye.
+func brightOf(color Vec3) Num { return color.dot(Vec3(0.299, 0.587, 0.114)) }
+
+# The same as FSR 1 counts it: twice as much, and cheaper.
+func brightTwice(color Vec3) Num { return color.z * 0.5 + (color.x * 0.5 + color.y) }
+
+# FXAA (Timothy Lottes): smooths the steps of an edge, from the picture alone. One triangle over a
+# picture as large as the one it reads. A pixel looks at the four round its corners for which way an
+# edge runs, and is the mean of the picture along it, unless that takes in what is not of the edge.
+module Fxaa Ez.GPU.Shader
+{
+	struct Seen { var me.position Vec4 }
+	
+	var sizes ScaleSizes            # Uniform 0 of the fragment stage.
+	var picture Ez.GPU.Texture2D    # Texture 0, read smoothed (linear).
+	
+	func vert(index Ez.GPU.VertexIndex) Seen
+	{
+		var seen Seen
+		seen.position = screenTriangle(index.vertex)
+		return seen
+	}
+	
+	func frag(drawn Seen) Vec4
+	{
+		var pixel = Ez.GPU.pixel()
+		var oneX = sizes.small.z
+		var oneY = sizes.small.w
+		var at = Vec2(pixel.x / sizes.large.x, pixel.y / sizes.large.y)
+		
+		var middle = picture.sampleLevel(at, 0.0).xyz
+		var brightNW = brightOf(picture.sampleLevel(at + Vec2(-oneX, -oneY), 0.0).xyz)
+		var brightNE = brightOf(picture.sampleLevel(at + Vec2(oneX, -oneY), 0.0).xyz)
+		var brightSW = brightOf(picture.sampleLevel(at + Vec2(-oneX, oneY), 0.0).xyz)
+		var brightSE = brightOf(picture.sampleLevel(at + Vec2(oneX, oneY), 0.0).xyz)
+		var bright = brightOf(middle)
+		var least = bright.min(brightNW.min(brightNE)).min(brightSW.min(brightSE))
+		var most = bright.max(brightNW.max(brightNE)).max(brightSW.max(brightSE))
+		
+		# No edge here: what differs too little to be one stays as it is, or the whole picture goes soft.
+		if most - least < (most * 0.125).max(0.0312) { return Vec4(middle, 1.0) }
+		
+		# Which way the edge runs, and no further along it than 8 pixels.
+		var wayX = (brightSW + brightSE) - (brightNW + brightNE)
+		var wayY = (brightNW + brightSW) - (brightNE + brightSE)
+		var reduce = ((brightNW + brightNE + brightSW + brightSE) * 0.03125).max(0.0078125)
+		var grow = 1.0 / (wayX.abs().min(wayY.abs()) + reduce)
+		wayX = (wayX * grow).clamp(-8.0, 8.0) * oneX
+		wayY = (wayY * grow).clamp(-8.0, 8.0) * oneY
+		var way = Vec2(wayX, wayY)
+		
+		var near = (picture.sampleLevel(at - way * 0.1666667, 0.0).xyz + picture.sampleLevel(at + way * 0.1666667, 0.0).xyz) * 0.5
+		var wide = near * 0.5 + (picture.sampleLevel(at - way * 0.5, 0.0).xyz + picture.sampleLevel(at + way * 0.5, 0.0).xyz) * 0.25
+		var wideBright = brightOf(wide)
+		if wideBright < least or wideBright > most { return Vec4(near, 1.0) }
+		return Vec4(wide, 1.0)
+	}
+}
+
+# For `FsrEasu`: what one of the four pixels round the place adds to the way of the edge (`x`, `y`) and
+# to how much of an edge it is (`z`). `weight` is how near the pixel is, `middle` its brightness and the
+# other four those of the pixels above, left, right and below it.
+func easuEdge(weight Num, above Num, left Num, middle Num, right Num, below Num) Vec3
+{
+	var acrossX = right - left
+	var stepX = (right - middle).abs().max((middle - left).abs()).max(0.00001)
+	var edgeX = (acrossX.abs() / stepX).clamp(0.0, 1.0)
+	var acrossY = below - above
+	var stepY = (below - middle).abs().max((middle - above).abs()).max(0.00001)
+	var edgeY = (acrossY.abs() / stepY).clamp(0.0, 1.0)
+	return Vec3(acrossX * weight, acrossY * weight, (edgeX * edgeX + edgeY * edgeY) * weight)
+}
+
+# For `FsrEasu`: one of the twelve pixels, weighed by how far it is from the place (`away`), along the
+# edge and across it. `xyz` is the color times the weight and `w` the weight.
+func easuTap(away Vec2, way Vec2, stretch Vec2, lobe Num, reach Num, color Vec3) Vec4
+{
+	var alongX = (away.x * way.x + away.y * way.y) * stretch.x
+	var alongY = (away.y * way.x - away.x * way.y) * stretch.y
+	var far = (alongX * alongX + alongY * alongY).min(reach)
+	var base = 0.4 * far - 1.0
+	var window = lobe * far - 1.0
+	base = base * base
+	window = window * window
+	base = 1.5625 * base - 0.5625
+	var weight = base * window
+	return Vec4(color * weight, weight)
+}
+
+# FSR 1, the first of its two passes (AMD FidelityFX Super Resolution 1, EASU): one triangle over a
+# picture as large as the window, which reads the smaller picture of the world. A pixel takes twelve
+# pixels round where it is, finds which way an edge runs through them, and weighs them with a kernel
+# that is long along the edge and narrow across it: an edge stays an edge where bilinear makes steps.
+module FsrEasu Ez.GPU.Shader
+{
+	struct Seen { var me.position Vec4 }
+	
+	var sizes ScaleSizes            # Uniform 0 of the fragment stage.
+	var picture Ez.GPU.Texture2D    # Texture 0: the world, smaller than what is written.
+	
+	func vert(index Ez.GPU.VertexIndex) Seen
+	{
+		var seen Seen
+		seen.position = screenTriangle(index.vertex)
+		return seen
+	}
+	
+	# The pixel of the picture that is `x` and `y` pixels from the pixel `first`.
+	func texel(first Vec2, x Num, y Num) Vec3
+	{
+		return picture.sampleLevel(Vec2((first.x + x + 0.5) * sizes.small.z, (first.y + y + 0.5) * sizes.small.w), 0.0).xyz
+	}
+	
+	func frag(drawn Seen) Vec4
+	{
+		# Where the pixel is in the smaller picture: `first` is the pixel f below, and `part` how far past it.
+		#
+		#	  b c
+		#	e f g h
+		#	i j k l
+		#	  n o
+		var pixel = Ez.GPU.pixel()
+		var scaleX = sizes.small.x / sizes.large.x
+		var scaleY = sizes.small.y / sizes.large.y
+		var placeX = pixel.x.floor() * scaleX + 0.5 * scaleX - 0.5
+		var placeY = pixel.y.floor() * scaleY + 0.5 * scaleY - 0.5
+		var first = Vec2(placeX.floor(), placeY.floor())
+		var part = Vec2(placeX - first.x, placeY - first.y)
+		
+		var b = texel(first, 0.0, -1.0)
+		var c = texel(first, 1.0, -1.0)
+		var e = texel(first, -1.0, 0.0)
+		var f = texel(first, 0.0, 0.0)
+		var g = texel(first, 1.0, 0.0)
+		var h = texel(first, 2.0, 0.0)
+		var i = texel(first, -1.0, 1.0)
+		var j = texel(first, 0.0, 1.0)
+		var k = texel(first, 1.0, 1.0)
+		var l = texel(first, 2.0, 1.0)
+		var n = texel(first, 0.0, 2.0)
+		var o = texel(first, 1.0, 2.0)
+		
+		var bB = brightTwice(b)
+		var cB = brightTwice(c)
+		var eB = brightTwice(e)
+		var fB = brightTwice(f)
+		var gB = brightTwice(g)
+		var hB = brightTwice(h)
+		var iB = brightTwice(i)
+		var jB = brightTwice(j)
+		var kB = brightTwice(k)
+		var lB = brightTwice(l)
+		var nB = brightTwice(n)
+		var oB = brightTwice(o)
+		
+		# The way of the edge and how much of one it is, from the four pixels round the place.
+		var edge = easuEdge((1.0 - part.x) * (1.0 - part.y), bB, eB, fB, gB, jB)
+		edge += easuEdge(part.x * (1.0 - part.y), cB, fB, gB, hB, kB)
+		edge += easuEdge((1.0 - part.x) * part.y, fB, iB, jB, kB, nB)
+		edge += easuEdge(part.x * part.y, gB, jB, kB, lB, oB)
+		
+		var wayX = edge.x
+		var wayY = edge.y
+		var long = wayX * wayX + wayY * wayY
+		if long < 0.00003 {
+			wayX = 1.0
+			wayY = 0.0
+		}
+		else {
+			var shrink = 1.0 / long.sqrt()
+			wayX = wayX * shrink
+			wayY = wayY * shrink
+		}
+		var sharp = edge.z * 0.5
+		sharp = sharp * sharp
+		
+		# No edge: a round kernel that is soft. An edge: long along it, narrow across, and sharper.
+		var slant = (wayX * wayX + wayY * wayY) / wayX.abs().max(wayY.abs())
+		var stretch = Vec2(1.0 + (slant - 1.0) * sharp, 1.0 - 0.5 * sharp)
+		var lobe = 0.5 + (0.21 - 0.5) * sharp
+		var reach = 1.0 / lobe
+		var way = Vec2(wayX, wayY)
+		
+		var sum = easuTap(Vec2(0.0 - part.x, -1.0 - part.y), way, stretch, lobe, reach, b)
+		sum += easuTap(Vec2(1.0 - part.x, -1.0 - part.y), way, stretch, lobe, reach, c)
+		sum += easuTap(Vec2(-1.0 - part.x, 0.0 - part.y), way, stretch, lobe, reach, e)
+		sum += easuTap(Vec2(0.0 - part.x, 0.0 - part.y), way, stretch, lobe, reach, f)
+		sum += easuTap(Vec2(1.0 - part.x, 0.0 - part.y), way, stretch, lobe, reach, g)
+		sum += easuTap(Vec2(2.0 - part.x, 0.0 - part.y), way, stretch, lobe, reach, h)
+		sum += easuTap(Vec2(-1.0 - part.x, 1.0 - part.y), way, stretch, lobe, reach, i)
+		sum += easuTap(Vec2(0.0 - part.x, 1.0 - part.y), way, stretch, lobe, reach, j)
+		sum += easuTap(Vec2(1.0 - part.x, 1.0 - part.y), way, stretch, lobe, reach, k)
+		sum += easuTap(Vec2(2.0 - part.x, 1.0 - part.y), way, stretch, lobe, reach, l)
+		sum += easuTap(Vec2(0.0 - part.x, 2.0 - part.y), way, stretch, lobe, reach, n)
+		sum += easuTap(Vec2(1.0 - part.x, 2.0 - part.y), way, stretch, lobe, reach, o)
+		
+		# No brighter and no darker than the four pixels round the place: the kernel has parts below 0, which ring.
+		var red = (sum.x / sum.w).max(f.x.min(g.x).min(j.x.min(k.x))).min(f.x.max(g.x).max(j.x.max(k.x)))
+		var green = (sum.y / sum.w).max(f.y.min(g.y).min(j.y.min(k.y))).min(f.y.max(g.y).max(j.y.max(k.y)))
+		var blue = (sum.z / sum.w).max(f.z.min(g.z).min(j.z.min(k.z))).min(f.z.max(g.z).max(j.z.max(k.z)))
+		return Vec4(red, green, blue, 1.0)
+	}
+}
+
+# For `FsrRcas`: how much one color (red, green or blue) of a pixel lets itself be sharpened before it
+# would go below 0 or above 1: `least` and `most` are of the four pixels round it, `middle` its own.
+func rcasRoom(least Num, most Num, middle Num) Num
+{
+	var down = least.min(middle) / (4.0 * most).max(0.00001)
+	var up = (1.0 - most.max(middle)) / (4.0 * least - 4.0).min(-0.00001)
+	return (0.0 - down).max(up)
+}
+
+# FSR 1, the second of its two passes (RCAS): sharpens the picture the first made, one triangle over
+# the window. A pixel takes the four next to it away from itself, as much as it can without a color
+# leaving what a color can be. `large.z` of the sizes is how much: 1 is all of it, 0 none.
+module FsrRcas Ez.GPU.Shader
+{
+	struct Seen { var me.position Vec4 }
+	
+	var sizes ScaleSizes            # Uniform 0 of the fragment stage.
+	var picture Ez.GPU.Texture2D    # Texture 0: as large as what is written.
+	
+	func vert(index Ez.GPU.VertexIndex) Seen
+	{
+		var seen Seen
+		seen.position = screenTriangle(index.vertex)
+		return seen
+	}
+	
+	func frag(drawn Seen) Vec4
+	{
+		var pixel = Ez.GPU.pixel()
+		var oneX = sizes.small.z
+		var oneY = sizes.small.w
+		var at = Vec2(pixel.x * oneX, pixel.y * oneY)
+		var e = picture.sampleLevel(at, 0.0).xyz
+		var b = picture.sampleLevel(at + Vec2(0.0, -oneY), 0.0).xyz
+		var d = picture.sampleLevel(at + Vec2(-oneX, 0.0), 0.0).xyz
+		var f = picture.sampleLevel(at + Vec2(oneX, 0.0), 0.0).xyz
+		var h = picture.sampleLevel(at + Vec2(0.0, oneY), 0.0).xyz
+		
+		var roomRed = rcasRoom(b.x.min(d.x).min(f.x.min(h.x)), b.x.max(d.x).max(f.x.max(h.x)), e.x)
+		var roomGreen = rcasRoom(b.y.min(d.y).min(f.y.min(h.y)), b.y.max(d.y).max(f.y.max(h.y)), e.y)
+		var roomBlue = rcasRoom(b.z.min(d.z).min(f.z.min(h.z)), b.z.max(d.z).max(f.z.max(h.z)), e.z)
+		var lobe = roomRed.max(roomGreen).max(roomBlue).min(0.0).max(-0.1875) * sizes.large.z
+		
+		var color = ((b + d + f + h) * lobe + e) * (1.0 / (4.0 * lobe + 1.0))
+		return Vec4(color, 1.0)
+	}
+}

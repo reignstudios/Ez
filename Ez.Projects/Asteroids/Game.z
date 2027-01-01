@@ -16,6 +16,7 @@ var dust DustField.Dust
 var blur MotionBlur                     # Smears what moves across the screen, by how the camera moved.
 var scale RenderScale                   # Draws the world smaller than a large window, and shows it as large: no higher than 1080 pixels.
                                         # `Game -scale 0.5`: at that part of the window's size, whatever the window. `-scale 1`: as large as the window.
+                                        # `-fsr`: made larger by FSR 1 in place of bilinear, sharpened by `-sharp 0.8`. `-fxaa`: the steps off the edges first.
 var blurred Num = 1                     # `Game -blur 0`: the share of a frame's motion that is blurred, 0 for none.
 var haze Haze.Haze                      # The haze of the field, lit by the sun: the shadows of the rocks stand in it.
 var marks Marks.Marks                   # The marks shots leave on what they hit, drawn into the surfaces.
@@ -129,6 +130,7 @@ init main()
 		if word == "-marks" { Marks.setSize(Num::C.Lib.atof(argument)) }
 		if word == "-blur" { blurred = Num::C.Lib.atof(argument) }
 		if word == "-scale" { scale.fixed = Num::C.Lib.atof(argument) }
+		if word == "-sharp" { scale.sharpness = Num::C.Lib.atof(argument) }
 		if word == "-gems" { gemsAhead = UInt32::C.Lib.atof(argument) }
 		if word == "-stir" { stirSpeed = Num::C.Lib.atof(argument) }
 		if word == "-spin" { stirSpin = Num::C.Lib.atof(argument) }
@@ -137,6 +139,8 @@ init main()
 		word = argument
 		if argument == "-showcontact" { contactAlone = true }
 		if argument == "-play" { Menu.skipTitle() }
+		if argument == "-fxaa" { scale.smooth = true }
+		if argument == "-fsr" { scale.how = RenderScale.How.fsr1 }
 		if argument == "-rock" { lookAtRock = true }
 		if argument == "-side" { fromSide = true }
 		if argument == "-nocrates" { withCrates = false }
