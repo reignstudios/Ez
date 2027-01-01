@@ -1,4 +1,4 @@
-# The light of the shots: each lights what is near it, in its own color.
+# The light of the shots and of the gems: each lights what is near it, in its own color.
 #
 # A shot is a small light with a short reach, and there are hundreds. The world is drawn into surfaces and
 # lit from them ('Shaders.Lit'), so a light needs no list and no grid: for each shot a square is drawn over
@@ -23,15 +23,40 @@ struct Draw
 var reach Num = 9           # How far the light of a shot gets,
 var strength Num = 3        # and how strong it is right at the shot.
 var fog Num = 0.03          # How much of its light the fog it flies through throws to the camera (`Game -fog 0.1`), 0 for none.
+def gemRoom UInt32 = 256     # No more gems than this light at once.
+var gemReach Num = 7         # How far the light of a gem gets,
+var gemStrength Num = 2.2    # and how strong it is at the gem.
 var shown Bool = true       # `Game -nolights` (`hide`).
 
 piece Lights
 {
 	var me.graphics GraphicsPipeline
+	var me.gems InstanceBatch<Rocks.Instance>       # Where the gems are, as the shader takes the shots.
 	
 	init()
 	{
 		me.graphics = createGraphics()
+		me.gems = InstanceBatch<Rocks.Instance>(gemRoom, false)
+	}
+	
+	# Once a frame, before any pass: where the gems are goes to the GPU. No more than `gemRoom` of them light.
+	func me.update(step RenderStep)
+	{
+		me.gems.begin()
+		all gem Gems.Gem {
+			if me.gems.count >= gemRoom { break }
+			var item Rocks.Instance
+			item.positionScale = Vec4(gem.place.position, 1)
+			me.gems.add(item)
+		}
+		me.gems.upload(step)
+	}
+	
+	# The lights of the gems, in the pass and with what is bound as for `draw`.
+	func me.drawGems(command SDL.GPUCommandBuffer*, pass SDL.GPURenderPass*, projection Mat4, right Vec3, up Vec3)
+	{
+		if me.gems.count == 0 { return }
+		me.drawFrom(command, pass, me.gems.buffer.gpu, me.gems.count, projection, right, up, Vec3(1, 0.25, 0.9), gemStrength, gemReach, fog * 0.5)
 	}
 	
 	# In the pass that lights the window, after the light of the sun: the lights of one pool of shots.
@@ -39,18 +64,24 @@ piece Lights
 	# (colors, shapes, depths) and its uniform 0 (`SurfaceView`).
 	func me.draw(command SDL.GPUCommandBuffer*, pass SDL.GPURenderPass*, shots SDL.GPUBuffer*, projection Mat4, right Vec3, up Vec3, color Vec3)
 	{
+		me.drawFrom(command, pass, shots, Laser.capacity, projection, right, up, color, strength, reach, fog)
+	}
+	
+	# `count` lights from the records of a buffer: each where its record is, when the size of the record is over 0.
+	func me.drawFrom(command SDL.GPUCommandBuffer*, pass SDL.GPURenderPass*, lights SDL.GPUBuffer*, count UInt32, projection Mat4, right Vec3, up Vec3, color Vec3, strong Num, far Num, foggy Num)
+	{
 		if !shown { return }
 		var draw Draw
 		draw.projection = projection
 		draw.right = Vec4(right.x, right.y, right.z, 0)
 		draw.up = Vec4(up.x, up.y, up.z, 0)
-		draw.color = Vec4(color.x * strength, color.y * strength, color.z * strength, reach)
-		draw.fog = Vec4(fog, 0, 0, 0)
+		draw.color = Vec4(color.x * strong, color.y * strong, color.z * strong, far)
+		draw.fog = Vec4(foggy, 0, 0, 0)
 		SDL.bindGPUGraphicsPipeline(pass, me.graphics.gpu)
-		var buffer = shots
+		var buffer = lights
 		SDL.bindGPUVertexStorageBuffers(pass, 0, buffer, 1)
 		SDL.pushGPUVertexUniformData(command, 0, draw, UInt32::Draw.memSize)
-		SDL.drawGPUPrimitives(pass, 6, Laser.capacity, 0, 0)
+		SDL.drawGPUPrimitives(pass, 6, count, 0, 0)
 	}
 }
 

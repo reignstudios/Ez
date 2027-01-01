@@ -401,6 +401,7 @@ func flightLoop()
 		RockDust.update(sparks, step.commandBuffer, dt, sparkCount, Rocks.plateSize, Rocks.plateAt, Rocks.plateWay)
 		
 		marks.update(step, dt)
+		laserLights.update(step)
 		
 		# The shadows: the ships, the crates and the rocks as the sun sees them, into each of its maps.
 		var light = SceneLight(flight.camera, Vec3(0.8, 1, -0.35))
@@ -590,6 +591,7 @@ func flightLoop()
 		surfaces.bindDepthTo(lit, 2, nearest)
 		laserLights.draw(step.commandBuffer, lit.renderPass, lasers.instances.gpu, viewProjection, right, up, Vec3(0.2, 1, 0.25))
 		laserLights.draw(step.commandBuffer, lit.renderPass, pirateLasers.instances.gpu, viewProjection, right, up, Vec3(1, 0.25, 0.12))
+		laserLights.drawGems(step.commandBuffer, lit.renderPass, viewProjection, right, up)
 		
 		dust.draw(step.commandBuffer, lit.renderPass, viewProjection, right, up, light)
 		lit.end()
