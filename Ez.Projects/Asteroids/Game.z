@@ -197,7 +197,7 @@ func flightLoop()
 	if withCrates { Crates.stack(flight.position + flight.basis.z * 60.0) }
 	if withDummy { Dummy.open(surfaces, shadows.target, flight.position + Vec3(30, 0, 0), flight.basis.z) }
 	ref hull = Player.Hull(flight.position)
-	if gemsAhead > 0 { Gems.release(gemsAhead, flight.position + flight.basis.z * 12.0, 2, Vec3.zero) }
+	if gemsAhead > 0 { Gems.release(gemsAhead, flight.position + flight.basis.z * 40.0, 2, Vec3.zero) }
 	var gemsShown UInt32 = 0            # The count in the title of the window.
 	
 	# The menu and what is shown while flying ('Menu.z').

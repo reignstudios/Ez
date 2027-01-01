@@ -1,7 +1,7 @@
 using Rain
 using Ez.Math
 
-# Gems: what a rock is broken for. About one rock in four holds some, and they come out when it breaks.
+# Gems: what a rock is broken for. More than half of the rocks hold some, and they come out when it breaks.
 # A gem is not a body of the physics world: it drifts, slows down, and passes through everything. A ship
 # that comes near draws it in, and one that reaches it takes it.
 
@@ -12,6 +12,8 @@ def slowing Num = 1.5               # and how fast they lose that speed.
 def pullReach Num = 16              # A ship this near draws a gem to it,
 def pullPower Num = 90              # this hard,
 def takeReach Num = 2.5             # and takes it this near.
+def lasts Num = 30                  # A gem that nothing takes is gone after this many seconds,
+def fades Num = 1.5                 # and shrinks away over the last of them.
 
 # What takes gems: a ship. It counts the ones it took.
 aspect Miner
@@ -26,11 +28,22 @@ aspect Miner
 	}
 }
 
+# How long a gem is there still.
+aspect Lasting
+{
+	var me.left Num
+	
+	init(seconds Num) { me.left = seconds }
+}
+
 entity Gem Movable3D
 {
+	var me.lasting Lasting
+	
 	init(position Vec3, velocity Vec3)
 	{
 		me.base()
+		me.lasting = Lasting(lasts)
 		me.place.position = position
 		me.motion.linearVelocity = velocity
 		me.motion.angularVelocity = Rocks.randomVector(-3, 3)
@@ -39,7 +52,7 @@ entity Gem Movable3D
 	# To draw a cube from -1 to 1 as it.
 	func me.model() Mat4
 	{
-		return Mat4(me.place.position, me.place.basis, Vec3(size))
+		return Mat4(me.place.position, me.place.basis, Vec3(size * (me.lasting.left / fades).min(1).max(0)))
 	}
 }
 
@@ -59,7 +72,8 @@ func release(count UInt32, center Vec3, radius Num, motion Vec3)
 	}
 }
 
-# Moves the gems, draws the ones near a miner to it, and gives it the ones it reached.
+# Moves the gems, draws the ones near a miner to it, and gives it the ones it reached. A gem whose time
+# is over is gone.
 func update(dt Num)
 {
 	all gem Gem {
@@ -82,7 +96,8 @@ func update(dt Num)
 			}
 		}
 		
-		if taken {
+		gem.lasting.left -= dt
+		if taken or gem.lasting.left <= 0 {
 			free gem
 		}
 		else {
