@@ -199,10 +199,24 @@ Where it fits: the dent has to be part of the walk of K, which happens in the sh
 
 It follows K, and does not wait for I. A mark that is only color, on things without relief (the ship, a crate), is the same record with a depth of none.
 
+### M. Distance: from physics to a grand background
+
+Philip, 2027-01-01. He wants the view and fog distance two to three times what it is, now that impostors work, but not at once: the worry is physics, and how the field is held at each distance. **Kept open on purpose**, with no one goal yet; what matters most is that the step from one layer to the next is smooth, or the scale he wants to show ("fake but still grand") does not come across. His ideas, none decided:
+
+- **Three ranges.** Near: bodies of the physics. Middle: single rocks that are drawn but meet nothing. Far: clusters as impostors, and a tracing of a volume of noise as a background.
+- **Clusters from the noise.** A cluster of the far range stands for "rocks of about this size are likely here", from the noise the field is made of, and is not a bake of rocks that exist.
+- **A walk through the density of the noise**, like a very coarse volumetric fog, except that each step is "met something or not" against a layer of impostors or clusters.
+- **The cheapest far layer: in the skybox itself.** A dummy world with a great many rocks out to a truly great distance, baked into two cube maps that are blended a little, drawn in the pass that clears to the sky.
+- **A coarse fluid simulation in a compute stage, as a flow map**: for the background, and as a steady force on the bodies near by, so that a "massive explosion" is shown without the physics simulating all of it, as long as the background and the near bodies agree well enough.
+
+Step 3 of D (clusters) is to be built with this in mind, and does not wait for it.
+
 ## Order
 
 Suggested: **A1 and A2 first**, since D, F and good-looking E all build on them, and shadows are the most visible gain for what the game already draws. **B next**, as a short break between two large pieces; it makes the demo feel finished for little work. Then **A3 to A5**, then **C**, then **D**, **E** and **F** in the order Philip wants the long-term goals.
 
-**2027-01-01: A, B and C are built.** **G is built too, and D as far as its steps 1 and 2.** Next suggested: the rest of **D** (clusters), **E** and **F** in the order Philip chooses. **H** waits. Added by Philip the same day: **K** (SPOM, for detail on near rocks, built the same day as a first cut), **L** (impacts as dents in the relief, after K), **I** (light from the lasers, to be thought through first) and **J** (volumetric fog, a stretch goal after I).
+**2027-01-01: A, B and C are built.** **G is built too, and D as far as its steps 1 and 2.** Next suggested: the rest of **D** (clusters), **E** and **F** in the order Philip chooses. **H** waits. Added by Philip the same day: **K** (SPOM, for detail on near rocks, built the same day as a first cut), **L** (impacts as dents in the relief, after K), **M** (distance, from physics to a grand background: ideas kept open), **I** (light from the lasers, to be thought through first) and **J** (volumetric fog, a stretch goal after I).
 
 C is last of the near ones because it is mostly putting together what exists, and its third step (health and gems on screen) is worth more once sound and shadows are in.
+
+**2027-01-01, after K: Philip chose the order** asset import standard (models read with `v` as their file has it, normal and height maps made ready at build time), then D3 (clusters, with M in mind), F (terrain), E (skinned meshes and ragdolls), then contact shadows. I, J and L wait on his choice between a Forward+ and a deferred renderer, which is to be whatever goes best with a mesh pipeline.

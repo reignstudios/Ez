@@ -33,9 +33,9 @@ def shadowAbove Num = 300               # A rock this far toward the sun from wh
 def titleTurn Num = 0.15                # On the title screen the camera goes round the ship this fast,
 def titleDistance Num = 14              # and this far from it.
 def titleAside Num = 7                  # It looks this far past the ship, so the menu does not cover it.
-def rockTiles Num = 0.5                 # The textures of a rock lie this many times over its model, each way, for a rock of size 1:
+def rockTiles Num = 0.1                 # The textures of a rock lie this many times over its model, each way, for a rock of size 1:
                                         # they are as large in the world on every rock. A small rock has them once.
-def rockTilesFar Num = 3                # And this many times on the model as the pictures of far rocks are made from it.
+def rockTilesFar Num = 1                # And this many times on the model as the pictures of far rocks are made from it.
 var reliefShown Bool = true             # Key 1 turns the relief off and on, and 2 and 3 make it less and more deep: for judging it.
 var reliefScale Num = 1
 def reliefDepth Num = 0.24              # How deep the surface of a near rock goes in, in the world (`Shaders.Ship`, "relief"),
