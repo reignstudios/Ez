@@ -5,7 +5,7 @@ Written 2027-01-01, with Philip. The Asteroids game (`Ez.Projects/Asteroids/PLAN
 ## Where Rain stands
 
 - **Drawing**: passes to the window, with depth, and since 2027-01-01 into a `RenderTarget` (colors, depth, or both), which a shader of a later pass reads. Meshes, instance buffers, compute stages that cull and sort, indirect draws, shaders written in Ez.
-- **Light**: one sun and fog, worked out in each game's own shader. Shadows in `Examples/Shadows` only, from one map.
+- **Light**: one sun and fog, worked out in each game's own shader. Shadows from `SunShadows`, four maps fitted to the camera's view, in `Examples/Shadows` only.
 - **Models**: `Mesh3D` from Assimp files. `Examples/Animation` reads bones and animation and prints them; nothing draws a skinned mesh.
 - **Physics**: `Rain.Physics` on Box3D: boxes and balls, layers, rays, knocks. No joints, no height field, no mesh shapes, though Box3D has all three and the bindings name them.
 - **GUI**: `Rain.Graphics.GUI` with `Examples/GUI/Menu`, `Title` and `Panels`, made by the editor tool.
@@ -39,7 +39,7 @@ Three of the four goals need **passes that draw into textures**, and so do shado
 
 1. **Built 2027-01-01.** `RenderStep` and `RenderPass` draw to a texture as they do to the window: a color target, a depth target, or both, of any size. A depth texture that a shader can read.
 2. **Built 2027-01-01.** A shadow map for the sun: one pass from the sun's side with a depth-only pipeline, read in the mesh shader with a few taps. First in an example with a floor, boxes and a turning light (`Examples/Shadows`).
-3. Cascades, so it holds across the 400 units the game sees. Godot and Bevy both split the view into four and fit each to texels to stop shimmer (`D:\Projects\Ez-Refs`); read both before choosing.
+3. **Built 2027-01-01.** Cascades, so it holds across the 400 units the game sees: `SunShadows` (`Graphics-Shadows.z`). Up to four maps side by side in one texture of depth, each for a slice of the camera's view, ending at even steps of growth from the first end to the reach, as Bevy sets them. A cascade is a square as wide as its slice is from corner to corner, in whole units, and its middle moves in whole pixels of its map: the size as Bevy has it, the snap as both have it. `shadowPlace(sun, world, normal)` is the part a shader calls. Seen in the example: shadows from 2 to 180 units away with four maps of 2048, with no seam where two maps meet. Left open: nothing blends from one cascade to the next, so the sharpness steps there; the last cascade ends hard and does not fade; the caller draws everything into every cascade, since nothing is culled for the sun (A4); `above`, how far toward the sun a thing still throws its shadow into view, is a plain 100 units.
 4. In Asteroids: the rocks are culled by a compute stage for the camera, so the shadow pass needs a second list culled for the light.
 5. Light and fog move out of each game's shader into something Rain gives, since every later shader (terrain, impostors, skinned meshes) wants the same light and the same shadow.
 
@@ -56,7 +56,7 @@ Left open:
 - **A pipe drawn with into a target it was not made for is not caught** by Rain: SDL or the driver of the GPU reports it.
 - **The shader compares the depth itself.** Ez's shaders have `GPU.Texture2D` only, so the map is read with the nearest pixel and nine taps. A sampler that compares (`sampler2DShadow`), which gives four blended comparisons for one tap, needs a type in `Ez.GPU` and the backend. To decide with A3, where the taps are paid for each cascade.
 - **A pipe has no settings**: the shadow pass leaves out the faces that look away from the sun, as every 3D pipe does, and has no depth bias of the rasterizer. Enough for boxes; thin or open meshes may want the front faces left out, or both drawn.
-- **The sun's view is fixed** in the example. Fitting it to what the camera sees is A3.
+- **The sun's view is fixed** in the example. Fitted to what the camera sees since A3.
 
 ### B. Sound
 

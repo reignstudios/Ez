@@ -932,3 +932,44 @@ func releaseGPUSampler(device GPUDevice*, sampler GPUSampler*) @C("SDL_ReleaseGP
 func uploadToGPUTexture(pass GPUCopyPass*, source const GPUTextureTransferInfo*, target const GPUTextureRegion*, cycle Bool) @C("SDL_UploadToGPUTexture")
 func generateMipmapsForGPUTexture(command GPUCommandBuffer*, texture GPUTexture*) @C("SDL_GenerateMipmapsForGPUTexture")
 func bindGPUFragmentSamplers(pass GPURenderPass*, slot UInt32, bindings const GPUTextureSamplerBinding[], count UInt32) @C("SDL_BindGPUFragmentSamplers")
+
+
+# The part of what a pass draws into that it draws to, in pixels from the top left corner.
+struct GPUViewport @C("SDL_GPUViewport")
+{
+	var me.x C.Float         @C("x")
+	var me.y C.Float         @C("y")
+	var me.w C.Float         @C("w")
+	var me.h C.Float         @C("h")
+	var me.min_depth C.Float @C("min_depth")
+	var me.max_depth C.Float @C("max_depth")
+
+	init(x C.Float, y C.Float, w C.Float, h C.Float)
+	{
+		me.x = x
+		me.y = y
+		me.w = w
+		me.h = h
+		me.min_depth = 0
+		me.max_depth = 1
+	}
+}
+
+struct Rect @C("SDL_Rect")
+{
+	var me.x C.Int @C("x")
+	var me.y C.Int @C("y")
+	var me.w C.Int @C("w")
+	var me.h C.Int @C("h")
+
+	init(x C.Int, y C.Int, w C.Int, h C.Int)
+	{
+		me.x = x
+		me.y = y
+		me.w = w
+		me.h = h
+	}
+}
+
+func setGPUViewport(pass GPURenderPass*, viewport const GPUViewport*) @C("SDL_SetGPUViewport")
+func setGPUScissor(pass GPURenderPass*, scissor const Rect*) @C("SDL_SetGPUScissor")

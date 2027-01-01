@@ -1,0 +1,326 @@
+using Ez.Math
+
+# The shadows of a sun, for all the camera sees.
+#
+# One shadow map cannot cover a wide view: spread over hundreds of units, a pixel of it is larger than what
+# throws the shadow. So the view is cut into up to four slices by distance, each with a map of its own: a
+# small, sharp one for what is near, and ever wider ones for what is further away. They are the cascades.
+# All lie side by side in one texture.
+#
+#	var shadows = SunShadows(2048, 4, 12, 200)              # Four maps of 2048 pixels, for 200 units of view.
+#	var shadowPipe = RenderPipe(Shaders.Depth, shadows.target)
+#
+#	shadows.fit(camera.viewPort.viewMatrix, camera.viewPort.projectionMatrix, toSun)      # Each frame.
+#	for index = Int32.countTo(shadows.count) {
+#		var pass = shadows.begin(step, shadowPipe, index)   # The scene as the sun sees it, once for each cascade,
+#		...                                                 # drawn with `shadows.clip(index)` as the view.
+#		pass.end()
+#	}
+#	...
+#	shadows.bindTo(pass, 0)                                 # In the pass to the window: the texture,
+#	shadows.pushTo(step, 0)                                 # and `SunShadowUniforms` as a uniform of the fragment stage.
+#
+# The shader asks `shadowPlace(sun, world, normal)` where a point is in the texture, and reads it there.
+#
+# The way Godot and Bevy do it: a cascade is a square of a fixed size, as wide as the slice is from corner to
+# corner, so it does not change while the camera turns, and it moves in whole pixels of its map, so a shadow
+# does not crawl while the camera moves.
+
+# What the shader is handed: uniform data, laid out as the GPU reads it.
+struct SunShadowUniforms
+{
+	var me.cascade0 Mat4            # The world to the texture, for each cascade: `x` and `y` are the place
+	var me.cascade1 Mat4            # in it, from 0 to 1, and `z` is the depth.
+	var me.cascade2 Mat4
+	var me.cascade3 Mat4
+	var me.ends Vec4                # How far from the camera each cascade ends.
+	var me.pixels Vec4              # How much of the world one pixel of each map is.
+	var me.toSun Vec4               # The way to the sun. `w` is one pixel of the texture, as a part of it.
+	var me.camera Vec4              # Where the camera is,
+	var me.forward Vec4             # and the way it looks.
+	
+	# No cascades yet: `SunShadows.fit` fills it in.
+	init()
+	{
+		me.cascade0 = Mat4.identity
+		me.cascade1 = Mat4.identity
+		me.cascade2 = Mat4.identity
+		me.cascade3 = Mat4.identity
+		me.ends = Vec4(0, 0, 0, 0)
+		me.pixels = Vec4(0, 0, 0, 0)
+		me.toSun = Vec4(0, 1, 0, 0)
+		me.camera = Vec4(0, 0, 0, 0)
+		me.forward = Vec4(0, 0, -1, 0)
+	}
+}
+
+# For a shader: which cascade a point of the world is in, from 0. 4 is past the last: no shadow there.
+func shadowCascade(sun SunShadowUniforms, world Vec3) Int32
+{
+	var depth = (world - sun.camera.xyz).dot(sun.forward.xyz)
+	if depth <= sun.ends.x { return 0 }
+	if depth <= sun.ends.y { return 1 }
+	if depth <= sun.ends.z { return 2 }
+	if depth <= sun.ends.w { return 3 }
+	return 4
+}
+
+# For a shader: where a point of the world is in the texture of the shadow maps. `x` and `y` are the place
+# to sample, and `z` is the depth of the point: it is in shadow when what the texture holds there is less.
+# `w` is 1 for a point past the last cascade, which has no shadow, and 0 otherwise.
+#
+# A pixel of a map covers a patch of the surface and holds one depth for it, so a surface would shade
+# itself in stripes. The point is moved off its surface first: along `normal` by three pixels of the map
+# times the sine of the angle between the normal and the sun, and one pixel toward the sun. That clears a
+# read of one pixel to each side.
+func shadowPlace(sun SunShadowUniforms, world Vec3, normal Vec3) Vec4
+{
+	var cascade = shadowCascade(sun, world)
+	if cascade > 3 { return Vec4(0.0, 0.0, 0.0, 1.0) }
+
+	var to = sun.cascade0
+	var pixel = sun.pixels.x
+	if cascade == 1 {
+		to = sun.cascade1
+		pixel = sun.pixels.y
+	}
+	if cascade == 2 {
+		to = sun.cascade2
+		pixel = sun.pixels.z
+	}
+	if cascade == 3 {
+		to = sun.cascade3
+		pixel = sun.pixels.w
+	}
+
+	var facing = normal.dot(sun.toSun.xyz).max(0.0)
+	var slant = (1.0 - facing * facing).max(0.0).sqrt()
+	var moved = world + normal * (pixel * 3.0 * slant) + sun.toSun.xyz * pixel
+	var at = to.transform(Vec4(moved, 1.0))
+	return Vec4(at.x, at.y, at.z, 0.0)
+}
+
+object SunShadows
+{
+	var me.target RenderTarget      # The texture of all the maps. A pipe that draws them is made for it.
+	var me.sampler Sampler
+	var me.size UInt32              # One map is this many pixels wide and high.
+	var me.count Int32              # How many cascades: 1 to 4.
+	var me.first Num                # How far from the camera the first cascade ends,
+	var me.reach Num                # and the last: nothing further away has a shadow.
+	var me.above Num                # A thing this far toward the sun from what is seen still throws its shadow into view.
+	var me.uniforms SunShadowUniforms
+	var me.clip0 Mat4
+	var me.clip1 Mat4
+	var me.clip2 Mat4
+	var me.clip3 Mat4
+
+	# `count` maps of `size` pixels. The first covers the view up to `first` from the camera, and the last
+	# up to `reach`; the ones between end at even steps of growth, each as many times further as the one before.
+	init(size UInt32, count Int32, first Num, reach Num)
+	{
+		me.size = size
+		me.count = count.clamp(1, 4)
+		me.reach = reach
+		me.first = first.min(reach)
+		me.above = 100
+
+		var side = size
+		if count > 1 { side = size * 2 }     # Two by two.
+		me.target = RenderTarget.depth(side, side)
+		me.sampler = Sampler(Sampler.Filter.nearest, Sampler.Edge.clamp) !? { fault Problem("Could not make the sampler of the shadow maps: `SDL.getError()`") }
+
+		me.clip0 = Mat4.identity
+		me.clip1 = Mat4.identity
+		me.clip2 = Mat4.identity
+		me.clip3 = Mat4.identity
+		me.uniforms = SunShadowUniforms()
+	}
+
+	# The maps lie in the texture in rows of this many: one alone, or two by two.
+	func me.columns() UInt32
+	{
+		if me.count == 1 { return 1 }
+		return 2
+	}
+
+	# How far from the camera cascade `index` ends.
+	func me.end(index Int32) Num
+	{
+		if index >= me.count - 1 { return me.reach }
+		return me.first * (me.reach / me.first).pow(Num::index / Num::(me.count - 1))
+	}
+
+	# The world to what is drawn into, for cascade `index`: what the sun sees of its slice. After `fit`.
+	func me.clip(index Int32) Mat4
+	{
+		if index == 0 { return me.clip0 }
+		if index == 1 { return me.clip1 }
+		if index == 2 { return me.clip2 }
+		return me.clip3
+	}
+
+	# Each frame, before the maps are drawn: fits the cascades to what the camera sees. `view` and
+	# `projection` are the camera's (`camera.viewPort.viewMatrix`, `projectionMatrix`), and `toSun` is the
+	# way from the world to the sun.
+	func me.fit(view Mat4, projection Mat4, toSun Vec3)
+	{
+		# The camera: its sides, where it is, and how wide it sees.
+		var right = Vec3(view.x.x, view.y.x, view.z.x)
+		var up = Vec3(view.x.y, view.y.y, view.z.y)
+		var back = Vec3(view.x.z, view.y.z, view.z.z)
+		var eye = (right * view.w.x + up * view.w.y + back * view.w.z) * -1.0
+		var forward = back * -1.0
+		var wide Num = 1.0 / projection.x.x
+		var high Num = 1.0 / projection.y.y
+
+		# The sun: the way to it, and two ways across it.
+		var sun = toSun * (1.0 / toSun.length().max(0.000001))
+		var sunRight = Vec3(0, 1, 0).cross(sun)
+		if sunRight.dot() < 0.000001 { sunRight = Vec3(1, 0, 0).cross(sun) }
+		sunRight = sunRight * (1.0 / sunRight.length())
+		var sunUp = sun.cross(sunRight)
+
+		var columns = Num::me.columns()
+		var near Num = 0
+		for index = Int32.countTo(4)
+		{
+			var used = index.min(me.count - 1)
+			var far = me.end(used)
+			if index >= me.count {
+				near = 0
+				if me.count > 1 { near = me.end(me.count - 2) }
+			}
+
+			# The slice of the view from `near` to `far`, as the sun sees it: its eight corners, across the
+			# sun and along it.
+			var lowX Num = 0
+			var highX Num = 0
+			var lowY Num = 0
+			var highY Num = 0
+			var lowZ Num = 0
+			var highZ Num = 0
+			for corner = Int32.countTo(8)
+			{
+				var distance = near
+				if corner >= 4 { distance = far }
+				var sideX Num = -1
+				if corner % 2 == 1 { sideX = 1 }
+				var sideY Num = -1
+				if (corner / 2) % 2 == 1 { sideY = 1 }
+
+				var point = eye + (forward + right * (wide * sideX) + up * (high * sideY)) * distance
+				var x = point.dot(sunRight)
+				var y = point.dot(sunUp)
+				var z = point.dot(sun)
+				if corner == 0 {
+					lowX = x
+					highX = x
+					lowY = y
+					highY = y
+					lowZ = z
+					highZ = z
+				}
+				lowX = lowX.min(x)
+				highX = highX.max(x)
+				lowY = lowY.min(y)
+				highY = highY.max(y)
+				lowZ = lowZ.min(z)
+				highZ = highZ.max(z)
+			}
+
+			# The square that holds the slice however the camera is turned: as wide as the slice is from
+			# corner to corner, in whole units. A few pixels more to each side, for the point that is moved
+			# and the pixels read beside it.
+			var through = (forward * (far - near) + right * (wide * (far + near)) + up * (high * (far + near))).length()
+			var across = 2.0 * far * (wide * wide + high * high).sqrt()
+			var width = through.max(across).ceil() * (Num::me.size / (Num::me.size - 12.0))
+			var pixel = width / Num::me.size
+
+			# Its middle moves in whole pixels of the map.
+			var middleX = ((lowX + highX) * 0.5 / pixel).floor() * pixel
+			var middleY = ((lowY + highY) * 0.5 / pixel).floor() * pixel
+			var top = highZ + me.above
+			var deep = top - lowZ
+
+			var clip = Mat4(
+				Vec4(sunRight.x * 2.0 / width, sunUp.x * 2.0 / width, -sun.x / deep, 0),
+				Vec4(sunRight.y * 2.0 / width, sunUp.y * 2.0 / width, -sun.y / deep, 0),
+				Vec4(sunRight.z * 2.0 / width, sunUp.z * 2.0 / width, -sun.z / deep, 0),
+				Vec4(-middleX * 2.0 / width, -middleY * 2.0 / width, top / deep, 1)
+			)
+
+			# The same to the place of the map in the texture, where y is down.
+			var part = 1.0 / columns
+			var column = Num::(used % 2)
+			var row = Num::(used / 2)
+			var scale = part / width
+			var texture = Mat4(
+				Vec4(sunRight.x * scale, -sunUp.x * scale, -sun.x / deep, 0),
+				Vec4(sunRight.y * scale, -sunUp.y * scale, -sun.y / deep, 0),
+				Vec4(sunRight.z * scale, -sunUp.z * scale, -sun.z / deep, 0),
+				Vec4(-middleX * scale + part * (0.5 + column), middleY * scale + part * (0.5 + row), top / deep, 1)
+			)
+
+			# A cascade that is not used is the last one again.
+			if index == 0 {
+				me.clip0 = clip
+				me.uniforms.cascade0 = texture
+				me.uniforms.ends.x = far
+				me.uniforms.pixels.x = pixel
+			}
+			if index == 1 {
+				me.clip1 = clip
+				me.uniforms.cascade1 = texture
+				me.uniforms.ends.y = far
+				me.uniforms.pixels.y = pixel
+			}
+			if index == 2 {
+				me.clip2 = clip
+				me.uniforms.cascade2 = texture
+				me.uniforms.ends.z = far
+				me.uniforms.pixels.z = pixel
+			}
+			if index == 3 {
+				me.clip3 = clip
+				me.uniforms.cascade3 = texture
+				me.uniforms.ends.w = far
+				me.uniforms.pixels.w = pixel
+			}
+			near = far
+		}
+
+		me.uniforms.toSun = Vec4(sun, 1.0 / (Num::me.size * columns))
+		me.uniforms.camera = Vec4(eye, 0)
+		me.uniforms.forward = Vec4(forward, 0)
+	}
+
+	# Begins the pass that draws the map of cascade `index`, with a pipe that was made for `target`. The
+	# caller draws what throws shadows, with `clip(index)` as the view, and ends the pass. The cascades are
+	# drawn in order, from 0: the first clears the texture.
+	func me.begin(step RenderStep, pipe RenderPipe, index Int32) out RenderPass
+	{
+		step.begin(me.target, false, index == 0)
+		out pass = RenderPass(pipe, step)
+
+		var x = (UInt32::index % 2) * me.size
+		var y = (UInt32::index / 2) * me.size
+		var viewport = SDL.GPUViewport(x, y, me.size, me.size)
+		var scissor = SDL.Rect(C.Int::x, C.Int::y, C.Int::me.size, C.Int::me.size)
+		SDL.setGPUViewport(pass.renderPass, viewport)
+		SDL.setGPUScissor(pass.renderPass, scissor)
+		return pass
+	}
+
+	# The texture of the maps as texture `slot` of the fragment stage of a pass.
+	func me.bindTo(pass RenderPass, slot UInt32)
+	{
+		me.target.bindDepthTo(pass, slot, me.sampler)
+	}
+
+	# `uniforms` as uniform `slot` of the fragment stage, for the draws that follow.
+	func me.pushTo(step RenderStep, slot UInt32)
+	{
+		SDL.pushGPUFragmentUniformData(step.commandBuffer, slot, me.uniforms, GPU.sizeof(SunShadowUniforms))
+	}
+}

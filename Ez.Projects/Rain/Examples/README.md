@@ -10,7 +10,7 @@ ez run <Name>
 
 `Title` is `Menu` with its scene made by the editor tool (`Rain/Editor`, built with `ez build Editor` in its folder). `Title-gen.z` is written from `Title.ini` by `Rain gen Title`, run in the `GUI/Title` folder, and is in the repository. `ez build` and `ez run` write it again first, through `ExecBeforeBuild` in `Title.ini`, so the tool is built once before these examples: the build says so when it is not. `ez run Check` there runs the scene with no window. `Panels` is made the same way from `Desk.ini`: three windows that are dragged by their bars. `Model` (`App` in `GUI/Model`, from `Yard.ini`) draws a ship of parts in 3D with a window that lists the parts and hides or shows each.
 
-`Shadows` draws a floor and boxes under a sun that turns, with the shadows they throw. Each frame is drawn twice: from the sun into a `RenderTarget` of depth alone, the shadow map, and then to the window, where the shader reads the map. Its two shaders are in `Shadows.z` itself.
+`Shadows` draws a long floor and boxes under a sun that turns, with the shadows they throw, near the camera and far down the floor. Each frame the boxes are drawn from the sun into the four maps of a `SunShadows`, each for a slice of what the camera sees, and then to the window, where the shader reads them. C colors everything by the map that shades it. Its two shaders are in `Shadows.z` itself.
 
 `Sound` is heard more than seen: a cube that hums goes round the camera and is heard where it is, Space rings a chime at its place, and Up and Down change the pitch of the hum (`Library/Rain/Audio.z`). The chime is a WAV file and the hum is made by the program.
 

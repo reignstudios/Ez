@@ -2,11 +2,16 @@ using Rain
 using Rain.Graphics
 using Ez.Math
 
-# A floor, some boxes and a sun that turns around them. The boxes throw shadows on the floor and on each other.
+# A long floor with boxes on it, under a sun that turns. The boxes throw shadows on the floor and on each
+# other, near the camera and far down the floor.
 #
-# Each frame is drawn twice. First from the side of the sun into `shadowMap`, a `RenderTarget` of depth alone:
-# what is left in it is how far the light gets along each of its rays. Then to the window, where the shader
-# of the boxes asks for each pixel whether it lies further from the sun than the light got.
+# Each frame the boxes are drawn from the side of the sun into the maps of a `SunShadows`, which holds how
+# far the light gets along each of its rays: four maps, each for a slice of what the camera sees, the
+# nearest the sharpest. Then they are drawn to the window, where the shader asks for each pixel whether it
+# lies further from the sun than the light got.
+#
+# - C colors the floor and the boxes by the map that shades them.
+# - The camera goes back and forth by itself: a shadow stays where it is while it does.
 
 # --- Shaders --- #
 
@@ -19,21 +24,16 @@ module Lit Ez.GPU.Shader
 	# Uniform 0 of the vertex stage: the box to the screen, the box to the world, and its color.
 	struct Draw { var me.transform Mat4  var me.model Mat4  var me.color Vec4 }
 	
-	# Uniform 0 of the fragment stage.
-	struct Light
-	{
-		var me.shadow Mat4      # The world to the shadow map, as the sun sees it.
-		var me.toSun Vec4       # The way to the sun.
-		var me.color Vec4       # The color of the sun, and in `w` how much light there is in its shadow.
-		var me.bias Vec4        # How far a point is moved before it is looked up: `x` along its normal and
-		                        # `y` toward the sun, in units of the world. `z` is one pixel of the map.
-	}
+	# The color of the sun, and in `w` how much light there is in its shadow. `show.x` is 1 to color each
+	# pixel by the map that shades it.
+	struct Light { var me.color Vec4  var me.show Vec4 }
 	
 	struct Surface { var me.position Vec4  var me.color Vec4  var me.normal Vec3  var me.world Vec3 }
 	
 	var draw Draw
-	var light Light
-	var shadowMap Ez.GPU.Texture2D
+	var sun SunShadowUniforms       # Uniform 0 of the fragment stage: `shadows.pushTo(step, 0)`.
+	var light Light                 # Uniform 1.
+	var shadowMap Ez.GPU.Texture2D  # Texture 0: `shadows.bindTo(pass, 0)`.
 	
 	func vert(vertex Vertex) Surface
 	{
@@ -45,47 +45,51 @@ module Lit Ez.GPU.Shader
 		return surface
 	}
 	
-	# 1 when the light got as far as `depth` at a place of the map, and 0 when something was nearer the sun.
+	# 1 when the light got as far as `depth` at a place of the maps, and 0 when something was nearer the sun.
 	func tap(at Vec2, depth Num) Num
 	{
 		if shadowMap.sample(at).x < depth { return 0.0 }
 		return 1.0
 	}
 	
-	# Three places of the map side by side.
+	# Three places side by side.
 	func taps(at Vec2, depth Num, reach Num) Num
 	{
 		return tap(Vec2(at.x - reach, at.y), depth) + tap(at, depth) + tap(Vec2(at.x + reach, at.y), depth)
 	}
 	
 	# How much of the sun reaches a point, from 0 to 1.
-	func sunAt(world Vec3, normal Vec3, facing Num) Num
+	func sunAt(world Vec3, normal Vec3) Num
 	{
-		# A pixel of the map covers a patch of the surface and holds one depth for it, so a surface would
-		# shade itself in stripes. The point is moved off the surface first, as Godot and Bevy do: along
-		# the normal, by more the more the light grazes the surface, and a little toward the sun.
-		# `slant` is the sine of the angle between the normal and the sun: moved off by the width of what
-		# is read times that, a flat surface clears every depth the map holds for it.
-		var slant = (1.0 - facing * facing).max(0.0).sqrt()
-		var moved = world + normal * (light.bias.x * slant) + light.toSun.xyz * light.bias.y
-		var seen = light.shadow.transform(Vec4(moved, 1.0))
+		var place = shadowPlace(sun, world, normal)
+		if place.w > 0.5 { return 1.0 }
 		
-		# On screen y is up, and in a texture it is down.
-		var at = Vec2(seen.x * 0.5 + 0.5, 0.5 - seen.y * 0.5)
-		if at.x < 0.0 or at.x > 1.0 or at.y < 0.0 or at.y > 1.0 or seen.z > 1.0 { return 1.0 }
-		
-		# Nine places of the map, so the edge of a shadow is a little soft.
-		var reach = light.bias.z
-		var sum = taps(Vec2(at.x, at.y - reach), seen.z, reach) + taps(at, seen.z, reach) + taps(Vec2(at.x, at.y + reach), seen.z, reach)
+		# Nine places of the map, a pixel apart, so the edge of a shadow is a little soft.
+		var at = Vec2(place.x, place.y)
+		var reach = sun.toSun.w
+		var sum = taps(Vec2(at.x, at.y - reach), place.z, reach) + taps(at, place.z, reach) + taps(Vec2(at.x, at.y + reach), place.z, reach)
 		return sum / 9.0
+	}
+	
+	# A color for each map: red for the nearest, then green, blue and yellow, and white past the last.
+	func mapColor(world Vec3) Vec3
+	{
+		var cascade = shadowCascade(sun, world)
+		if cascade == 0 { return Vec3(1.0, 0.45, 0.45) }
+		if cascade == 1 { return Vec3(0.45, 1.0, 0.45) }
+		if cascade == 2 { return Vec3(0.5, 0.6, 1.0) }
+		if cascade == 3 { return Vec3(1.0, 1.0, 0.45) }
+		return Vec3(1.0, 1.0, 1.0)
 	}
 	
 	func frag(surface Surface) Vec4
 	{
 		var normal = surface.normal * (1.0 / surface.normal.length())
-		var facing = normal.dot(light.toSun.xyz).max(0.0)
-		var sun = facing * sunAt(surface.world, normal, facing)
-		return Vec4(surface.color.xyz * light.color.xyz * (light.color.w + sun), surface.color.w)
+		var facing = normal.dot(sun.toSun.xyz).max(0.0)
+		var lit = facing * sunAt(surface.world, normal)
+		var base = surface.color.xyz
+		if light.show.x > 0.5 { base = mapColor(surface.world) }
+		return Vec4(base * light.color.xyz * (light.color.w + lit), surface.color.w)
 	}
 }
 
@@ -109,17 +113,16 @@ module Depth Ez.GPU.Shader
 
 # --- Rendering --- #
 
-def shadowSize UInt32 = 2048            # The shadow map is this many pixels wide and high.
-def shadowReach Num = 20                # The sun sees this far from the middle of the floor, to each side.
+def floorLength Num = 220             # How long the floor is.
 
 var pipe RenderPipe
 var shadowPipe RenderPipe
-var shadowMap RenderTarget
-var sampler Sampler
+var shadows SunShadows
 var cube Mesh3D
 
 ref camera Camera3D!
 var now Num = 0
+var showMaps Bool = false
 
 # ---
 
@@ -135,16 +138,13 @@ func setup(appName Text)
 	Rain.open(appName, 1280, 720, 0)
 	pipe = RenderPipe(Lit)
 	
-	# The target, and a pipe that is made for it. The map is read as it is: the nearest pixel, and nothing
-	# from the other side when a place is past the edge.
-	shadowMap = RenderTarget.depth(shadowSize, shadowSize)
-	shadowPipe = RenderPipe(Depth, shadowMap)
-	sampler = Sampler(Sampler.Filter.nearest, Sampler.Edge.clamp) !? { fault Problem("Could not make the sampler: `SDL.getError()`") }
+	# Four maps of 2048 pixels: the first for the nearest 12 units of the view, the last up to 180.
+	# The pipe that draws them is made for their texture.
+	shadows = SunShadows(2048, 4, 12, 180)
+	shadowPipe = RenderPipe(Depth, shadows.target)
 	
 	makeCube()
-	
 	camera = Camera3D(0.3)
-	camera.lookFrom(Vec3(13, 11, 17), Vec3(0, 1, 0))
 }
 
 func run()
@@ -153,11 +153,21 @@ func run()
 	quit.map(Input.Key.escape)
 	quit.map(Events.WindowEvent.quit)       # The close button of the window.
 	
+	var show = Input.KeyBind("Show maps")
+	show.map(Input.Key.c)
+	
 	for { # Run forever.
 		Events.update()
 		if quit.justPressed() { return }
+		if show.justPressed() { showMaps = !showMaps }
 		
 		now = SDL.getTicks() / 1000.0
+		
+		# The camera looks down the floor, and goes forth and back along it.
+		var along = (now * 0.25).sin() * 12.0
+		if !camera { return }
+		camera.lookFrom(Vec3(4, 7, 20 - along), Vec3(0, 0, -12 - along))
+		
 		render()
 	}
 }
@@ -166,38 +176,35 @@ func render()
 {
 	var step = RenderStep() !? return
 	
-	# The sun goes round, and looks at the middle of the floor. It is far away, so its rays run side by
-	# side: what it sees is a box, not a cone.
-	var turn = now * 0.35
-	var way = Vec3(turn.cos(), 1.1, turn.sin())
-	var toSun = way * (1.0 / way.length())
-	var sunView = Mat4.lookAt(toSun * 40.0, Vec3.zero, Norm3D.up)
-	var sun = Mat4.orthographic(-shadowReach, shadowReach, -shadowReach, shadowReach, 1, 80).transform(sunView)
+	# The sun goes round. It is far away, so its rays run side by side.
+	var turn = now * 0.2
+	var toSun = Vec3(turn.cos(), 1.1, turn.sin())
+	var toScreen = camera.viewPort.viewProjectionMatrix
+	shadows.fit(camera.viewPort.viewMatrix, camera.viewPort.projectionMatrix, toSun)
 	
-	# First into the shadow map, from the sun.
-	step.begin(shadowMap, false, true)
-	var shadows = RenderPass(shadowPipe, step)
-	cube.bindTo(shadows)
-	drawBoxes(step, shadows, sun, false)
-	shadows.end()
+	# First into the shadow maps, from the sun: once for each.
+	for index = Int32.countTo(shadows.count)
+	{
+		var map = shadows.begin(step, shadowPipe, index)
+		cube.bindTo(map)
+		drawBoxes(step, map, shadows.clip(index), false)
+		map.end()
+	}
 	
-	# Then to the window, from the camera, with the map as texture 0 of the fragment stage.
+	# Then to the window, from the camera, with the maps as texture 0 of the fragment stage.
 	step.begin(pipe, true, true)
 	var pass = RenderPass(pipe, step)
-	shadowMap.bindDepthTo(pass, 0, sampler)
+	shadows.bindTo(pass, 0)
+	shadows.pushTo(step, 0)
 	
-	# One pixel of the map is this much of the world. A point is moved up to three of them off its surface:
-	# the shader reads the map one pixel to each side, and a pixel is read whole.
-	var pixel = shadowReach * 2.0 / shadowSize
 	var light Lit.Light
-	light.shadow = sun
-	light.toSun = Vec4(toSun, 0)
 	light.color = Vec4(1.0, 0.96, 0.88, 0.3)
-	light.bias = Vec4(pixel * 3.0, pixel, 1.0 / shadowSize, 0)
-	SDL.pushGPUFragmentUniformData(step.commandBuffer, 0, light, GPU.sizeof(Lit.Light))
+	light.show = Vec4(0, 0, 0, 0)
+	if showMaps { light.show.x = 1 }
+	SDL.pushGPUFragmentUniformData(step.commandBuffer, 1, light, GPU.sizeof(Lit.Light))
 	
 	cube.bindTo(pass)
-	drawBoxes(step, pass, camera.viewPort.viewProjectionMatrix, true)
+	drawBoxes(step, pass, toScreen, true)
 	pass.end()
 	
 	step.submit()
@@ -206,10 +213,11 @@ func render()
 # The scene, drawn the same way for the sun and for the camera: `view` is the world to what is drawn into.
 func drawBoxes(step RenderStep, pass RenderPass, view Mat4, lit Bool)
 {
-	# The floor.
-	drawBox(step, pass, view, lit, Vec3(0, -0.5, 0), Basis3D(), Vec3(15, 0.5, 15), Vec4(0.62, 0.66, 0.58, 1))
+	# The floor: from behind the camera to `floorLength` ahead of that.
+	var middle = 36 - floorLength * 0.5
+	drawBox(step, pass, view, lit, Vec3(0, -0.5, middle), Basis3D(), Vec3(14, 0.5, floorLength * 0.5), Vec4(0.62, 0.66, 0.58, 1))
 	
-	# A box that turns, a pillar, a wall, and two boxes on each other.
+	# Near the camera: a box that turns, a pillar, a wall, and two boxes on each other.
 	drawBox(step, pass, view, lit, Vec3(0, 1, 0), Basis3D.aroundY(now * 0.5), Vec3(1, 1, 1), Vec4(0.9, 0.35, 0.3, 1))
 	drawBox(step, pass, view, lit, Vec3(-6, 2.5, -3), Basis3D(), Vec3(0.6, 2.5, 0.6), Vec4(0.95, 0.8, 0.35, 1))
 	drawBox(step, pass, view, lit, Vec3(-3, 1, 6), Basis3D.aroundY(0.3), Vec3(3, 1, 0.25), Vec4(0.4, 0.6, 0.9, 1))
@@ -219,6 +227,17 @@ func drawBoxes(step RenderStep, pass RenderPass, view Mat4, lit Bool)
 	# A plate that floats above the floor, tumbles, and goes up and down.
 	var height = 3.5 + now.sin() * 1.0
 	drawBox(step, pass, view, lit, Vec3(5, height, 4), Basis3D(Quat.euler(0.5, now * 0.7, 0.3)), Vec3(1.5, 0.15, 1.5), Vec4(0.35, 0.8, 0.85, 1))
+	
+	# Down the floor: pillars to both sides, taller the further they are.
+	for index = Int32.countTo(16)
+	{
+		var far Num = -14.0 - Num::index * 10.0
+		var tall Num = 1.5 + Num::index * 0.35
+		var side Num = -8
+		if index % 2 == 1 { side = 8 }
+		drawBox(step, pass, view, lit, Vec3(side, tall, far), Basis3D.aroundY(Num::index * 0.4), Vec3(1, tall, 1), Vec4(0.85, 0.7, 0.5, 1))
+		drawBox(step, pass, view, lit, Vec3(-side * 0.4, 0.5, far - 5.0), Basis3D.aroundY(Num::index * 0.7), Vec3(0.5, 0.5, 0.5), Vec4(0.55, 0.7, 0.85, 1))
+	}
 }
 
 # The cube goes from -1 to 1, so `size` is half of what the box measures.
