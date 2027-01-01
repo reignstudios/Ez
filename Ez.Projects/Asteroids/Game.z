@@ -64,6 +64,7 @@ var faceSun Num = 0                     # `Game -sun`: the camera looks at the s
 var turning Bool = false                # `Game -turn`: the camera turns round where it is. For a look at the shadows.
 var lookAtRock Bool = false             # `Game -rock`: the title screen looks at one large rock from near.
 var withCrates Bool = true              # `Game -nocrates`: without the stack of crates ahead of the ship, for a flight straight on.
+var gemsAhead UInt32 = 0                # `Game -gems 300`: that many gems in a heap ahead of the ship, for a test of many at once.
 var fromSide Bool = false               # `Game -side`: the camera stands beside the ship and sees its shots go across. For a look at the motion blur.
 var stirSpeed Num = 1                   # `Game -stir 10`: the rocks move that many times as fast,
 var stirSpin Num = 1                    # and `-spin 4`: turn that many times as fast.
@@ -124,6 +125,7 @@ init main()
 		if word == "-thick" { contactThick = Num::C.Lib.atof(argument) }
 		if word == "-marks" { Marks.setSize(Num::C.Lib.atof(argument)) }
 		if word == "-blur" { blurred = Num::C.Lib.atof(argument) }
+		if word == "-gems" { gemsAhead = UInt32::C.Lib.atof(argument) }
 		if word == "-stir" { stirSpeed = Num::C.Lib.atof(argument) }
 		if word == "-spin" { stirSpin = Num::C.Lib.atof(argument) }
 		if word == "-haze" { Haze.setAmount(Num::C.Lib.atof(argument)) }
@@ -195,6 +197,7 @@ func flightLoop()
 	if withCrates { Crates.stack(flight.position + flight.basis.z * 60.0) }
 	if withDummy { Dummy.open(surfaces, shadows.target, flight.position + Vec3(30, 0, 0), flight.basis.z) }
 	ref hull = Player.Hull(flight.position)
+	if gemsAhead > 0 { Gems.release(gemsAhead, flight.position + flight.basis.z * 12.0, 2, Vec3.zero) }
 	var gemsShown UInt32 = 0            # The count in the title of the window.
 	
 	# The menu and what is shown while flying ('Menu.z').
@@ -416,7 +419,7 @@ func flightLoop()
 		RockDust.update(sparks, step.commandBuffer, dt, sparkCount, Rocks.plateSize, Rocks.plateAt, Rocks.plateWay)
 		
 		marks.update(step, dt)
-		laserLights.update(step)
+		laserLights.update(step, flight.camera)
 		
 		# The shadows: the ships, the crates and the rocks as the sun sees them, into each of its maps.
 		var light = SceneLight(flight.camera, Vec3(0.8, 1, -0.35))

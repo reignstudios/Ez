@@ -24,6 +24,7 @@ def fireReach Num = 110             # how far it shoots,
 def fireRate Num = 4                # how many shots a second, from its one gun: half the player's (`Laser.rate`),
 def aim Num = 0.7                   # and how much of the goal's width its nose may be off then.
 def gemReach Num = 80               # A gem this near comes before any rock.
+def dropMost UInt32 = 16            # A pirate that is destroyed lets out no more gems than this, however many it took.
 def playerReach Num = 70            # The player this near comes before everything.
 def playerHoldOff Num = 25
 def circling Num = 14               # How fast it flies round the player while it goes for it,
@@ -152,7 +153,7 @@ func hit(pirate Pirate, byPlayer Bool) Bool
 	if byPlayer { pirate.brain.angry = angryFor }
 	if pirate.brain.hits < strength { return false }
 	
-	Game.Gems.release(pirate.miner.gems, pirate.body.position, 2, pirate.velocity())
+	Game.Gems.release(pirate.miner.gems.min(dropMost), pirate.body.position, 2, pirate.velocity())
 	Return(awayFor)
 	free pirate
 	return true

@@ -23,7 +23,7 @@ struct Draw
 var reach Num = 9           # How far the light of a shot gets,
 var strength Num = 3        # and how strong it is right at the shot.
 var fog Num = 0.03          # How much of its light the fog it flies through throws to the camera (`Game -fog 0.1`), 0 for none.
-def gemRoom UInt32 = 256     # No more gems than this light at once.
+def gemRoom UInt32 = 32      # No more gems than this light at once: the ones nearest the camera (`update`).
 var gemReach Num = 7         # How far the light of a gem gets,
 var gemStrength Num = 2.2    # and how strong it is at the gem.
 var shown Bool = true       # `Game -nolights` (`hide`).
@@ -39,14 +39,37 @@ piece Lights
 		me.gems = InstanceBatch<Rocks.Instance>(gemRoom, false)
 	}
 	
-	# Once a frame, before any pass: where the gems are goes to the GPU. No more than `gemRoom` of them light.
-	func me.update(step RenderStep)
+	# Once a frame, before any pass: where the gems are goes to the GPU. No more than `gemRoom` of them
+	# light, the ones nearest `camera`.
+	#
+	# A light costs what its square covers of the window, and near the camera that is all of it. The gems
+	# of one rock or ship lie in a heap, so a heap of hundreds was hundreds of squares over the whole
+	# window, each pixel of each working out the light and the fog: more than a GPU does in a frame.
+	func me.update(step RenderStep, camera Vec3)
 	{
-		me.gems.begin()
+		# The nearest so far, in order: where each is, with the square of how far in `w`.
+		var block = Block<Vec4>(gemRoom)
+		var near Vec4[] = block.items
+		var count UInt32 = 0
 		all gem Gems.Gem {
-			if me.gems.count >= gemRoom { break }
+			var far = (gem.place.position - camera).dot()
+			if count == gemRoom and far >= near[count - 1].w { continue }
+			
+			# It takes its place in the order, and the ones further move down: the last one out, when full.
+			var slot = count
+			if count == gemRoom { slot = count - 1 }
+			else { count += 1 }
+			for slot > 0 and near[slot - 1].w > far {
+				near[slot] = near[slot - 1]
+				slot -= 1
+			}
+			near[slot] = Vec4(gem.place.position, far)
+		}
+		
+		me.gems.begin()
+		for index = UInt32.countTo(count) {
 			var item Rocks.Instance
-			item.positionScale = Vec4(gem.place.position, 1)
+			item.positionScale = Vec4(near[index].xyz, 1)
 			me.gems.add(item)
 		}
 		me.gems.upload(step)
