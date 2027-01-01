@@ -268,11 +268,6 @@ module Ship Ez.GPU.Shader
 					var further = Rain.Graphics.reliefFurther(along, seen, surface.relief.y)
 					Ez.GPU.writeDepth(Rain.Graphics.reliefDepth(surface.clip, further, distance))
 					world = surface.world - toCamera * further
-
-					# The surface shades itself. The shadow maps know the model alone, so they are asked
-					# about its point, above.
-					var toSun = light.toSun.xyz
-					reaching *= Rain.Graphics.reliefLit(heights, seen, Vec3(toSun.dot(tangent), toSun.dot(bitangent), toSun.dot(normal)), surface.relief.x, level)
 				}
 
 				var mapped = normalMap.sample(uv).xyz * 2.0 - 1.0
