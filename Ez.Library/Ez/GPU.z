@@ -106,6 +106,16 @@ struct Texture2D
 	func me.sample(at Ez.Math.Vec2) Ez.Math.Vec4 { return Ez.Math.Vec4(0.0, 0.0, 0.0, 1.0) }
 }
 
+# Six pictures as the sides of a cube round the viewer, handed to a stage as a texture is: `var sky GPU.TextureCube`.
+# A stage reads it with `sample(way)`, which gives what is seen along `way` from the middle of the cube.
+# The program has no pixels behind it, so there `sample` gives black.
+struct TextureCube
+{
+	var me.slot Int32
+
+	func me.sample(way Ez.Math.Vec3) Ez.Math.Vec4 { return Ez.Math.Vec4(0.0, 0.0, 0.0, 1.0) }
+}
+
 # A shader module is handed to a parameter of this type by its name, as in `load(Shaders.Unlit)`.
 # The functions are what an engine asks of the shader it is given. The compiler writes them for every shader module.
 trait Shader

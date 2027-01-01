@@ -1,0 +1,49 @@
+using Ez.Math
+
+# A `GPU.TextureCube` is six pictures as the sides of a cube, read along a direction. It is a variable of
+# the shader module and a parameter of a function, as a `GPU.Texture2D` is, and counts as a texture.
+
+# What is seen along `way`, a little darker toward the ground.
+func skyAlong(sky GPU.TextureCube, way Vec3) Vec3
+{
+	return sky.sample(way).xyz * (0.75 + way.y.clamp(0.0, 1.0) * 0.25)
+}
+
+module Sky GPU.Shader
+{
+	struct View { var me.corners Mat4 }
+	struct Vertex { var me.position Vec3 }
+	struct Surface { var me.position Vec4  var me.way Vec3  var me.uv Vec2 }
+
+	var view View
+	var clouds GPU.Texture2D
+	var sky GPU.TextureCube
+
+	func vert(vertex Vertex) Surface
+	{
+		var surface Surface
+		surface.position = Vec4(vertex.position.x, vertex.position.y, 1.0, 1.0)
+		surface.way = view.corners.transform(Vec4(vertex.position, 0.0)).xyz
+		surface.uv = vertex.position.xy
+		return surface
+	}
+
+	func frag(surface Surface) Vec4
+	{
+		var way = surface.way * (1.0 / surface.way.length())
+		var color = sky.sample(way).xyz * 0.5 + skyAlong(sky, way) * 0.5
+		return Vec4(color + clouds.sample(surface.uv).xyz * 0.1, 1.0)
+	}
+}
+
+func check(shader GPU.Shader)
+{
+	if shader.resources(GPU.Stage.frag).samplers != 2 { C.Lib.exit(1) }
+	if shader.resources(GPU.Stage.vert).samplers != 0 { C.Lib.exit(2) }
+	if skyAlong(Sky.sky, Vec3(0.0, 1.0, 0.0)).length() != 0.0 { C.Lib.exit(3) }
+}
+
+init main()
+{
+	check(Sky)
+}

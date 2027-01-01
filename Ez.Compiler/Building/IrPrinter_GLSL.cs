@@ -119,7 +119,7 @@ internal sealed class IrPrinter_GLSL
 			{
 				if (texture.name != global) continue;
 				writer.WriteLine();
-				writer.WriteLine($"layout(set = {resourceSet}, binding = {resourceBinding++}) uniform sampler2D {identifier(texture.name)};");
+				writer.WriteLine($"layout(set = {resourceSet}, binding = {resourceBinding++}) uniform {this.samplerName(texture.type)} {identifier(texture.name)};");
 			}
 		}
 		if (stage.kind == ShaderStage.compute) resourceSet = computeReadSet;
@@ -178,11 +178,17 @@ internal sealed class IrPrinter_GLSL
 			case IrTypeKind.Pointer: this.writeType(writer, type.target!); break;
 			case IrTypeKind.Struct:
 				// A texture a function is handed, which the shader language takes as a parameter too.
-				if (this.stage.isLibraryType(type, "Texture2D")) writer.Write("sampler2D");
+				if (this.stage.isTexture(type)) writer.Write(this.samplerName(type));
 				else writer.Write(this.structName(type));
 				break;
 			default: writer.Write(numberName(type)); break;
 		}
+	}
+
+	private string samplerName(IrType type)
+	{
+		if (type.kind == IrTypeKind.Pointer) type = type.target!;
+		return this.stage.isLibraryType(type, "TextureCube") ? "samplerCube" : "sampler2D";
 	}
 
 	// A struct by its own name, or by the name the shader language has for it. A vector of whole numbers is `ivec` or `uvec`.

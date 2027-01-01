@@ -102,13 +102,14 @@ var color = albedo.sample(surface.uv)
 - **A variable of the type `GPU.Buffer<T>` is a buffer of records**, which the program hands to the stage whole. A stage reads one record with `get(index)`, an `Int32` from 0, which gives a `T`. `T` is a struct a stage can reach.
 	- **A record's layout on the GPU must be its layout in memory**, as for a uniform. The GPU reads the records by the rules of std430, which are the rules above without the two about a struct: a struct starts where its widest part does. A record that differs is an error.
 - **A variable of the type `GPU.Texture2D` is a picture with its sampler.** A stage reads it with `sample(at)`, where `at` is a `Vec2` from (0, 0) to (1, 1), which gives a `Vec4`.
+- **A variable of the type `GPU.TextureCube` is six pictures with their sampler, the sides of a cube.** A stage reads it with `sample(way)`, where `way` is a `Vec3` of any length from the middle of the cube, which gives the `Vec4` seen along it. It is a texture in every rule below: its binding, and as a parameter.
 - **A stage reads them through these functions only.** Reading a part of one (`models.count`) is an error. Only a compute stage writes a buffer, with `set`.
-- **A function takes a texture as a parameter**, and reads it with `sample`: `func blurred(picture GPU.Texture2D, at Vec2) Vec4`. A stage hands it a texture of its module, and the function may hand it on. That is how a function of another module reads a texture, which it cannot reach by name.
+- **A function takes a texture as a parameter**, of either type, and reads it with `sample`: `func blurred(picture GPU.Texture2D, at Vec2) Vec4`. A stage hands it a texture of its module, and the function may hand it on. That is how a function of another module reads a texture, which it cannot reach by name.
 	- A texture the stage only hands to a function is one the stage reads, with a binding.
 	- A texture is nowhere else: a local, a field or a result that is a texture is an error.
 	- A buffer is not handed to a function yet (planned).
 - **Each has a binding in the stage that reads it**: the textures first and then the buffers, each kind in the order the module declares them, starting at 0. Uniforms count for themselves.
-- **In the program they are ordinary values.** A `Buffer<T>` refers to records in memory and `get` reads one, so a function that reads a buffer runs in the program too. A `Texture2D` has no pixels there, and `sample` gives black.
+- **In the program they are ordinary values.** A `Buffer<T>` refers to records in memory and `get` reads one, so a function that reads a buffer runs in the program too. A `Texture2D` or a `TextureCube` has no pixels there, and `sample` gives black.
 - `resources(stage)` counts each ("The shader as a value").
 
 ## Compute stages

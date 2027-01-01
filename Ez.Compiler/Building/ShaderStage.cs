@@ -47,7 +47,7 @@ internal sealed class ShaderStage
 	internal IrType? result; // What the stage gives back.
 	internal bool resultIsValue; // The result is one number or vector, not a struct of them.
 	internal List<IrLocal> buffers = new(); // The `GPU.Buffer<T>` variables the stage reads, and
-	internal List<IrLocal> textures = new(); // the `GPU.Texture2D` ones, each in the order the module declares them.
+	internal List<IrLocal> textures = new(); // the `GPU.Texture2D` and `GPU.TextureCube` ones, each in the order the module declares them.
 	internal Dictionary<string, string> intrinsics = new(); // Library functions the shader language has its own form for, by the name they are called by.
 	internal Dictionary<string, FuncDefine> mapped = new(); // Functions the shader language has itself (`@GLSL`), by the name they are called by.
 	private readonly Dictionary<string, string?> shaderNames = new();
@@ -116,7 +116,7 @@ internal sealed class ShaderStage
 		if (owner.nameToken.isText("Counters") && define.nameToken.isText(bufferGet)) return bufferGet;
 		if (owner.nameToken.isText("Counters") && define.nameToken.isText(bufferSet)) return bufferSet;
 		if (owner.nameToken.isText("Counters") && define.nameToken.isText(counterAdd)) return counterAdd;
-		if (owner.nameToken.isText("Texture2D") && define.nameToken.isText(textureSample)) return textureSample;
+		if ((owner.nameToken.isText("Texture2D") || owner.nameToken.isText("TextureCube")) && define.nameToken.isText(textureSample)) return textureSample;
 		return null;
 	}
 
@@ -236,7 +236,7 @@ internal sealed class ShaderStage
 					return;
 				}
 				// A texture is a variable of the shader module, or what a function is handed: the shader language has it nowhere else.
-				if (this.isLibraryType(type, "Texture2D"))
+				if (this.isTexture(type))
 				{
 					if (!this.isHanded && !isParameter) throw this.refuse(function, statement, "keep a texture in a local, a field or a result: a function takes it as a parameter, and reads it with `sample(at)`");
 					return;
@@ -464,7 +464,7 @@ internal sealed class ShaderStage
 				if (!this.moduleGlobals.Contains(place.symbol!))
 					throw this.refuse(function, statement, $"reach `{place.symbol}`, a variable of another module");
 				var isBuffer = this.isLibraryType(place.type, "Buffer") || this.isLibraryType(place.type, "Counters");
-				if (isBuffer || this.isLibraryType(place.type, "Texture2D"))
+				if (isBuffer || this.isTexture(place.type))
 				{
 					var held = isBuffer ? this.buffers : this.textures;
 					foreach (var known in held)
@@ -486,7 +486,7 @@ internal sealed class ShaderStage
 				return;
 
 			case IrPlaceKind.Field:
-				if (place.parent!.kind == IrPlaceKind.Global && (this.isLibraryType(place.parent.type, "Buffer") || this.isLibraryType(place.parent.type, "Counters") || this.isLibraryType(place.parent.type, "Texture2D")))
+				if (place.parent!.kind == IrPlaceKind.Global && (this.isLibraryType(place.parent.type, "Buffer") || this.isLibraryType(place.parent.type, "Counters") || this.isTexture(place.parent.type)))
 					throw this.refuse(function, statement, $"read a part of `{this.globalName(place.parent.symbol!)}`: a buffer is read with `get(index)` and a texture with `sample(at)`");
 				if (this.isByteVector(place.parent!.type))
 					throw this.refuse(function, statement, "read or write a part of an `RGBA`: a stage has it as numbers from 0 to 1, which `Color(rgba)` gives");
@@ -567,6 +567,12 @@ internal sealed class ShaderStage
 
 	// `V2D`, `V3D` and `V4D` of `Ez.Math` are what a shader language has as vectors.
 	// A struct of `Ez.GPU` that means something to the pipeline, by name.
+	// A `GPU.Texture2D` or a `GPU.TextureCube`: what a stage reads with `sample`.
+	internal bool isTexture(IrType type)
+	{
+		return this.isLibraryType(type, "Texture2D") || this.isLibraryType(type, "TextureCube");
+	}
+
 	internal bool isLibraryType(IrType type, string name)
 	{
 		if (type.kind != IrTypeKind.Struct) return false;
