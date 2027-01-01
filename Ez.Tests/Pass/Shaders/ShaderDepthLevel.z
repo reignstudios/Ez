@@ -1,0 +1,65 @@
+using Ez.Math
+
+# A number has `log` and `log2`. `GPU.writeDepth(depth)` gives a pixel a depth of its own, and `sampleLevel(at, level)` reads a texture
+# at a level the stage names, as a read inside a loop needs. Both also in a function the stage calls.
+
+# Walks down through a height map until it is under the surface, and gives how deep that was.
+func walk(heights GPU.Texture2D, at Vec2, along Vec2) Num
+{
+	var deep = 0.0
+	var place = at
+	var height = heights.sampleLevel(place, 0.0).x
+	for height < 1.0 - deep and deep < 1.0 {
+		place = place + along
+		deep += 0.125
+		height = heights.sampleLevel(place, 0.0).x
+	}
+	return deep
+}
+
+func sink(depth Num, by Num)
+{
+	GPU.writeDepth((depth + by * 0.01).clamp(0.0, 1.0))
+}
+
+module Deep GPU.Shader
+{
+	struct Camera { var me.transform Mat4 }
+	struct Vertex { var me.position Vec3  var me.uv Vec2 }
+	struct Surface { var me.position Vec4  var me.uv Vec2  var me.depth Num }
+
+	var camera Camera
+	var heights GPU.Texture2D
+	var sky GPU.TextureCube
+
+	func vert(vertex Vertex) Surface
+	{
+		var surface Surface
+		surface.position = camera.transform.transform(Vec4(vertex.position, 1.0))
+		surface.uv = vertex.uv
+		surface.depth = surface.position.z / surface.position.w
+		return surface
+	}
+
+	func frag(surface Surface) Vec4
+	{
+		var deep = walk(heights, surface.uv, Vec2(0.01, 0.0))
+		if deep > 0.5 { sink(surface.depth, deep) }
+		var coarse = 4.0 + deep.exp().log()
+		return Vec4(sky.sampleLevel(Vec3(0.0, 1.0, 0.0), coarse.log2()).xyz * deep, 1.0)
+	}
+}
+
+func check(shader GPU.Shader)
+{
+	if shader.resources(GPU.Stage.frag).samplers != 2 { C.Lib.exit(1) }
+	if walk(Deep.heights, Vec2(0.0, 0.0), Vec2(0.1, 0.0)) != 1.0 { C.Lib.exit(2) }
+	GPU.writeDepth(0.5)
+	var eight = 8.0
+	if eight.log2() != 3.0 { C.Lib.exit(3) }
+}
+
+init main()
+{
+	check(Deep)
+}

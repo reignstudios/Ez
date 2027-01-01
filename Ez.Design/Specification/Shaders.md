@@ -78,6 +78,7 @@ load(Shaders.Unlit)
 	- In the parameter of `frag` it is where the pixel is: the position `vert` wrote, as the pipeline hands it on.
 - **What `frag` reads at a location is what `vert` wrote there**, with the same type. A mismatch is an error. Giving `frag` the struct that `vert` gives back always matches.
 - **`GPU.discard()` in `frag` leaves the pixel as it was**: the stage stops there and writes nothing. In another stage it is an error, and in the program it does nothing.
+- **`GPU.writeDepth(depth)` in `frag` gives the pixel a depth of its own**, a `Num32` from 0 (near) to 1 (far), in place of the depth of the triangle: for a surface that is seen deeper than it is drawn. A stage that calls it anywhere, also in a function it calls, keeps the depth of the triangle on every way through it that does not. In another stage it is an error, and in the program it does nothing. A stage that writes its depth runs for every pixel of a triangle, also one that is hidden.
 - A whole number that goes from `vert` to `frag` is not blended across the triangle: every pixel gets the value of one corner.
 
 ## Uniforms
@@ -104,12 +105,13 @@ var color = albedo.sample(surface.uv)
 - **A variable of the type `GPU.Texture2D` is a picture with its sampler.** A stage reads it with `sample(at)`, where `at` is a `Vec2` from (0, 0) to (1, 1), which gives a `Vec4`.
 - **A variable of the type `GPU.TextureCube` is six pictures with their sampler, the sides of a cube.** A stage reads it with `sample(way)`, where `way` is a `Vec3` of any length from the middle of the cube, which gives the `Vec4` seen along it. It is a texture in every rule below: its binding, and as a parameter.
 - **A stage reads them through these functions only.** Reading a part of one (`models.count`) is an error. Only a compute stage writes a buffer, with `set`.
+- **`sampleLevel(at, level)` reads a texture at a level the stage names**, a `Num32`: 0 is the picture itself, and each level after it is half as wide and high. Of a `TextureCube` it is `sampleLevel(way, level)`. `sample` lets the GPU choose the level by how fast `at` changes from one pixel to the next, which it cannot know inside a loop or a branch: a read there names its level.
 - **A function takes a texture as a parameter**, of either type, and reads it with `sample`: `func blurred(picture GPU.Texture2D, at Vec2) Vec4`. A stage hands it a texture of its module, and the function may hand it on. That is how a function of another module reads a texture, which it cannot reach by name.
 	- A texture the stage only hands to a function is one the stage reads, with a binding.
 	- A texture is nowhere else: a local, a field or a result that is a texture is an error.
 	- A buffer is not handed to a function yet (planned).
 - **Each has a binding in the stage that reads it**: the textures first and then the buffers, each kind in the order the module declares them, starting at 0. Uniforms count for themselves.
-- **In the program they are ordinary values.** A `Buffer<T>` refers to records in memory and `get` reads one, so a function that reads a buffer runs in the program too. A `Texture2D` or a `TextureCube` has no pixels there, and `sample` gives black.
+- **In the program they are ordinary values.** A `Buffer<T>` refers to records in memory and `get` reads one, so a function that reads a buffer runs in the program too. A `Texture2D` or a `TextureCube` has no pixels there, and `sample` and `sampleLevel` give black.
 - `resources(stage)` counts each ("The shader as a value").
 
 ## Compute stages
@@ -146,7 +148,7 @@ A stage and every function it calls, in any module, are written for the GPU. Eac
 - A function that calls itself, directly or through others.
 - A function that takes a type or a `def` as a parameter (planned).
 - A function that can fault or fail: a shader has nowhere to report it.
-- A C function, other than the ones a shader language has itself: `sqrt`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `pow`, `exp`, `log`, `floor`, `ceil`, `abs`, `min` and `max` of `Num32`. A stage reaches them through the functions of the number itself (`angle.cos()`, `n.max(0.0)`, `n.clamp(0.0, 1.0)`), which is the form to write.
+- A C function, other than the ones a shader language has itself: `sqrt`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `pow`, `exp`, `log`, `log2`, `floor`, `ceil`, `abs`, `min` and `max` of `Num32`. A stage reaches them through the functions of the number itself (`angle.cos()`, `n.max(0.0)`, `n.clamp(0.0, 1.0)`), which is the form to write.
 - `break` out of an outer loop from inside an inner one.
 - A call that hands one value to two parameters the function changes.
 
@@ -177,7 +179,7 @@ struct V3D<T> @GLSL("vec3")
 - A function without `@GLSL` is written out for the stage as any other, also when its type has `@GLSL`.
 - **Two types with the same `@GLSL` name and the same kind of number are one type to a stage.** A value of one passes as the other where `@autoCast` allows it in the program (`Color` as a `Vec4`), and is written as it is. Any other `@autoCast` between structs is refused in a stage, since it reads the bytes of one type as another.
 - `RGBA` is marked `vec4` too, and `Color(rgba)` is all a stage does with one ("Stages").
-- The library marks `Vec2`, `Vec3`, `Vec4`, `Color` (a `vec4`), `Mat3` and `Mat4` with their constructors, operators, `dot`, `cross`, `length`, `lerp` and `transform`, and the functions of a number: `abs`, `min`, `max`, `clamp`, `floor`, `ceil`, `sqrt`, `pow`, `exp`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`.
+- The library marks `Vec2`, `Vec3`, `Vec4`, `Color` (a `vec4`), `Mat3` and `Mat4` with their constructors, operators, `dot`, `cross`, `length`, `lerp` and `transform`, and the functions of a number: `abs`, `min`, `max`, `clamp`, `floor`, `ceil`, `sqrt`, `pow`, `exp`, `log`, `log2`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`.
 
 ## What a build writes
 

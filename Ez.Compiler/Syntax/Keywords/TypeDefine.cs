@@ -555,6 +555,8 @@ public partial class TypeDefine : KeyDefine
 			var math = $$"""
 				func abs(n {{type}}) {{type}} = C.Math.fabs{{suffix}}(n)
 				func exp(n {{type}}) {{type}} = C.Math.exp{{suffix}}(n)
+				func log(n {{type}}) {{type}} = C.Math.log{{suffix}}(n)
+				func log2(n {{type}}) {{type}} = C.Math.log2{{suffix}}(n)
 				func sin(n {{type}}) {{type}} = C.Math.sin{{suffix}}(n)
 				func cos(n {{type}}) {{type}} = C.Math.cos{{suffix}}(n)
 				func sqrt(n {{type}}) {{type}} = C.Math.sqrt{{suffix}}(n)
@@ -564,6 +566,8 @@ public partial class TypeDefine : KeyDefine
 				
 				func me.abs() {{type}} @GLSL("abs") { return C.Math.fabs{{suffix}}(me) }
 				func me.exp() {{type}} @GLSL("exp") { return C.Math.exp{{suffix}}(me) }
+				func me.log() {{type}} @GLSL("log") { return C.Math.log{{suffix}}(me) }
+				func me.log2() {{type}} @GLSL("log2") { return C.Math.log2{{suffix}}(me) }
 				func me.sin() {{type}} @GLSL("sin") { return C.Math.sin{{suffix}}(me) }
 				func me.cos() {{type}} @GLSL("cos") { return C.Math.cos{{suffix}}(me) }
 				func me.sqrt() {{type}} @GLSL("sqrt") { return C.Math.sqrt{{suffix}}(me) }

@@ -99,15 +99,20 @@ internal sealed class ShaderStage
 	internal const string bufferGet = "get";
 	internal const string counterAdd = "add"; // `GPU.Counters.add`: an add that many work items may do at once.
 	internal const string textureSample = "sample";
+	internal const string textureSampleLevel = "sampleLevel"; // The same at a level the stage names.
 
 	// A function of `Ez.GPU` that a stage does not call as a function: reading a buffer, sampling a texture.
 	internal const string discard = "discard";
+	internal const string writeDepth = "writeDepth"; // `GPU.writeDepth(depth)`: the depth of the pixel, in place of the triangle's.
+	internal bool writesDepth; // Whether the stage calls it anywhere.
 
 	internal static string? intrinsicOf(FuncDefine define)
 	{
 		// `GPU.discard()`: a function of the module itself.
 		if (define.meToken == null && define.nameToken.isText(discard) && define.ownModule is Module { } gpu && gpu.nameToken.isText("GPU") && gpu.ownModule == Compiler.ezModule && define.ownDefine is not TypeDefine)
 			return discard;
+		if (define.meToken == null && define.nameToken.isText(writeDepth) && define.ownModule is Module { } depthHome && depthHome.nameToken.isText("GPU") && depthHome.ownModule == Compiler.ezModule && define.ownDefine is not TypeDefine)
+			return writeDepth;
 		if (define.ownDefine is not TypeDefine owner) return null;
 		var home = owner.ownModule;
 		if (home == null || !home.nameToken.isText("GPU") || home.ownModule != Compiler.ezModule) return null;
@@ -117,6 +122,7 @@ internal sealed class ShaderStage
 		if (owner.nameToken.isText("Counters") && define.nameToken.isText(bufferSet)) return bufferSet;
 		if (owner.nameToken.isText("Counters") && define.nameToken.isText(counterAdd)) return counterAdd;
 		if ((owner.nameToken.isText("Texture2D") || owner.nameToken.isText("TextureCube")) && define.nameToken.isText(textureSample)) return textureSample;
+		if ((owner.nameToken.isText("Texture2D") || owner.nameToken.isText("TextureCube")) && define.nameToken.isText(textureSampleLevel)) return textureSampleLevel;
 		return null;
 	}
 
@@ -208,7 +214,13 @@ internal sealed class ShaderStage
 
 			this.checkType(function, null, function.returnType, false);
 			foreach (var parameter in function.parameters) this.checkType(function, null, parameter.type, true);
-			foreach (var local in function.locals) this.checkType(function, null, local.type, false);
+			foreach (var local in function.locals)
+			{
+				// A texture that is handed on before a later argument is worked out is held for that moment
+				// by the compiler: another name for the texture, which the stage writes as the texture itself.
+				if (isHeldTexture(this, local)) continue;
+				this.checkType(function, null, local.type, false);
+			}
 			this.checkBody(function, function.body, written);
 		}
 	}
@@ -238,7 +250,7 @@ internal sealed class ShaderStage
 				// A texture is a variable of the shader module, or what a function is handed: the shader language has it nowhere else.
 				if (this.isTexture(type))
 				{
-					if (!this.isHanded && !isParameter) throw this.refuse(function, statement, "keep a texture in a local, a field or a result: a function takes it as a parameter, and reads it with `sample(at)`");
+					if (!this.isHanded && !isParameter) throw this.refuse(function, statement, "keep a texture in a local, a field or a result: a function takes it as a parameter, and reads it with `sample`");
 					return;
 				}
 				this.addStruct(function, statement, type);
@@ -345,6 +357,11 @@ internal sealed class ShaderStage
 			if (intrinsic == discard)
 			{
 				if (this.kind != fragment) throw this.refuse(function, statement, $"call `GPU.discard`: only `{fragment}` has a pixel to leave out");
+			}
+			else if (intrinsic == writeDepth)
+			{
+				if (this.kind != fragment) throw this.refuse(function, statement, $"call `GPU.writeDepth`: only `{fragment}` has a pixel with a depth");
+				this.writesDepth = true;
 			}
 			else if (intrinsic == bufferSet || intrinsic == counterAdd)
 			{
@@ -567,6 +584,12 @@ internal sealed class ShaderStage
 
 	// `V2D`, `V3D` and `V4D` of `Ez.Math` are what a shader language has as vectors.
 	// A struct of `Ez.GPU` that means something to the pipeline, by name.
+	// A local the compiler made to hold a texture while a call's other arguments are worked out.
+	internal static bool isHeldTexture(ShaderStage stage, IrLocal local)
+	{
+		return local.name.StartsWith("ez_t") && stage.isTexture(local.type);
+	}
+
 	// A `GPU.Texture2D` or a `GPU.TextureCube`: what a stage reads with `sample`.
 	internal bool isTexture(IrType type)
 	{

@@ -33,6 +33,11 @@ struct VertexInput
 # Leaves the pixel as it was: `frag` stops there and writes nothing. In the program it does nothing.
 func discard() { }
 
+# Gives the pixel a depth of its own, from 0 (near) to 1 (far), in place of the depth of the triangle:
+# for a surface that is seen deeper than it is drawn. Where `frag` does not call it, the pixel keeps the
+# depth of the triangle. In the program it does nothing.
+func writeDepth(depth Num32) { }
+
 # Which vertex a vertex stage is run for, and which instance: a second parameter of `vert`, filled in by the pipeline.
 struct VertexIndex
 {
@@ -104,6 +109,10 @@ struct Texture2D
 	var me.slot Int32
 
 	func me.sample(at Ez.Math.Vec2) Ez.Math.Vec4 { return Ez.Math.Vec4(0.0, 0.0, 0.0, 1.0) }
+
+	# The same at a level the stage names: 0 is the picture itself, and each level after it half as wide
+	# and high. For a read inside a loop or a branch, where the GPU cannot choose the level by itself.
+	func me.sampleLevel(at Ez.Math.Vec2, level Num32) Ez.Math.Vec4 { return Ez.Math.Vec4(0.0, 0.0, 0.0, 1.0) }
 }
 
 # Six pictures as the sides of a cube round the viewer, handed to a stage as a texture is: `var sky GPU.TextureCube`.
@@ -114,6 +123,7 @@ struct TextureCube
 	var me.slot Int32
 
 	func me.sample(way Ez.Math.Vec3) Ez.Math.Vec4 { return Ez.Math.Vec4(0.0, 0.0, 0.0, 1.0) }
+	func me.sampleLevel(way Ez.Math.Vec3, level Num32) Ez.Math.Vec4 { return Ez.Math.Vec4(0.0, 0.0, 0.0, 1.0) }
 }
 
 # A shader module is handed to a parameter of this type by its name, as in `load(Shaders.Unlit)`.

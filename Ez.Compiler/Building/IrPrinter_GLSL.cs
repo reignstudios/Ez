@@ -54,6 +54,7 @@ internal sealed class IrPrinter_GLSL
 			case "powf": return "pow";
 			case "expf": return "exp";
 			case "logf": return "log";
+			case "log2f": return "log2";
 			case "floorf": return "floor";
 			case "ceilf": return "ceil";
 			case "fabsf": return "abs";
@@ -275,6 +276,9 @@ internal sealed class IrPrinter_GLSL
 	{
 		var stage = this.stage;
 		writer.WriteLine("void main() {");
+
+		// A stage that writes its depth somewhere has the triangle's wherever it does not.
+		if (stage.writesDepth) writer.WriteLine("\tgl_FragDepth = gl_FragCoord.z;");
 		if (stage.kind == ShaderStage.compute)
 		{
 			if (stage.workIndex == null) writer.WriteLine($"\t{identifier(stage.entry.name)}();");
@@ -368,6 +372,8 @@ internal sealed class IrPrinter_GLSL
 
 	// --- Functions
 
+	private readonly Dictionary<IrLocal, IrPlace> heldTextures = new(); // In the function that is written: what each held texture stands for.
+
 	private void writeFunction(TextWriter writer, IrFunction function)
 	{
 		this.function = function;
@@ -387,8 +393,10 @@ internal sealed class IrPrinter_GLSL
 		}
 		writer.WriteLine(") {");
 
+		this.heldTextures.Clear();
 		foreach (var local in function.locals)
 		{
+			if (ShaderStage.isHeldTexture(this.stage, local)) continue;
 			writer.Write('\t');
 			this.writeType(writer, local.type);
 			writer.WriteLine($" {identifier(local.name)};");
@@ -443,6 +451,14 @@ internal sealed class IrPrinter_GLSL
 		switch (statement.kind)
 		{
 			case IrStatementKind.Assign:
+				// A texture the compiler holds for a moment is the texture itself: nothing is written for it.
+				if (statement.place!.kind == IrPlaceKind.Local && ShaderStage.isHeldTexture(this.stage, statement.place.local!))
+				{
+					if (statement.value!.kind != IrValueKind.Read) throw this.stage.refuse(this.function, statement, "keep a texture in a local, a field or a result");
+					this.heldTextures[statement.place.local!] = statement.value.place!;
+					writer.WriteLine();
+					break;
+				}
 				this.writePlace(writer, statement.place!);
 				writer.Write(" = ");
 				this.writeValue(writer, statement.value!, false);
@@ -602,10 +618,20 @@ internal sealed class IrPrinter_GLSL
 			return;
 		}
 		var arguments = statement.arguments!;
+		if (intrinsic == ShaderStage.writeDepth)
+		{
+			if (arguments.Length < 1) throw this.stage.refuse(this.function, statement, "call `GPU.writeDepth` without a depth");
+			writer.Write("gl_FragDepth = ");
+			this.writeValue(writer, arguments[0], false);
+			writer.WriteLine(";");
+			return;
+		}
+		var isSample = intrinsic == ShaderStage.textureSample || intrinsic == ShaderStage.textureSampleLevel;
+		var hasLevel = intrinsic == ShaderStage.textureSampleLevel;
 		var receiver = arguments[0].kind == IrValueKind.AddressOf ? arguments[0].place : null;
 
 		// A texture is also read through a parameter: the function was handed a variable of the stage's module.
-		if (intrinsic == ShaderStage.textureSample && arguments.Length >= 2 && arguments[0].kind == IrValueKind.Read)
+		if (isSample && arguments.Length >= 2 && arguments[0].kind == IrValueKind.Read)
 		{
 			var handed = arguments[0].place!;
 			if (handed.kind == IrPlaceKind.Local && this.function.parameters.IndexOf(handed.local!) >= 0) receiver = handed;
@@ -613,7 +639,7 @@ internal sealed class IrPrinter_GLSL
 		if (receiver == null || (receiver.kind != IrPlaceKind.Global && receiver.kind != IrPlaceKind.Local) || arguments.Length < 2)
 			throw this.stage.refuse(this.function, statement, $"call `{intrinsic}` on anything but a variable of its own module, or for `sample` a texture the function was handed");
 		var receiverName = receiver.kind == IrPlaceKind.Local ? identifier(receiver.local!.name) : identifier(receiver.symbol!);
-		if (receiver.kind == IrPlaceKind.Local && intrinsic != ShaderStage.textureSample)
+		if (receiver.kind == IrPlaceKind.Local && !isSample)
 			throw this.stage.refuse(this.function, statement, $"call `{intrinsic}` on anything but a variable of its own module");
 
 		if (intrinsic == ShaderStage.bufferSet)
@@ -661,11 +687,18 @@ internal sealed class IrPrinter_GLSL
 		if (this.stage.shaderName(arguments[1].type) != null && this.stage.shaderName(result.type) != null)
 		{
 			this.writePlace(writer, result);
-			writer.Write($" = texture({receiverName}, ");
+			writer.Write(hasLevel ? $" = textureLod({receiverName}, " : $" = texture({receiverName}, ");
 			this.writeValue(writer, arguments[1], false);
+			if (hasLevel)
+			{
+				if (arguments.Length < 3) throw this.stage.refuse(this.function, statement, "call `sampleLevel` without a level");
+				writer.Write(", ");
+				this.writeValue(writer, arguments[2], false);
+			}
 			writer.WriteLine(");");
 			return;
 		}
+		if (hasLevel) throw this.stage.refuse(this.function, statement, "call `sampleLevel` with anything but a vector of the shader language");
 		writer.Write($"{{ vec4 ez_sample = texture({receiverName}, vec2((");
 		this.writeValue(writer, arguments[1], false);
 		writer.Write(")._x, (");
@@ -806,7 +839,10 @@ internal sealed class IrPrinter_GLSL
 	{
 		switch (place.kind)
 		{
-			case IrPlaceKind.Local: writer.Write(identifier(place.local!.name)); break;
+			case IrPlaceKind.Local:
+				if (this.heldTextures.TryGetValue(place.local!, out var heldTexture)) this.writePlace(writer, heldTexture);
+				else writer.Write(identifier(place.local!.name));
+				break;
 			case IrPlaceKind.Global: writer.Write(identifier(place.symbol!)); break;
 
 			case IrPlaceKind.Field:

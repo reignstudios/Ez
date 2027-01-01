@@ -1,0 +1,23 @@
+using Ez.Math
+
+# `GPU.writeDepth` is for the fragment stage: a vertex has no pixel.
+module Deep GPU.Shader
+{
+	struct Vertex { var me.position Vec3 }
+	struct Surface { var me.position Vec4 }
+
+	func vert(vertex Vertex) Surface
+	{
+		var surface Surface
+		surface.position = Vec4(vertex.position, 1.0)
+		GPU.writeDepth(0.5)
+		return surface
+	}
+
+	func frag(surface Surface) Vec4
+	{
+		return Vec4(1.0, 1.0, 1.0, 1.0)
+	}
+}
+
+init main() { }
