@@ -15,6 +15,7 @@ using Ez.Math
 # - The camera flies by itself, over the ground. Left and right turn it, up and down change how high it flies.
 # - Boxes drop ahead of the camera all the time. One that is left far behind is dropped again.
 # - G shows the cells of the rings, each ring in a color of its own.
+# - B leaves the rings as they are where they meet, to show the seams that `terrain3DLift` closes.
 
 # --- Shader --- #
 
@@ -24,7 +25,7 @@ module Ground Ez.GPU.Shader
 	struct Draw
 	{
 		var me.transform Mat4       # The world to the screen.
-		var me.camera Vec4          # Where the camera is.
+		var me.camera Vec4          # Where the camera is. `w`: 1 brings the rings together where they meet.
 		var me.ground Vec4          # `x`: how wide the square of the world is that the maps lie over. `y`: how tall the
 		                            # ground is at its highest. `z`: how wide the height map is, in pixels. `w`: 1 shows the rings.
 	}
@@ -40,7 +41,13 @@ module Ground Ez.GPU.Shader
 	func vert(vertex Terrain3DVertex) Surface
 	{
 		var ground = terrain3DPlace(vertex.place, Vec2(draw.camera.x, draw.camera.z))
-		var height = terrain3DHeight(heights, ground, draw.ground.x, draw.ground.z) * draw.ground.y
+		var height = terrain3DHeight(heights, ground, draw.ground.x, draw.ground.z)
+		if draw.camera.w > 0.5 { height = terrain3DLift(heights, vertex.place, ground, 64.0, draw.ground.x, draw.ground.z) }
+		height *= draw.ground.y
+		
+		# With the rings shown, each ring is sunk a little under the one inside it: where two are one surface
+		# the finer one is seen, and not a flicker of both.
+		if draw.ground.w > 0.5 { height -= vertex.place.w * 0.03 }
 		
 		var surface Surface
 		surface.world = Vec3(ground.x, height, ground.y)
@@ -103,6 +110,7 @@ var boxesMade Int32 = 0
 var untilBox Num = 0
 var dropped Num = 0                     # Counts the drops, to spread them.
 var showRings Bool = false
+var meetRings Bool = true
 
 init main()
 {
@@ -146,12 +154,15 @@ func run()
 	down.map(Input.Key.s)
 	var grid = Input.KeyBind("Rings")
 	grid.map(Input.Key.g)
+	var meet = Input.KeyBind("Meet")
+	meet.map(Input.Key.b)
 	
 	var previous = SDL.getTicks()
 	for {
 		Events.update()
 		if quit.justPressed() { return }
 		if grid.justPressed() { showRings = !showRings }
+		if meet.justPressed() { meetRings = !meetRings }
 		
 		var ticks = SDL.getTicks()
 		var dt = Num::(ticks - previous) / 1000.0
@@ -220,7 +231,8 @@ func render()
 	
 	var draw Ground.Draw
 	draw.transform = camera.viewPort.viewProjectionMatrix
-	draw.camera = Vec4(at, 1)
+	draw.camera = Vec4(at, 0)
+	if meetRings { draw.camera.w = 1 }
 	draw.ground = Vec4(span, tall, heightPixels, 0)
 	if showRings { draw.ground.w = 1 }
 	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, draw, GPU.sizeof(Ground.Draw))

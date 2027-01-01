@@ -13,7 +13,7 @@ using Ez.Math
 # A vertex stage asks:
 #
 #	var ground = terrain3DPlace(vertex.place, camera)                  # Where the vertex stands, on the ground plane.
-#	var height = terrain3DHeight(heights, ground, span, pixels) * tall # How high the ground is there.
+#	var height = terrain3DLift(heights, vertex.place, ground, cells, span, pixels) * tall   # How high it stands there.
 #
 # and a fragment stage:
 #
@@ -128,6 +128,31 @@ func terrain3DHeight(heights Ez.GPU.Texture2D, ground Vec2, span Num, pixels Num
 	var upper = terrain3DPixel(heights, left, top, pixels) * (1.0 - across) + terrain3DPixel(heights, left + 1.0, top, pixels) * across
 	var lower = terrain3DPixel(heights, left, top + 1.0, pixels) * (1.0 - across) + terrain3DPixel(heights, left + 1.0, top + 1.0, pixels) * across
 	return upper * (1.0 - down) + lower * down
+}
+
+# For a vertex stage: how high a vertex of the rings stands, from 0 to 1, so that the rings meet.
+# `ground` is `terrain3DPlace` of the vertex and `cells` how many cells a ring is across.
+#
+# Where two rings lie over each other, the outer one is flat between its corners and the inner one follows
+# the heights between them, so one shows through the other as a seam. Toward the rim of its ring a vertex
+# is therefore brought to where the ring outside it has the ground: one that is not a corner of that ring's
+# cells to the middle of the two corners it lies between, along the side or along the diagonal of the cell.
+# Over the last four cells to the rim, where the ring outside it begins, the two rings are one surface; the
+# six cells before those lead there. A ring is at least 32 cells across for that.
+func terrain3DLift(heights Ez.GPU.Texture2D, place Vec4, ground Vec2, cells Num, span Num, pixels Num) Num
+{
+	var own = terrain3DHeight(heights, ground, span, pixels)
+	var width = place.z
+	var outward = place.x.abs().max(place.y.abs()) / width
+	var blend = ((outward - (cells * 0.5 - 10.0)) / 6.0).clamp(0.0, 1.0)
+	if blend <= 0.0 { return own }
+	
+	# 1 where the vertex is between two corners of the outer ring along x or along z.
+	var oddX = ((ground.x / width * 0.5 - (ground.x / width * 0.5).floor()) * 2.0 + 0.5).floor()
+	var oddZ = ((ground.y / width * 0.5 - (ground.y / width * 0.5).floor()) * 2.0 + 0.5).floor()
+	var to = Vec2(oddX * width, -oddZ * width)
+	var coarse = (terrain3DHeight(heights, ground + to, span, pixels) + terrain3DHeight(heights, ground - to, span, pixels)) * 0.5
+	return own * (1.0 - blend) + coarse * blend
 }
 
 # For a fragment stage: the way the ground faces in the world, as long as 1, from what a normal map of the
