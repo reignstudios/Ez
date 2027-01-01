@@ -7,6 +7,7 @@ using Ez.Math
 var material Material                           # The ship, the rocks and the shots.
 var rockPipe ComputePipe                        # Turns the rocks, on the GPU.
 var rockBatch InstanceBatch<Rocks.Instance>     # One record for each rock, written every frame.
+var shadowBatch InstanceBatch<Rocks.Instance>   # One for each rock and copy of a rock that throws a shadow into view (`Rocks.submitShadows`).
 var rockVisible Buffer                          # The rocks in view: a list for each level of detail, packed by the compute stage.
 var crateMesh Mesh3D
 var rockRoom UInt32 = 0                         # How many rocks the two buffers above have room for.
@@ -383,11 +384,15 @@ func flightLoop()
 		light.sunColor = Vec4(1, 0.95, 0.85, 0)
 		light.setFog(Vec3(0, 0, 0), fogStart, fogDepth)
 		shadows.fit(view, projection, light.toSun.xyz)
+		shadowBatch.begin()
+		Rocks.submitShadows(shadowBatch, flight.camera, light.toSun.xyz, shadowReach)
+		if turning and SDL.getTicks() % 1000 < 20 { Log.info("SHADOWS `shadowBatch.count` places of `rockBatch.count` rocks") }
+		shadowBatch.upload(step)
 		for index = Int32.countTo(shadows.count)
 		{
 			var map = shadows.begin(step, shadowPipe, index)
 			var toMap = shadows.clip(index)
-			rockBatch.bindTo(map, 0)
+			shadowBatch.bindTo(map, 0)
 			
 			if flight.deadFor <= 0 {
 				useMesh(step, map, mesh, toMap, Vec4(0, 0, 0, 0), shipModel, 0)
@@ -402,11 +407,11 @@ func flightLoop()
 				SDL.drawGPUIndexedPrimitives(map.renderPass, crateMesh.indexCount, 1, 0, 0, 0)
 			}
 			
-			# Every rock, in one draw: the shader leaves out the ones that are not in this map. `toMap.x`
+			# Every rock that throws a shadow into view, and the copies that do, in one draw: the shader leaves out the ones that are not in this map. `toMap.x`
 			# is as long as 2 over the width of the map.
 			var perUnit = Vec3(toMap.x.x, toMap.y.x, toMap.z.x).length()
 			useMesh(step, map, rock, toMap, Vec4(0, 0, 0, 0), shipModel, Vec4(1, rockReach * perUnit, 0, 0))
-			SDL.drawGPUIndexedPrimitives(map.renderPass, rock.indexCount, rockBatch.count, 0, 0, 0)
+			SDL.drawGPUIndexedPrimitives(map.renderPass, rock.indexCount, shadowBatch.count, 0, 0, 0)
 			map.end()
 			
 			Dummy.drawShadow(step, shadows, index)
@@ -629,6 +634,7 @@ func fitRocks(count UInt32)
 	for room < count { room *= 2 }
 	
 	rockBatch = InstanceBatch<Rocks.Instance>(room, true)
+	shadowBatch = InstanceBatch<Rocks.Instance>(room * 8, false)
 	rockVisible = Buffer(SDL.gpu_bufferusage_graphics_storage_read + SDL.gpu_bufferusage_compute_storage_write, Rocks.levels * room * rockCopies * UInt32::Rocks.Instance.memSize)
 	rockRoom = room
 }

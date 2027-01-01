@@ -113,7 +113,12 @@ func sunReaching(sun SunShadowUniforms, maps Ez.GPU.Texture2D, world Vec3, norma
 	var sum = shadowRow(maps, Vec2(place.x, place.y - reach), place.z, reach)
 	sum += shadowRow(maps, Vec2(place.x, place.y), place.z, reach)
 	sum += shadowRow(maps, Vec2(place.x, place.y + reach), place.z, reach)
-	return sum / 9.0
+	
+	# Toward the end of the last cascade the shadow fades out, so it grows on a thing that comes near
+	# in place of appearing on it.
+	var far = sun.ends.w
+	var fade = ((far - (world - sun.camera.xyz).length()) / (far * 0.25)).clamp(0.0, 1.0)
+	return 1.0 - (1.0 - sum / 9.0) * fade
 }
 
 # Three places of the shadow maps side by side: how many of them the light got to as far as `depth`.

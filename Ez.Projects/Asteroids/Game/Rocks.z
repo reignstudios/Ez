@@ -531,6 +531,57 @@ func submit(batch InstanceBatch<Instance>)
 	}
 }
 
+# One instance for each rock that can shade what is seen, and for each copy of it in the fields next to its
+# own that can: the field repeats every way (`wrapAround`), and the picture shows the copies, so they
+# throw shadows too. A rock that is put to the other side of the field then changes places with a copy of
+# itself, and no shadow comes or goes. `toSun` is as long as 1, and `reach` how far from the camera a thing
+# still has a shadow.
+#
+# Of the copies only those across the camera can matter, one each way: eight places for a rock. A place is
+# left out when it is not above the square of the widest shadow map, or lies further from the sun than
+# everything that is shaded.
+func submitShadows(batch InstanceBatch<Instance>, camera Vec3, toSun Vec3, reach Num)
+{
+	var period = 2 * range
+	all place WorldPlace3D, scale Scale1D, boulder Boulder
+	{
+		var basis = place.basis
+		var instance Instance
+		instance.rotation = Vec4(
+			basis.y.z.atan(basis.z.z),
+			-basis.x.z.min(1).max(-1).asin(),
+			basis.x.y.atan(basis.x.x), Num::boulder.kind
+		)
+		
+		var from = place.position - camera
+		var size = scale.value * 1.5
+		var wide = reach * 1.42 + size
+		for which = Int32.countTo(8)
+		{
+			var offset = Vec3(0, 0, 0)
+			if which % 2 == 1 {
+				offset.x = period
+				if from.x > 0 { offset.x = -period }
+			}
+			if (which / 2) % 2 == 1 {
+				offset.y = period
+				if from.y > 0 { offset.y = -period }
+			}
+			if which / 4 == 1 {
+				offset.z = period
+				if from.z > 0 { offset.z = -period }
+			}
+			
+			var away = from + offset
+			var along = away.dot(toSun)
+			if away.dot() - along * along > wide * wide { continue }
+			if along < -(reach + size) { continue }
+			instance.positionScale = Vec4(place.position + offset, scale.value)
+			batch.add(instance)
+		}
+	}
+}
+
 func wrap(value Num, center Num) Num
 {
 	var offset = (value - center + range).mod(2 * range)
