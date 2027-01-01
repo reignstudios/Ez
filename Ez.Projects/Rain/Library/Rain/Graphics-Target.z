@@ -76,6 +76,20 @@ object RenderTarget
 		me.second = nil
 	}
 
+	# Makes the textures anew at another size, when it is not the size they have: what was drawn is gone.
+	# For a target that is as large as the window, each frame before it is drawn into:
+	# `surfaces.fit(step.width, step.height)`. A pipe made for the target stays good. Not for a target with levels.
+	func me.fit(width UInt32, height UInt32)
+	{
+		if width == me.width and height == me.height { return }
+		if width == 0 or height == 0 { return }
+		if me.color != nil { me.color = Texture.color(width, height) }
+		if me.second != nil { me.second = Texture.color(width, height) }
+		if me.depth != nil { me.depth = Texture.depth(width, height) }
+		me.width = width
+		me.height = height
+	}
+
 	# The texture of the GPU itself, or `nil` when the target has none of that kind.
 	func me.colorTexture() SDL.GPUTexture*
 	{

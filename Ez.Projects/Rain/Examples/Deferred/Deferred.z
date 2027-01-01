@@ -25,6 +25,7 @@ using Ez.Math
 #	-thick 1.5      How thick a thing is taken to be: the depth texture says where a thing begins, not where it ends.
 #	-maps 0         Without the shadow maps of the sun: the contact shadows alone.
 #	-time 2         Stands the clock still at this many seconds: for two pictures to compare.
+#	-size 900       Makes the window this wide after a second, and says in the log how large the textures are: they follow the window.
 
 # --- Shaders --- #
 
@@ -200,6 +201,8 @@ var reach Num = 0.8
 var thick Num = 1.5
 var maps Bool = true
 var stoodAt Num = -1
+var resizeTo Int32 = 0          # `-size 900`: the window is made this wide, and two thirds as high, after a second. For a test.
+var frames Int32 = 0
 
 # ---
 
@@ -215,12 +218,13 @@ init main()
 		if word == "-thick" { thick = number }
 		if word == "-maps" { maps = number > 0.5 }
 		if word == "-time" { stoodAt = number }
+		if word == "-size" { resizeTo = Int32::number }
 		word = argument
 	}
 	
-	Rain.open("Deferred", 1280, 720, 0)
+	Rain.open("Deferred", 1280, 720, SDL.window_resizable)
 	
-	# The textures of the surfaces are as large as the window is when the program starts.
+	# The textures of the surfaces are as large as the window: `render` keeps them so.
 	var size = Rain.context.getViewSize()
 	surfaces = RenderTarget.surfaces(UInt32::size.width, UInt32::size.height)
 	surfacePipe = RenderPipe(Surface, surfaces)
@@ -258,6 +262,7 @@ func run()
 	
 	for {
 		Events.update()
+		Rain.context.update()        # The camera follows a window that was resized.
 		if quit.justPressed() { return }
 		if lit.justPressed() { shown = 1 }
 		if colors.justPressed() { shown = 2 }
@@ -280,7 +285,10 @@ func run()
 
 func render()
 {
+	frames += 1
+	if resizeTo > 0 and frames == 60 { SDL.setWindowSize(Rain.context.window, C.Int::resizeTo, C.Int::(resizeTo * 2 / 3)) }
 	var step = RenderStep() !? return
+	surfaces.fit(step.width, step.height)
 	
 	var turn = now * 0.2
 	var toSun = Vec3(turn.cos(), 1.1, turn.sin())
@@ -323,6 +331,7 @@ func render()
 	view.up = Vec4(Vec3(viewMatrix.x.y, viewMatrix.y.y, viewMatrix.z.y) * (1.0 / projection.y.y), 0)
 	view.forward = Vec4(Vec3(viewMatrix.x.z, viewMatrix.y.z, viewMatrix.z.z) * -1.0, 0)
 	view.depth = Vec4(projection.z.z, projection.w.z, Num::surfaces.width, Num::surfaces.height)
+	if resizeTo > 0 and frames % 120 == 0 { Log.info("DEFERRED surfaces `surfaces.width` x `surfaces.height`, window `step.width` x `step.height`") }
 	view.contact = Vec4(0, 12, thick, 0)
 	if contact { view.contact.x = reach }
 	if maps { view.contact.w = 1 }
