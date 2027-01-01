@@ -935,6 +935,7 @@ func releaseGPUSampler(device GPUDevice*, sampler GPUSampler*) @C("SDL_ReleaseGP
 func uploadToGPUTexture(pass GPUCopyPass*, source const GPUTextureTransferInfo*, target const GPUTextureRegion*, cycle Bool) @C("SDL_UploadToGPUTexture")
 func generateMipmapsForGPUTexture(command GPUCommandBuffer*, texture GPUTexture*) @C("SDL_GenerateMipmapsForGPUTexture")
 func bindGPUFragmentSamplers(pass GPURenderPass*, slot UInt32, bindings const GPUTextureSamplerBinding[], count UInt32) @C("SDL_BindGPUFragmentSamplers")
+func bindGPUVertexSamplers(pass GPURenderPass*, slot UInt32, bindings const GPUTextureSamplerBinding[], count UInt32) @C("SDL_BindGPUVertexSamplers")
 
 
 # The part of what a pass draws into that it draws to, in pixels from the top left corner.

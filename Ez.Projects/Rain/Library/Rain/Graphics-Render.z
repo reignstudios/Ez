@@ -164,6 +164,12 @@ tuple RenderStep
 		me.aim(me.swapchainTexture, depth, clearColor, clearDepth)
 	}
 	
+	# The color a pass that clears begins with, in place of black. After `begin`, before the pass is made.
+	func me.clearTo(color Vec3)
+	{
+		me.colorTargetInfo.clear_color = SDL.FColor(color.x, color.y, color.z, 1)
+	}
+	
 	# The passes that follow draw into a target in place of the window, with a pipe that was made for the
 	# target. What is drawn stays in its textures, for a shader of a later pass to read: a pass cannot read
 	# a texture it draws into.

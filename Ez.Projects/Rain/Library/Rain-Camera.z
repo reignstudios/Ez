@@ -22,6 +22,15 @@ entity Camera3D Placeable3D
 		me.viewPort.perspective(size, me.viewPlanes, fov)
 	}
 	
+	# How near and how far the camera sees: nothing nearer than `near` or further than `far` is drawn.
+	# It sees from 1 to 1000 until this is called.
+	func me.setPlanes(near Num, far Num)
+	{
+		me.viewPlanes = Graphics.ViewPlanes(near, far)
+		me.viewPort.perspective(ViewSize(), me.viewPlanes, me.fov)
+		me.viewPort.refresh()
+	}
+	
 	# The view for a window of another size. Where the camera is and what it looks at stay.
 	# `context.update()` calls it when the window of the camera was resized.
 	func me.resize(size ViewSize)

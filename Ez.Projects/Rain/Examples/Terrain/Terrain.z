@@ -1,0 +1,181 @@
+using Rain
+using Rain.Graphics
+using Ez.Math
+
+# Ground without end: hills and peaks from a height map, which the camera flies over.
+#
+# The ground is the rings of `Rain.Graphics` terrain ('Graphics-Terrain.z'): one mesh that stays round the
+# camera, fine near it and coarser ring by ring, lifted by a height map in the vertex stage. Its color and
+# the way it faces come from maps of the whole ground, and the maps are read folded, so it never ends.
+#
+# - The camera flies by itself. Left and right turn it, up and down change how high it flies.
+# - G shows the cells of the rings, each ring in a color of its own.
+
+# --- Shader --- #
+
+module Ground Ez.GPU.Shader
+{
+	# Uniform 0 of both stages.
+	struct Draw
+	{
+		var me.transform Mat4       # The world to the screen.
+		var me.camera Vec4          # Where the camera is.
+		var me.ground Vec4          # `x`: how wide the square of the world is that the maps lie over. `y`: how tall the
+		                            # ground is at its highest. `z`: how wide the height map is, in pixels. `w`: 1 shows the rings.
+	}
+	
+	struct Surface { var me.position Vec4  var me.world Vec3  var me.ring Vec4 }
+	
+	var draw Draw
+	var light SceneLight            # Uniform 1 of the fragment stage.
+	var heights Ez.GPU.Texture2D    # Texture 0 of the vertex stage, read as its nearest pixel.
+	var colors Ez.GPU.Texture2D     # Texture 0 and 1 of the fragment stage.
+	var normals Ez.GPU.Texture2D
+	
+	func vert(vertex TerrainVertex) Surface
+	{
+		var ground = terrainPlace(vertex.place, Vec2(draw.camera.x, draw.camera.z))
+		var height = terrainHeight(heights, ground, draw.ground.x, draw.ground.z) * draw.ground.y
+		
+		var surface Surface
+		surface.world = Vec3(ground.x, height, ground.y)
+		surface.position = draw.transform.transform(Vec4(surface.world, 1.0))
+		surface.ring = vertex.place
+		return surface
+	}
+	
+	func frag(surface Surface) Vec4
+	{
+		var ground = Vec2(surface.world.x, surface.world.z)
+		var at = terrainFold(ground, draw.ground.x, 2048.0)
+		var normal = terrainNormal(normals.sample(at), ground, draw.ground.x)
+		var base = colors.sample(at).xyz
+		
+		if draw.ground.w > 0.5 {
+			# The lines of the grid of the pixel's ring, and a color for the ring.
+			var cell = surface.ring.z
+			var inCell = Vec2(ground.x / cell - (ground.x / cell).floor(), ground.y / cell - (ground.y / cell).floor())
+			var ring = surface.ring.w
+			base = Vec3(0.5 + 0.5 * (ring * 2.1).sin(), 0.5 + 0.5 * (ring * 3.3 + 1.0).sin(), 0.5 + 0.5 * (ring * 4.7 + 2.0).sin())
+			if inCell.x < 0.06 or inCell.y < 0.06 { base = base * 0.4 }
+		}
+		
+		return Vec4(fogged(light, sunLit(light, base, normal, 1.0), surface.world), 1.0)
+	}
+}
+
+# --- The ground --- #
+
+def span Num = 1024                     # The maps lie over a square of the world this wide,
+def tall Num = 110                      # and the ground is this tall at its highest.
+def heightPixels Num = 1024             # How wide the height map is.
+def cells UInt32 = 64                   # A ring is this many cells across,
+def cellWidth Num = 1                   # the cells of the first ring are this wide,
+def rings UInt32 = 6                    # and there are this many rings: the ground reaches 1024 each way.
+def fogStart Num = 350
+def fogDepth Num = 650
+func skyColor() Vec3 { return Vec3(0.62, 0.74, 0.86) }
+
+var pipe RenderPipe
+var ground Mesh3D
+var smooth Sampler
+var nearest Sampler
+ref camera Camera3D!
+
+var at Vec3                             # Where the camera is,
+var heading Num = 0.6                   # which way it flies, as an angle round y,
+def speed Num = 40                      # and how fast.
+var showRings Bool = false
+
+init main()
+{
+	Rain.open("Terrain", 1280, 720, 0)
+	at = Vec3(0, 150, 0)
+	pipe = RenderPipe(Ground)
+	ground = terrainRings(Ground, cells, cellWidth, rings)
+	smooth = Sampler() !? { fault Problem("Could not make a sampler: `SDL.getError()`") }
+	nearest = Sampler(Sampler.Filter.nearest) !? { fault Problem("Could not make a sampler: `SDL.getError()`") }
+	checkNormalMap("Media/Peaks_Normal.png")
+	
+	camera = Camera3D(0.3)
+	if !camera { return }
+	camera.setPlanes(1, 2500)
+	run()
+}
+
+func run()
+{
+	var quit = Input.KeyBind("Quit")
+	quit.map(Input.Key.escape)
+	quit.map(Events.WindowEvent.quit)
+	var left = Input.KeyBind("Left")
+	left.map(Input.Key.left)
+	left.map(Input.Key.a)
+	var right = Input.KeyBind("Right")
+	right.map(Input.Key.right)
+	right.map(Input.Key.d)
+	var up = Input.KeyBind("Up")
+	up.map(Input.Key.up)
+	up.map(Input.Key.w)
+	var down = Input.KeyBind("Down")
+	down.map(Input.Key.down)
+	down.map(Input.Key.s)
+	var grid = Input.KeyBind("Rings")
+	grid.map(Input.Key.g)
+	
+	var previous = SDL.getTicks()
+	for {
+		Events.update()
+		if quit.justPressed() { return }
+		if grid.justPressed() { showRings = !showRings }
+		
+		var ticks = SDL.getTicks()
+		var dt = Num::(ticks - previous) / 1000.0
+		previous = ticks
+		
+		if left.isPressed() { heading -= dt * 0.8 }
+		if right.isPressed() { heading += dt * 0.8 }
+		if up.isPressed() { at.y += dt * 40 }
+		if down.isPressed() { at.y = (at.y - dt * 40).max(5) }
+		
+		var way = Vec3(heading.cos(), 0, heading.sin())
+		at = at + way * (speed * dt)
+		if !camera { return }
+		camera.lookFrom(at, at + way * 100 - Vec3(0, 35, 0))
+		
+		render()
+	}
+}
+
+func render()
+{
+	var step = RenderStep() !? return
+	
+	step.begin(pipe, true, true)
+	step.clearTo(skyColor())
+	var pass = RenderPass(pipe, step)
+	
+	var draw Ground.Draw
+	draw.transform = camera.viewPort.viewProjectionMatrix
+	draw.camera = Vec4(at, 1)
+	draw.ground = Vec4(span, tall, heightPixels, 0)
+	if showRings { draw.ground.w = 1 }
+	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, draw, GPU.sizeof(Ground.Draw))
+	SDL.pushGPUFragmentUniformData(step.commandBuffer, 0, draw, GPU.sizeof(Ground.Draw))
+	
+	var light = SceneLight(at, Vec3(0.5, 0.8, 0.3))
+	light.sunColor = Vec4(1.0, 0.97, 0.9, 0)
+	light.toSun.w = 0.25
+	light.setFog(skyColor(), fogStart, fogDepth)
+	light.pushTo(step, 1)
+	
+	nearest.bindToVertex(pass, 0, Textures.get("Media/Peaks_Height.png"))
+	smooth.bindTo(pass, 0, Textures.get("Media/Peaks_Color.jpg"))
+	smooth.bindTo(pass, 1, Textures.get("Media/Peaks_Normal.png"))
+	
+	ground.bindTo(pass)
+	SDL.drawGPUIndexedPrimitives(pass.renderPass, ground.indexCount, 1, 0, 0, 0)
+	pass.end()
+	
+	step.submit()
+}

@@ -6,9 +6,11 @@ Each folder is one program. Build and run it from inside its folder:
 ez run <Name>
 ```
 
-`<Name>` is the name of the folder's `.ini` file: `Demo` in `Shapes`, `Physics`, `Hello`, `Window` in `Events`, `Check` in `Binds`, `Planet` in `Planets`, `Fleet`, `Shadows`, `Sound`, and `Skinning` in `Animation`. The GUI examples are grouped in `GUI`: `Menu` in `GUI/Menu`, and `App` in `GUI/Title` and in `GUI/Panels`.
+`<Name>` is the name of the folder's `.ini` file: `Demo` in `Shapes`, `Physics`, `Hello`, `Window` in `Events`, `Check` in `Binds`, `Planet` in `Planets`, `Fleet`, `Shadows`, `Terrain`, `Sound`, and `Skinning` in `Animation`. The GUI examples are grouped in `GUI`: `Menu` in `GUI/Menu`, and `App` in `GUI/Title` and in `GUI/Panels`.
 
 `Title` is `Menu` with its scene made by the editor tool (`Rain/Editor`, built with `ez build Editor` in its folder). `Title-gen.z` is written from `Title.ini` by `Rain gen Title`, run in the `GUI/Title` folder, and is in the repository. `ez build` and `ez run` write it again first, through `ExecBeforeBuild` in `Title.ini`, so the tool is built once before these examples: the build says so when it is not. `ez run Check` there runs the scene with no window. `Panels` is made the same way from `Desk.ini`: three windows that are dragged by their bars. `Model` (`App` in `GUI/Model`, from `Yard.ini`) draws a ship of parts in 3D with a window that lists the parts and hides or shows each.
+
+`Terrain` flies over hills and peaks without end: the rings of `Rain.Graphics` terrain, one mesh that stays round the camera, fine near it and coarser ring by ring, lifted by a height map in the vertex stage. Left and right turn, up and down change the height, and G shows the rings. Its shader is in `Terrain.z` itself.
 
 `Shadows` draws a long floor and boxes under a sun that turns, with the shadows they throw, near the camera and far down the floor. Each frame the boxes are drawn from the sun into the four maps of a `SunShadows`, each for a slice of what the camera sees, and then to the window, where the shader reads them. C colors everything by the map that shades it. Its two shaders are in `Shadows.z` itself.
 

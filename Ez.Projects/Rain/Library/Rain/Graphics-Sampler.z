@@ -73,6 +73,15 @@ piece Sampler @needs(Context)
 		SDL.bindGPUFragmentSamplers(pass.renderPass, slot, binding, 1)
 	}
 	
+	# Binds a texture with this sampler as texture `slot` of the vertex stage, which reads it with `sampleLevel`.
+	func me.bindToVertex(pass RenderPass, slot UInt32, texture Texture)
+	{
+		var binding SDL.GPUTextureSamplerBinding
+		binding.texture = texture.gpu
+		binding.sampler = me.gpu
+		SDL.bindGPUVertexSamplers(pass.renderPass, slot, binding, 1)
+	}
+	
 	# The same for a texture of the GPU itself, as a `RenderTarget` hands one over.
 	func me.bindTo(pass RenderPass, slot UInt32, texture SDL.GPUTexture*)
 	{

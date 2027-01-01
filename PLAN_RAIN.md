@@ -122,7 +122,7 @@ Left open after 1 and 2: the picture snaps from one view to the next as a rock t
 
 After A, for shadows on it. It does not wait on E.
 
-1. The clipmap rings and the shader, over a height map.
+1. The clipmap rings and the shader, over a height map. **Built 2027-01-01**: `Graphics-Terrain.z` in Rain (`terrainRings` makes the mesh; `terrainPlace`, `terrainHeight`, `terrainFold` and `terrainNormal` are what a shader asks) and `Rain/Examples/Terrain`, with the maps of the reference at 1k and 2k. The height is held in two channels, 65536 steps, and blended in the shader. The maps are read folded, forth and back, so the ground has no edge though the maps do not tile. Left open: the rings overlap by a cell or two and do not blend into each other, so a thin crack or a small step can show where two meet; no shadows on it or from it; no sky; the program cannot ask how high the ground is (step 2).
 2. A height field in `Rain.Physics` under it.
 3. Grass and foliage as in the reference.
 4. Round a sphere, for moons. To be designed with Philip.
