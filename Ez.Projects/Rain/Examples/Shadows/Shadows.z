@@ -1,0 +1,286 @@
+using Rain
+using Rain.Graphics
+using Ez.Math
+
+# A floor, some boxes and a sun that turns around them. The boxes throw shadows on the floor and on each other.
+#
+# Each frame is drawn twice. First from the side of the sun into `shadowMap`, a `RenderTarget` of depth alone:
+# what is left in it is how far the light gets along each of its rays. Then to the window, where the shader
+# of the boxes asks for each pixel whether it lies further from the sun than the light got.
+
+# --- Shaders --- #
+
+# A vertex of the boxes, for both shaders: the mesh is made for `Lit` and is drawn with both.
+struct Vertex { var me.position Vec3  var me.normal Vec3 }
+
+# Draws a box with the light of the sun, and the shadow of what stands between it and the sun.
+module Lit Ez.GPU.Shader
+{
+	# Uniform 0 of the vertex stage: the box to the screen, the box to the world, and its color.
+	struct Draw { var me.transform Mat4  var me.model Mat4  var me.color Vec4 }
+	
+	# Uniform 0 of the fragment stage.
+	struct Light
+	{
+		var me.shadow Mat4      # The world to the shadow map, as the sun sees it.
+		var me.toSun Vec4       # The way to the sun.
+		var me.color Vec4       # The color of the sun, and in `w` how much light there is in its shadow.
+		var me.bias Vec4        # How far a point is moved before it is looked up: `x` along its normal and
+		                        # `y` toward the sun, in units of the world. `z` is one pixel of the map.
+	}
+	
+	struct Surface { var me.position Vec4  var me.color Vec4  var me.normal Vec3  var me.world Vec3 }
+	
+	var draw Draw
+	var light Light
+	var shadowMap Ez.GPU.Texture2D
+	
+	func vert(vertex Vertex) Surface
+	{
+		var surface Surface
+		surface.position = draw.transform.transform(Vec4(vertex.position, 1.0))
+		surface.color = draw.color
+		surface.normal = draw.model.transform(Vec4(vertex.normal, 0.0)).xyz
+		surface.world = draw.model.transform(Vec4(vertex.position, 1.0)).xyz
+		return surface
+	}
+	
+	# 1 when the light got as far as `depth` at a place of the map, and 0 when something was nearer the sun.
+	func tap(at Vec2, depth Num) Num
+	{
+		if shadowMap.sample(at).x < depth { return 0.0 }
+		return 1.0
+	}
+	
+	# Three places of the map side by side.
+	func taps(at Vec2, depth Num, reach Num) Num
+	{
+		return tap(Vec2(at.x - reach, at.y), depth) + tap(at, depth) + tap(Vec2(at.x + reach, at.y), depth)
+	}
+	
+	# How much of the sun reaches a point, from 0 to 1.
+	func sunAt(world Vec3, normal Vec3, facing Num) Num
+	{
+		# A pixel of the map covers a patch of the surface and holds one depth for it, so a surface would
+		# shade itself in stripes. The point is moved off the surface first, as Godot and Bevy do: along
+		# the normal, by more the more the light grazes the surface, and a little toward the sun.
+		# `slant` is the sine of the angle between the normal and the sun: moved off by the width of what
+		# is read times that, a flat surface clears every depth the map holds for it.
+		var slant = (1.0 - facing * facing).max(0.0).sqrt()
+		var moved = world + normal * (light.bias.x * slant) + light.toSun.xyz * light.bias.y
+		var seen = light.shadow.transform(Vec4(moved, 1.0))
+		
+		# On screen y is up, and in a texture it is down.
+		var at = Vec2(seen.x * 0.5 + 0.5, 0.5 - seen.y * 0.5)
+		if at.x < 0.0 or at.x > 1.0 or at.y < 0.0 or at.y > 1.0 or seen.z > 1.0 { return 1.0 }
+		
+		# Nine places of the map, so the edge of a shadow is a little soft.
+		var reach = light.bias.z
+		var sum = taps(Vec2(at.x, at.y - reach), seen.z, reach) + taps(at, seen.z, reach) + taps(Vec2(at.x, at.y + reach), seen.z, reach)
+		return sum / 9.0
+	}
+	
+	func frag(surface Surface) Vec4
+	{
+		var normal = surface.normal * (1.0 / surface.normal.length())
+		var facing = normal.dot(light.toSun.xyz).max(0.0)
+		var sun = facing * sunAt(surface.world, normal, facing)
+		return Vec4(surface.color.xyz * light.color.xyz * (light.color.w + sun), surface.color.w)
+	}
+}
+
+# Draws a box as the sun sees it. Only the depth is kept, so the fragment stage has nothing to say.
+module Depth Ez.GPU.Shader
+{
+	struct Draw { var me.transform Mat4 }
+	struct Surface { var me.position Vec4 }
+	
+	var draw Draw
+	
+	func vert(vertex Vertex) Surface
+	{
+		var surface Surface
+		surface.position = draw.transform.transform(Vec4(vertex.position, 1.0))
+		return surface
+	}
+	
+	func frag(surface Surface) Vec4 { return Vec4(0.0, 0.0, 0.0, 0.0) }
+}
+
+# --- Rendering --- #
+
+def shadowSize UInt32 = 2048            # The shadow map is this many pixels wide and high.
+def shadowReach Num = 20                # The sun sees this far from the middle of the floor, to each side.
+
+var pipe RenderPipe
+var shadowPipe RenderPipe
+var shadowMap RenderTarget
+var sampler Sampler
+var cube Mesh3D
+
+ref camera Camera3D!
+var now Num = 0
+
+# ---
+
+init main()
+{
+	setup("Shadows")
+	if !camera { return }
+	run()
+}
+
+func setup(appName Text)
+{
+	Rain.open(appName, 1280, 720, 0)
+	pipe = RenderPipe(Lit)
+	
+	# The target, and a pipe that is made for it. The map is read as it is: the nearest pixel, and nothing
+	# from the other side when a place is past the edge.
+	shadowMap = RenderTarget.depth(shadowSize, shadowSize)
+	shadowPipe = RenderPipe(Depth, shadowMap)
+	sampler = Sampler(Sampler.Filter.nearest, Sampler.Edge.clamp) !? { fault Problem("Could not make the sampler: `SDL.getError()`") }
+	
+	makeCube()
+	
+	camera = Camera3D(0.3)
+	camera.lookFrom(Vec3(13, 11, 17), Vec3(0, 1, 0))
+}
+
+func run()
+{
+	var quit = Input.KeyBind("Quit")
+	quit.map(Input.Key.escape)
+	quit.map(Events.WindowEvent.quit)       # The close button of the window.
+	
+	for { # Run forever.
+		Events.update()
+		if quit.justPressed() { return }
+		
+		now = SDL.getTicks() / 1000.0
+		render()
+	}
+}
+
+func render()
+{
+	var step = RenderStep() !? return
+	
+	# The sun goes round, and looks at the middle of the floor. It is far away, so its rays run side by
+	# side: what it sees is a box, not a cone.
+	var turn = now * 0.35
+	var way = Vec3(turn.cos(), 1.1, turn.sin())
+	var toSun = way * (1.0 / way.length())
+	var sunView = Mat4.lookAt(toSun * 40.0, Vec3.zero, Norm3D.up)
+	var sun = Mat4.orthographic(-shadowReach, shadowReach, -shadowReach, shadowReach, 1, 80).transform(sunView)
+	
+	# First into the shadow map, from the sun.
+	step.begin(shadowMap, false, true)
+	var shadows = RenderPass(shadowPipe, step)
+	cube.bindTo(shadows)
+	drawBoxes(step, shadows, sun, false)
+	shadows.end()
+	
+	# Then to the window, from the camera, with the map as texture 0 of the fragment stage.
+	step.begin(pipe, true, true)
+	var pass = RenderPass(pipe, step)
+	shadowMap.bindDepthTo(pass, 0, sampler)
+	
+	# One pixel of the map is this much of the world. A point is moved up to three of them off its surface:
+	# the shader reads the map one pixel to each side, and a pixel is read whole.
+	var pixel = shadowReach * 2.0 / shadowSize
+	var light Lit.Light
+	light.shadow = sun
+	light.toSun = Vec4(toSun, 0)
+	light.color = Vec4(1.0, 0.96, 0.88, 0.3)
+	light.bias = Vec4(pixel * 3.0, pixel, 1.0 / shadowSize, 0)
+	SDL.pushGPUFragmentUniformData(step.commandBuffer, 0, light, GPU.sizeof(Lit.Light))
+	
+	cube.bindTo(pass)
+	drawBoxes(step, pass, camera.viewPort.viewProjectionMatrix, true)
+	pass.end()
+	
+	step.submit()
+}
+
+# The scene, drawn the same way for the sun and for the camera: `view` is the world to what is drawn into.
+func drawBoxes(step RenderStep, pass RenderPass, view Mat4, lit Bool)
+{
+	# The floor.
+	drawBox(step, pass, view, lit, Vec3(0, -0.5, 0), Basis3D(), Vec3(15, 0.5, 15), Vec4(0.62, 0.66, 0.58, 1))
+	
+	# A box that turns, a pillar, a wall, and two boxes on each other.
+	drawBox(step, pass, view, lit, Vec3(0, 1, 0), Basis3D.aroundY(now * 0.5), Vec3(1, 1, 1), Vec4(0.9, 0.35, 0.3, 1))
+	drawBox(step, pass, view, lit, Vec3(-6, 2.5, -3), Basis3D(), Vec3(0.6, 2.5, 0.6), Vec4(0.95, 0.8, 0.35, 1))
+	drawBox(step, pass, view, lit, Vec3(-3, 1, 6), Basis3D.aroundY(0.3), Vec3(3, 1, 0.25), Vec4(0.4, 0.6, 0.9, 1))
+	drawBox(step, pass, view, lit, Vec3(6, 0.75, -5), Basis3D(), Vec3(0.75, 0.75, 0.75), Vec4(0.5, 0.8, 0.5, 1))
+	drawBox(step, pass, view, lit, Vec3(6, 2, -5), Basis3D.aroundY(0.6), Vec3(0.5, 0.5, 0.5), Vec4(0.8, 0.5, 0.8, 1))
+	
+	# A plate that floats above the floor, tumbles, and goes up and down.
+	var height = 3.5 + now.sin() * 1.0
+	drawBox(step, pass, view, lit, Vec3(5, height, 4), Basis3D(Quat.euler(0.5, now * 0.7, 0.3)), Vec3(1.5, 0.15, 1.5), Vec4(0.35, 0.8, 0.85, 1))
+}
+
+# The cube goes from -1 to 1, so `size` is half of what the box measures.
+func drawBox(step RenderStep, pass RenderPass, view Mat4, lit Bool, position Vec3, basis Basis3D, size Vec3, color Vec4)
+{
+	var model = Mat4(position, basis, size)
+	if lit {
+		var draw Lit.Draw
+		draw.transform = view.transform(model)
+		draw.model = model
+		draw.color = color
+		SDL.pushGPUVertexUniformData(step.commandBuffer, 0, draw, GPU.sizeof(Lit.Draw))
+	}
+	else {
+		var draw Depth.Draw
+		draw.transform = view.transform(model)
+		SDL.pushGPUVertexUniformData(step.commandBuffer, 0, draw, GPU.sizeof(Depth.Draw))
+	}
+	SDL.drawGPUIndexedPrimitives(pass.renderPass, cube.indexCount, 1, 0, 0, 0)
+}
+
+# --- The mesh --- #
+
+# A cube with a normal for each face: four vertices to a face, so an edge is sharp.
+func makeCube()
+{
+	var vertices = Block<Vertex>(24)
+	var indices = Block<UInt16>(36)
+	
+	face(vertices.items, indices.items, 0, Vec3( 1, 0, 0), Vec3(0, 1, 0), Vec3(0, 0, 1))
+	face(vertices.items, indices.items, 1, Vec3(-1, 0, 0), Vec3(0, 0, 1), Vec3(0, 1, 0))
+	face(vertices.items, indices.items, 2, Vec3(0,  1, 0), Vec3(0, 0, 1), Vec3(1, 0, 0))
+	face(vertices.items, indices.items, 3, Vec3(0, -1, 0), Vec3(1, 0, 0), Vec3(0, 0, 1))
+	face(vertices.items, indices.items, 4, Vec3(0, 0,  1), Vec3(1, 0, 0), Vec3(0, 1, 0))
+	face(vertices.items, indices.items, 5, Vec3(0, 0, -1), Vec3(0, 1, 0), Vec3(1, 0, 0))
+	
+	cube = Mesh3D(Lit, vertices.items, 24, indices.items, 36)
+}
+
+# One face: `normal` is the way it looks, and `right` and `up` lie in it, so that the corners go round
+# against the clock when the face is seen from outside.
+func face(vertices Vertex[], indices UInt16[], index UInt32, normal Vec3, right Vec3, up Vec3)
+{
+	var first = index * 4
+	vertices[first] = corner(normal - right - up, normal)
+	vertices[first + 1] = corner(normal + right - up, normal)
+	vertices[first + 2] = corner(normal + right + up, normal)
+	vertices[first + 3] = corner(normal - right + up, normal)
+	
+	var at = index * 6
+	indices[at] = UInt16::first
+	indices[at + 1] = UInt16::(first + 1)
+	indices[at + 2] = UInt16::(first + 2)
+	indices[at + 3] = UInt16::first
+	indices[at + 4] = UInt16::(first + 2)
+	indices[at + 5] = UInt16::(first + 3)
+}
+
+func corner(position Vec3, normal Vec3) Vertex
+{
+	var vertex Vertex
+	vertex.position = position
+	vertex.normal = normal
+	return vertex
+}

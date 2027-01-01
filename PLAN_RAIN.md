@@ -4,8 +4,8 @@ Written 2027-01-01, with Philip. The Asteroids game (`Ez.Projects/Asteroids/PLAN
 
 ## Where Rain stands
 
-- **Drawing**: one pass to the window, with depth. Meshes, instance buffers, compute stages that cull and sort, indirect draws, shaders written in Ez. A texture can be made as a color target (`Graphics-Texture.z`), but no pass draws to one, and the depth texture cannot be read by a shader.
-- **Light**: one sun and fog, worked out in each game's own shader. No shadows.
+- **Drawing**: passes to the window, with depth, and since 2027-01-01 into a `RenderTarget` (colors, depth, or both), which a shader of a later pass reads. Meshes, instance buffers, compute stages that cull and sort, indirect draws, shaders written in Ez.
+- **Light**: one sun and fog, worked out in each game's own shader. Shadows in `Examples/Shadows` only, from one map.
 - **Models**: `Mesh3D` from Assimp files. `Examples/Animation` reads bones and animation and prints them; nothing draws a skinned mesh.
 - **Physics**: `Rain.Physics` on Box3D: boxes and balls, layers, rays, knocks. No joints, no height field, no mesh shapes, though Box3D has all three and the bindings name them.
 - **GUI**: `Rain.Graphics.GUI` with `Examples/GUI/Menu`, `Title` and `Panels`, made by the editor tool.
@@ -37,11 +37,26 @@ Three of the four goals need **passes that draw into textures**, and so do shado
 
 ### A. Render targets, then shadows
 
-1. `RenderStep` and `RenderPass` draw to a texture as they do to the window: a color target, a depth target, or both, of any size. A depth texture that a shader can read.
-2. A shadow map for the sun: one pass from the sun's side with a depth-only pipeline, read in the mesh shader with a few taps. First in an example with a floor, boxes and a turning light.
+1. **Built 2027-01-01.** `RenderStep` and `RenderPass` draw to a texture as they do to the window: a color target, a depth target, or both, of any size. A depth texture that a shader can read.
+2. **Built 2027-01-01.** A shadow map for the sun: one pass from the sun's side with a depth-only pipeline, read in the mesh shader with a few taps. First in an example with a floor, boxes and a turning light (`Examples/Shadows`).
 3. Cascades, so it holds across the 400 units the game sees. Godot and Bevy both split the view into four and fit each to texels to stop shimmer (`D:\Projects\Ez-Refs`); read both before choosing.
 4. In Asteroids: the rocks are culled by a compute stage for the camera, so the shadow pass needs a second list culled for the light.
 5. Light and fog move out of each game's shader into something Rain gives, since every later shader (terrain, impostors, skinned meshes) wants the same light and the same shadow.
+
+#### What A1 and A2 built, and what they left open
+
+- `RenderTarget(width, height)`, `RenderTarget.color(...)` and `RenderTarget.depth(...)` (`Graphics-Target.z`) own a `Texture.color` and a `Texture.depth`. `RenderPipe(shader, target)` makes a pipe for what the target has, so a target of depth alone gives a pipe that writes depth alone. `step.begin(target, clearColor, clearDepth)` aims the passes that follow at the target, and `step.begin(pipe, ...)` back at the window, in one frame. `target.bindDepthTo(pass, slot, sampler)` and `bindColorTo` hand a texture to a shader. `Sampler(filter, Sampler.Edge.clamp)` reads the last pixel past the edge.
+- `Examples/Shadows`: a sun with an orthographic view of 40 units into a map of 2048 pixels, read with nine taps of the nearest pixel. The point is moved off its surface before the lookup: along the normal by three pixels of the map times the sine of the angle between normal and sun, and one pixel toward the sun. Godot and Bevy both move along the normal and along the light (`scene_forward_clustered.glsl`, `shadow_normal_bias` and `shadow_bias`; Bevy's defaults are 1.8 pixels and 0.02). With `1 - facing` in place of the sine, which is Godot's factor, the lit faces of the boxes had speckles under a nine-tap read.
+- Checked by eye on Windows: the example, a color and depth target drawn into and shown on a box (a probe, not kept), and that `GUI/Model`, `GUI/Menu`, `Physics` and Asteroids draw as before. Not run on Linux.
+
+Left open:
+
+- **A step without the window.** `RenderStep()` acquires the swapchain and fails without one, so a tool that only bakes (D1) cannot make a step yet. Reading a target back into memory, to write a file, is also for D1 (`SDL_DownloadFromGPUTexture` is not bound).
+- **One format each**: colors are RGBA of 8 bits, depth is 32 bits. No smaller levels, no multisampling, no second color target. The clear color is black.
+- **A pipe drawn with into a target it was not made for is not caught** by Rain: SDL or the driver of the GPU reports it.
+- **The shader compares the depth itself.** Ez's shaders have `GPU.Texture2D` only, so the map is read with the nearest pixel and nine taps. A sampler that compares (`sampler2DShadow`), which gives four blended comparisons for one tap, needs a type in `Ez.GPU` and the backend. To decide with A3, where the taps are paid for each cascade.
+- **A pipe has no settings**: the shadow pass leaves out the faces that look away from the sun, as every 3D pipe does, and has no depth bias of the rasterizer. Enough for boxes; thin or open meshes may want the front faces left out, or both drawn.
+- **The sun's view is fixed** in the example. Fitting it to what the camera sees is A3.
 
 ### B. Sound
 
