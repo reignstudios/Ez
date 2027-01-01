@@ -11,6 +11,7 @@ using Ez.Math
 # toward an animation, not quite strongly enough to hold it (`-drive 0`: not at all, it only falls).
 #
 # - Space drops it again. K gives its chest a knock.
+# - 1, 2 and 3 drive it toward an animation: its run, its crouch, and the one it was dropped as.
 # - W, A, S and D move the camera and the mouse turns it (`EditorCamera`). Escape ends it.
 # - It is colored by bone, since the model's own materials are not read yet.
 #
@@ -154,6 +155,18 @@ init main()
 	free ground
 }
 
+var chosen Int32 = -1                   # The animation a key chose to drive it toward, and none at first:
+var before Int32 = 0                    # it goes from `-clip` to `-other` and back. `before` is the one it had,
+var since Num = 0                       # and `since` for how long it has the new one.
+
+func choose(animation Int32)
+{
+	before = chosen
+	if before < 0 { before = clip }
+	chosen = animation
+	since = 0
+}
+
 func run()
 {
 	var quit = Input.KeyBind("Quit")
@@ -161,6 +174,12 @@ func run()
 	quit.map(Events.WindowEvent.quit)
 	var again = Input.KeyBind("Again")
 	again.map(Input.Key.spacebar)
+	var one = Input.KeyBind("Run")
+	one.map(Input.Key.num1)
+	var two = Input.KeyBind("Crouch")
+	two.map(Input.Key.num2)
+	var three = Input.KeyBind("Stand")
+	three.map(Input.Key.num3)
 	var knock = Input.KeyBind("Knock")
 	knock.map(Input.Key.k)
 	
@@ -184,8 +203,19 @@ func run()
 		previous = ticks
 		clock += dt
 		# What the animation wants now: from the first pose to the other and back, over six seconds.
-		wanted.set(skeleton, clip, clock)
-		wanted.blend(skeleton, other, clock, 0.5 - 0.5 * (clock * 1.0472).cos())
+		if one.justPressed() { choose(27) }
+		if two.justPressed() { choose(18) }
+		if three.justPressed() { choose(clip) }
+		if chosen < 0 {
+			wanted.set(skeleton, clip, clock)
+			wanted.blend(skeleton, other, clock, 0.5 - 0.5 * (clock * 1.0472).cos())
+		}
+		else {
+			# The animation a key chose, gone over to from the one before it in half a second.
+			since += dt
+			wanted.set(skeleton, before, clock)
+			wanted.blend(skeleton, chosen, clock, (since * 2).min(1))
+		}
 		doll.drive(skeleton, wanted, hertz, 1)
 		if pinned > 0 { doll.pin(skeleton, wanted, 2, Vec3(0, 1, 0), pinned, 0, dt) }
 		Physics.update(dt)
