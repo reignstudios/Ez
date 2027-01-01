@@ -4,7 +4,7 @@ using Ez.Math
 
 # Ground without end: hills and peaks from a height map, which the camera flies over.
 #
-# The ground is the rings of `Rain.Graphics` terrain ('Graphics-Terrain.z'): one mesh that stays round the
+# The ground is the rings of `Rain.Graphics` Terrain3D ('Graphics-Terrain3D.z'): one mesh that stays round the
 # camera, fine near it and coarser ring by ring, lifted by a height map in the vertex stage. Its color and
 # the way it faces come from maps of the whole ground, and the maps are read folded, so it never ends.
 #
@@ -32,10 +32,10 @@ module Ground Ez.GPU.Shader
 	var colors Ez.GPU.Texture2D     # Texture 0 and 1 of the fragment stage.
 	var normals Ez.GPU.Texture2D
 	
-	func vert(vertex TerrainVertex) Surface
+	func vert(vertex Terrain3DVertex) Surface
 	{
-		var ground = terrainPlace(vertex.place, Vec2(draw.camera.x, draw.camera.z))
-		var height = terrainHeight(heights, ground, draw.ground.x, draw.ground.z) * draw.ground.y
+		var ground = terrain3DPlace(vertex.place, Vec2(draw.camera.x, draw.camera.z))
+		var height = terrain3DHeight(heights, ground, draw.ground.x, draw.ground.z) * draw.ground.y
 		
 		var surface Surface
 		surface.world = Vec3(ground.x, height, ground.y)
@@ -47,8 +47,8 @@ module Ground Ez.GPU.Shader
 	func frag(surface Surface) Vec4
 	{
 		var ground = Vec2(surface.world.x, surface.world.z)
-		var at = terrainFold(ground, draw.ground.x, 2048.0)
-		var normal = terrainNormal(normals.sample(at), ground, draw.ground.x)
+		var at = terrain3DFold(ground, draw.ground.x, 2048.0)
+		var normal = terrain3DNormal(normals.sample(at), ground, draw.ground.x)
 		var base = colors.sample(at).xyz
 		
 		if draw.ground.w > 0.5 {
@@ -89,10 +89,10 @@ var showRings Bool = false
 
 init main()
 {
-	Rain.open("Terrain", 1280, 720, 0)
+	Rain.open("Terrain3D", 1280, 720, 0)
 	at = Vec3(0, 150, 0)
 	pipe = RenderPipe(Ground)
-	ground = terrainRings(Ground, cells, cellWidth, rings)
+	ground = terrain3DRings(Ground, cells, cellWidth, rings)
 	smooth = Sampler() !? { fault Problem("Could not make a sampler: `SDL.getError()`") }
 	nearest = Sampler(Sampler.Filter.nearest) !? { fault Problem("Could not make a sampler: `SDL.getError()`") }
 	checkNormalMap("Media/Peaks_Normal.png")

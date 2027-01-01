@@ -1,6 +1,6 @@
 using Ez.Math
 
-# Terrain: ground without end, over a height map (after Philip's wandering clipmap).
+# Terrain3D: ground without end, over a height map.
 #
 # The ground is one mesh of flat rings round the camera: a grid of small cells in the middle, and round it
 # ring after ring of cells twice as large each. The mesh never moves in the program. The vertex stage puts
@@ -12,30 +12,30 @@ using Ez.Math
 #
 # A vertex stage asks:
 #
-#	var ground = terrainPlace(vertex.place, camera)                  # Where the vertex stands, on the ground plane.
-#	var height = terrainHeight(heights, ground, span, pixels) * tall # How high the ground is there.
+#	var ground = terrain3DPlace(vertex.place, camera)                  # Where the vertex stands, on the ground plane.
+#	var height = terrain3DHeight(heights, ground, span, pixels) * tall # How high the ground is there.
 #
 # and a fragment stage:
 #
-#	var at = terrainFold(ground, span, pixels)                       # Where the maps are read for that place.
-#	var normal = terrainNormal(normals.sample(at), ground, span)     # The way the ground faces, in the world.
+#	var at = terrain3DFold(ground, span, pixels)                       # Where the maps are read for that place.
+#	var normal = terrain3DNormal(normals.sample(at), ground, span)     # The way the ground faces, in the world.
 
 # A vertex of the rings. `x` and `y` are where it stands from the middle of its ring, along x and z of the
 # world. `z` is how wide a cell of its ring is, and `w` which ring it is of, from 0.
-struct TerrainVertex { var me.place Vec4 }
+struct Terrain3DVertex { var me.place Vec4 }
 
-# The rings as a mesh for `shader`, whose vertex is a `TerrainVertex`. `cells` is how many cells a ring is
+# The rings as a mesh for `shader`, whose vertex is a `Terrain3DVertex`. `cells` is how many cells a ring is
 # across, a multiple of 4 (64), `cell` how wide the cells of the first ring are, and `rings` how many
 # rings there are: the ground reaches `cells / 2 * cell` times 2 for each ring after the first.
 # `cells + 1` squared times `rings` is at most 65536.
-func terrainRings(shader Ez.GPU.Shader, cells UInt32, cell Num, rings UInt32) out Mesh3D
+func terrain3DRings(shader Ez.GPU.Shader, cells UInt32, cell Num, rings UInt32) out Mesh3D
 {
 	var side = cells + 1
 	var half = cells / 2
 	var hole = cells / 4 - 1        # A ring is open in the middle this many cells each way from it: a cell less than
 	                                # the ring inside it covers, since the rings stand on grids of their own, up to a cell apart.
-	var vertexBlock = Block<TerrainVertex>(Count::(side * side * rings))
-	var vertices TerrainVertex[] = vertexBlock.items
+	var vertexBlock = Block<Terrain3DVertex>(Count::(side * side * rings))
+	var vertices Terrain3DVertex[] = vertexBlock.items
 	var indexBlock = Block<UInt16>(Count::(cells * cells * 6 * rings))
 	var indices UInt16[] = indexBlock.items
 	var indexCount UInt32 = 0
@@ -45,7 +45,7 @@ func terrainRings(shader Ez.GPU.Shader, cells UInt32, cell Num, rings UInt32) ou
 		var first = ring * side * side
 		for z = UInt32.countTo(side) {
 			for x = UInt32.countTo(side) {
-				var vertex TerrainVertex
+				var vertex Terrain3DVertex
 				vertex.place = Vec4((Num::x - Num::half) * width, (Num::z - Num::half) * width, width, Num::ring)
 				vertices[first + z * side + x] = vertex
 			}
@@ -80,7 +80,7 @@ func terrainRings(shader Ez.GPU.Shader, cells UInt32, cell Num, rings UInt32) ou
 # For a vertex stage: where a vertex of the rings stands on the ground plane, x and z of the world.
 # `camera` is where the camera is on that plane. A ring stands on the grid of the ring round it, so it
 # moves two of its cells at a time, and the ground under it does not swim.
-func terrainPlace(place Vec4, camera Vec2) Vec2
+func terrain3DPlace(place Vec4, camera Vec2) Vec2
 {
 	var grid = place.z * 2.0
 	var middle = Vec2((camera.x / grid).floor(), (camera.y / grid).floor()) * grid
@@ -88,7 +88,7 @@ func terrainPlace(place Vec4, camera Vec2) Vec2
 }
 
 # One number of a place, folded into the square the maps lie over: from 0 to 1 and back.
-func terrainFolded(at Num) Num
+func terrain3DFolded(at Num) Num
 {
 	var part = (at * 0.5 - (at * 0.5).floor()) * 2.0
 	if part > 1.0 { return 2.0 - part }
@@ -98,15 +98,15 @@ func terrainFolded(at Num) Num
 # For both stages: where the maps are read for a place on the ground plane. `span` is how wide the square
 # of the world is that the maps lie over, and `pixels` how wide the map is that is read, so that a read at
 # the edge does not take in the other side.
-func terrainFold(ground Vec2, span Num, pixels Num) Vec2
+func terrain3DFold(ground Vec2, span Num, pixels Num) Vec2
 {
 	var edge = 0.5 / pixels
-	return Vec2(terrainFolded(ground.x / span).clamp(edge, 1.0 - edge), terrainFolded(ground.y / span).clamp(edge, 1.0 - edge))
+	return Vec2(terrain3DFolded(ground.x / span).clamp(edge, 1.0 - edge), terrain3DFolded(ground.y / span).clamp(edge, 1.0 - edge))
 }
 
 # One pixel of a height map: the height from 0 to 1, with its coarse part in red and its fine part in
 # green, which is 65536 steps where one channel has 256.
-func terrainPixel(heights Ez.GPU.Texture2D, x Num, y Num, pixels Num) Num
+func terrain3DPixel(heights Ez.GPU.Texture2D, x Num, y Num, pixels Num) Num
 {
 	var last = pixels - 1.0
 	var at = Vec2((x.clamp(0.0, last) + 0.5) / pixels, (y.clamp(0.0, last) + 0.5) / pixels)
@@ -117,23 +117,23 @@ func terrainPixel(heights Ez.GPU.Texture2D, x Num, y Num, pixels Num) Num
 # For a vertex stage: how high the ground is at a place, from 0 to 1. `heights` is read through a sampler
 # that takes the nearest pixel (`Sampler(Sampler.Filter.nearest)`): the two parts of a height cannot be
 # blended apart, so the four pixels round the place are read and blended here.
-func terrainHeight(heights Ez.GPU.Texture2D, ground Vec2, span Num, pixels Num) Num
+func terrain3DHeight(heights Ez.GPU.Texture2D, ground Vec2, span Num, pixels Num) Num
 {
-	var x = terrainFolded(ground.x / span) * pixels - 0.5
-	var y = terrainFolded(ground.y / span) * pixels - 0.5
+	var x = terrain3DFolded(ground.x / span) * pixels - 0.5
+	var y = terrain3DFolded(ground.y / span) * pixels - 0.5
 	var left = x.floor()
 	var top = y.floor()
 	var across = x - left
 	var down = y - top
-	var upper = terrainPixel(heights, left, top, pixels) * (1.0 - across) + terrainPixel(heights, left + 1.0, top, pixels) * across
-	var lower = terrainPixel(heights, left, top + 1.0, pixels) * (1.0 - across) + terrainPixel(heights, left + 1.0, top + 1.0, pixels) * across
+	var upper = terrain3DPixel(heights, left, top, pixels) * (1.0 - across) + terrain3DPixel(heights, left + 1.0, top, pixels) * across
+	var lower = terrain3DPixel(heights, left, top + 1.0, pixels) * (1.0 - across) + terrain3DPixel(heights, left + 1.0, top + 1.0, pixels) * across
 	return upper * (1.0 - down) + lower * down
 }
 
 # For a fragment stage: the way the ground faces in the world, as long as 1, from what a normal map of the
-# whole ground holds at `terrainFold` of the place. The map is the OpenGL kind, seen from above with x of
+# whole ground holds at `terrain3DFold` of the place. The map is the OpenGL kind, seen from above with x of
 # the world to the right and z down the picture. Where the maps are folded back the ground leans the other way.
-func terrainNormal(read Vec4, ground Vec2, span Num) Vec3
+func terrain3DNormal(read Vec4, ground Vec2, span Num) Vec3
 {
 	var x = read.x * 2.0 - 1.0
 	var z = 1.0 - read.y * 2.0
