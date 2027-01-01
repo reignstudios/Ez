@@ -19,6 +19,7 @@ using Ez.Math
 #	-drive 8        Pulls its joints toward an animation, this strongly: from `-clip` to `-other` and back.
 #	-other 18       The animation it is driven toward and back from.
 #	-hold 1         Holds its hips in the air.
+#	-shapes 0       Works the shape of each bone out of its length, in place of those of the Godot scene.
 #	-lean 0.3       How hard its head is pushed aside as it is dropped.
 
 struct Vertex { var me.position Vec3  var me.normal Vec3  var me.uv Vec2  var me.bones Vec4  var me.weights Vec4 }
@@ -89,6 +90,8 @@ var clip Int32 = 45
 var high Num = 1.5
 var other Int32 = 18                    # The animation it is driven toward and back from, when it is driven,
 var hertz Num = 0                       # and how strongly: 0 for a doll that only falls.
+var shaped Bool = true                   # Whether the bones have the shapes of the FloppyFliers scene.
+var shapes RagdollShapes
 var held Bool = false                   # Whether its hips are held in the air.
 var lean Num = 0.3
 var clock Num = 0
@@ -105,6 +108,7 @@ init main()
 		if word == "-other" { other = Int32::number }
 		if word == "-drive" { hertz = number }
 		if word == "-hold" { held = number > 0.5 }
+		if word == "-shapes" { shaped = number > 0.5 }
 		if word == "-lean" { lean = number }
 		if word == "-model" { model = argument }
 		word = argument
@@ -121,9 +125,11 @@ init main()
 	smooth = Sampler() !? { fault Problem("Could not make a sampler: `SDL.getError()`") }
 	
 	Physics.open(Vec3(0, -10, 0))
+	shapes = RagdollShapes()
+	if shaped { playerShapes() }
 	ref ground = Body3D(boxBody(Vec3(0, -0.5, 0), Vec3(8, 0.5, 8), Kind.fixed))
 	pose.set(skeleton, clip, 0)
-	doll = Ragdoll(skeleton, pose, Vec3(0, high, 0))
+	doll = Ragdoll(skeleton, pose, Vec3(0, high, 0), shapes)
 	doll.knock(5, Vec3(lean * 4, 0, lean * 2))
 	if held { doll.hold(2, true) }
 	
@@ -151,7 +157,7 @@ func run()
 		if quit.justPressed() { return }
 		if again.justPressed() {
 			pose.set(skeleton, clip, 0)
-			doll = Ragdoll(skeleton, pose, Vec3(0, high, 0))
+			doll = Ragdoll(skeleton, pose, Vec3(0, high, 0), shapes)
 			doll.knock(5, Vec3(lean * 4, 0, lean * 2))
 		}
 		if knock.justPressed() { doll.knock(3, Vec3(3, 4, 1)) }
@@ -174,6 +180,29 @@ func run()
 		}
 		render()
 	}
+}
+
+# The bones of the player as its Godot scene has them (`Gameplay/Player/TestRagdoll.tscn` of FloppyFliers):
+# how thick, how long and how heavy. Its joints are free there, so they are here. Of a bone with several
+# shapes (the chest with its jetpack, a foot with its sole) only the first is taken.
+func playerShapes()
+{
+	shapes.add("Hips", 0.15, 0.3, 0.5)
+	shapes.add("Chest", 0.15, 0.5, 0.5)
+	shapes.add("Neck", 0.08, 0.16, 0.1)
+	shapes.add("Head", 0.15, 0.3, 0.25)
+	shapes.add("Arm_Upper_L", 0.06, 0.3, 0.2)
+	shapes.add("Arm_Upper_R", 0.06, 0.3, 0.2)
+	shapes.add("Arm_Lower_L", 0.05, 0.3, 0.2)
+	shapes.add("Arm_Lower_R", 0.05, 0.3, 0.2)
+	shapes.add("Hand_L", 0.0566, 0.2104, 0.1)
+	shapes.add("Hand_R", 0.0566, 0.2104, 0.1)
+	shapes.add("Leg_Upper_L", 0.08, 0.5, 0.4)
+	shapes.add("Leg_Upper_R", 0.08, 0.5, 0.4)
+	shapes.add("Leg_Lower_L", 0.07, 0.4105, 0.4)
+	shapes.add("Leg_Lower_R", 0.07, 0.4105, 0.4)
+	shapes.add("Foot_L", 0.0562, 0.3467, 0.2)
+	shapes.add("Foot_R", 0.0562, 0.3467, 0.2)
 }
 
 # Where the doll is: its hips and its head, and the lowest and highest of its bodies.

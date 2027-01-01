@@ -24,8 +24,16 @@ piece Ragdoll
 	var me.jointNodes List<Int32>   # For each joint: the node whose bone it holds to its parent.
 	var me.firsts List<Quat>        # For each node: how its bone was turned when the doll was made.
 	
-	# From a skeleton as a pose has it, with the model placed at `at` in the world.
+	# From a skeleton as a pose has it, with the model placed at `at` in the world. Every bone is as thick
+	# as its length says, and every joint bends and twists as far as every other.
 	init(skeleton Graphics.Skeleton, pose Graphics.SkinPose, at Vec3)
+	{
+		var none = RagdollShapes()
+		me(skeleton, pose, at, none)
+	}
+	
+	# The same, with the shapes that are given for bones by name; a bone that has none is worked out.
+	init(skeleton Graphics.Skeleton, pose Graphics.SkinPose, at Vec3, shapes RagdollShapes)
 	{
 		me.bodies = List<BodyHandle>()
 		me.has = List<Bool>()
@@ -61,12 +69,25 @@ piece Ragdoll
 					me.lengths[Count::index] = length
 				}
 				var radius = (length * 0.22).clamp(0.04, 0.12)
+				var density Num = 1
+				var given = shapes.find(skeleton.names[Count::index])
+				if given >= 0 {
+					# A given shape begins where the bone begins, whatever the length of the bone.
+					radius = shapes.radii[Count::given]
+					length = shapes.heights[Count::given].max(radius * 2)
+					me.lengths[Count::index] = length
+				}
 				var half = (length * 0.5 - radius).max(0.01)
+				if given >= 0 {
+					# As heavy as it is said to be: a capsule is a tube with half a ball at each end.
+					var volume = 3.14159 * radius * radius * (half * 2 + radius * 4 / 3)
+					density = shapes.masses[Count::given] / volume
+				}
 				
 				var turn = turnOf(node)
 				var along = Vec3(node.y.x, node.y.y, node.y.z)
 				var middle = node.w.xyz + at + along * (1.0 / along.length().max(0.0001)) * (length * 0.5)
-				var body = capsuleBody(middle, half, radius, Kind.moving)
+				var body = capsuleBody(middle, half, radius, Kind.moving, density)
 				B3.bodySetTransform(body.id(), B3.Vec3(middle.x, middle.y, middle.z), B3.Quat(B3.Vec3(turn.x, turn.y, turn.z), turn.w))
 				me.bodies[Count::index] = body
 				me.has[Count::index] = true
@@ -74,8 +95,14 @@ piece Ragdoll
 				
 				if parent >= 0 and me.has[Count::parent] {
 					var joint = ballJoint(me.bodies[Count::parent], body, node.w.xyz + at)
-					setJointCone(joint, 1.5)   # Under a quarter turn: past it the joint of Box3D no longer follows its target.
-					setJointTwist(joint, -1.0, 1.0)
+					if shapes.count() == 0 {
+						setJointCone(joint, 1.5)   # Under a quarter turn: past it the joint of Box3D no longer follows its target.
+						setJointTwist(joint, -1.0, 1.0)
+					}
+					else shapes.cone > 0 {
+						setJointCone(joint, shapes.cone.min(1.5))
+						setJointTwist(joint, -shapes.twist, shapes.twist)
+					}
 					me.joints.add(joint)
 					me.jointNodes.add(index)
 				}
@@ -177,6 +204,55 @@ piece Ragdoll
 	func me.knock(node Int32, speed Vec3)
 	{
 		if me.has[Count::node] { push(me.bodies[Count::node], speed * mass(me.bodies[Count::node]), me.at(node)) }
+	}
+}
+
+# The shapes of the bones of a ragdoll, by the name of the bone: how thick each is, how long from where the
+# bone begins, and how heavy.
+#
+#	var shapes Physics.RagdollShapes
+#	shapes.add("Leg_Upper_L", 0.08, 0.5, 0.4)
+#	shapes.add("Head", 0.15, 0.3, 0.25)               # As long as it is thick twice: a ball.
+#	var doll = Physics.Ragdoll(skeleton, pose, at, shapes)
+#
+# `cone` and `twist` are how far every joint bends and twists, in radians; 0 leaves the joints free, and
+# then only what drives the doll keeps its limbs where limbs go.
+piece RagdollShapes
+{
+	var me.names List<Text>
+	var me.radii List<Num>
+	var me.heights List<Num>
+	var me.masses List<Num>
+	var me.cone Num
+	var me.twist Num
+	
+	init()
+	{
+		me.names = List<Text>()
+		me.radii = List<Num>()
+		me.heights = List<Num>()
+		me.masses = List<Num>()
+		me.cone = 0
+		me.twist = 0
+	}
+	
+	func me.add(name Text, radius Num, height Num, mass Num)
+	{
+		me.names.add(Text(name))
+		me.radii.add(radius)
+		me.heights.add(height)
+		me.masses.add(mass)
+	}
+	
+	func me.count() Int32 { return Int32::me.names.count }
+	
+	# Which shape a bone has, or -1.
+	func me.find(name Text) Int32
+	{
+		for index = Int32.countTo(Int32::me.names.count) {
+			if me.names[Count::index] == name { return index }
+		}
+		return -1
 	}
 }
 
