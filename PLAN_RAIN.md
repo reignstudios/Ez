@@ -98,6 +98,15 @@ After A1. In this order:
 3. Clusters: a group of far rocks baked as one, from the clumps the field's noise makes.
 4. Impostor surfaces, once there is terrain to put them on.
 
+**The approach for 1 and 2, written 2027-01-01 before building** (after reading `ImposterSurfaces`, whose shader picks a cell of an atlas of views by the direction to the camera, laid out as an octahedron):
+
+- **What it buys today is little, and that is known.** The rock model is 257 vertices, so a rock drawn as two triangles saves almost nothing yet. It is built for what comes: Philip's artwork, which will be heavier, the clusters of step 3, where many rocks become one picture, and the impostor surfaces of step 4, which read an atlas the same way.
+- **The bake is done by the program when it loads a model, on the GPU, not by a tool into files.** Render targets make that a few dozen draws at the start, and it needs no reading back of a target, which Rain cannot do yet. Files beside the mesh, written by the build, can follow once a target can be read back; the atlas is the same.
+- **The atlas**: the model seen from 12 by 12 directions all round it, laid out as an octahedron folded flat, each with a camera without perspective that just holds the model, each into its cell of one `RenderTarget` through the viewport of the pass. Two atlases: the colors of the model with how much of the cell it covers in `w`, and its normals in the model's own space.
+- **The draw**: one square of two triangles for each rock, without a mesh, as the dust is drawn. The vertex stage turns the way to the camera into the rock's own space (a rock is turned), picks the nearest cell, and stands the square up as the camera of that cell stood, turned as the rock is. The fragment stage reads the two atlases there, throws away what the model did not cover, turns the normal back into the world, and asks Rain for the light, the shadow and the fog as every shader does.
+- **Where**: the rocks of the farthest level of detail, which the compute stage already sorts into a list of their own.
+- **Left for later**: blending the three nearest cells, so a rock does not snap from one view to the next as it turns (it is small on screen at that distance); depth in the atlas, for a picture that is right where two rocks meet; smaller levels of the atlas.
+
 ### E. Skinned meshes and active ragdolls
 
 1. Skinning in the vertex stage, from a buffer of bone matrices. PLAN_ALL.md section 12 decided bones are kept apart from a prefab's nodes; this is where how they are stored is settled.
