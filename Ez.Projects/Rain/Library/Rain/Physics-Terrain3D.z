@@ -1,0 +1,93 @@
+using Ez.Math
+
+# The ground of a `Graphics.Terrain3DHeights` for bodies to stand on, near a place that moves.
+#
+#	var ground = Physics.Terrain3DGround(heights, 2)     # Once, after `Physics.open`.
+#	ground.follow(player.x, player.z)                    # Each frame, or when the player has moved.
+#
+# The ground has no end, and a body of ground that had none would have no end either. But the ground is
+# its maps folded forth and back, so it is the same again every two spans. Box3D holds one stretch of
+# two spans each way as a height field: a grid of heights, 16 bits each, in which it finds the triangles
+# under a body by where the body is, not by a search. Four fixed bodies share that one field, and `follow`
+# keeps them on the four stretches round the place it is given. So there is ground for at least one span
+# every way from that place, and at most three. Further out there is none: a body there falls through,
+# and a thing that only has to know when it meets the ground asks `heightAt` of the heights instead.
+#
+# A stretch moves only when the place has gone a span past its middle, so the ground that moves is always
+# more than a span away.
+piece Terrain3DGround
+{
+	var me.field UIntPtr                # Box3D's height field, kept as a plain number as a `BodyHandle` is.
+	var me.bodies List<BodyHandle>      # Four. A stretch is of the body its place picks: even or odd, along x and z.
+	var me.tilesX List<Int32>           # Which stretch each body is on.
+	var me.tilesZ List<Int32>
+	var me.period Num                   # How wide a stretch is: two spans.
+	
+	# `cell` is how wide a cell of the grid of heights is. Two spans over `cell` is a whole number.
+	# A cell as wide as a pixel of the height map is as fine as the ground is drawn near the camera.
+	init(heights Graphics.Terrain3DHeights, cell Num)
+	{
+		if !isOpen { fault Problem("The ground needs the physics world: call Physics.open first.") }
+		
+		me.period = heights.span * 2.0
+		var count = Int32::(me.period / cell + 0.5) + 1
+		var block = Block<C.Float>(Count::(count * count))
+		for z = Int32.countTo(count) {
+			for x = Int32.countTo(count) {
+				block.items[z * count + x] = heights.heightAt(Num::x * cell, Num::z * cell)
+			}
+		}
+		
+		var define B3.HeightFieldDef
+		define.heights = block.items
+		define.materialIndices = nil
+		define.scale = B3.Vec3(cell, 1, cell)
+		define.countX = count
+		define.countZ = count
+		define.globalMinimumHeight = 0
+		define.globalMaximumHeight = heights.tall
+		define.clockwiseWinding = false
+		var field = B3.createHeightField(define)
+		me.field = UIntPtr::field
+		
+		me.bodies = List<BodyHandle>()
+		me.tilesX = List<Int32>()
+		me.tilesZ = List<Int32>()
+		var shape = shapeOf(1, Layers())
+		for index = Int32.countTo(4) {
+			var tileX = index % 2
+			var tileZ = index / 2
+			var id = emptyBody(Vec3(Num::tileX * me.period, 0, Num::tileZ * me.period), Kind.fixed)
+			B3.createHeightFieldShape(id, shape, field)
+			me.bodies.add(BodyHandle(id))
+			me.tilesX.add(tileX)
+			me.tilesZ.add(tileZ)
+		}
+	}
+	
+	# The bodies go with the world, when it is still open. The field is the program's own.
+	fini()
+	{
+		if isOpen {
+			for body = me.bodies.each() { B3.destroyBody(body.id()) }
+		}
+		B3.destroyHeightField(B3.HeightFieldData*::me.field)
+	}
+	
+	# Keeps the ground round x and z of the world.
+	func me.follow(x Num, z Num)
+	{
+		var firstX = Int32::(x / me.period - 0.5).floor()
+		var firstZ = Int32::(z / me.period - 0.5).floor()
+		for nth = Int32.countTo(4) {
+			var tileX = firstX + nth % 2
+			var tileZ = firstZ + nth / 2
+			var index = Count::(((tileX % 2) + 2) % 2 + (((tileZ % 2) + 2) % 2) * 2)
+			if me.tilesX[index] != tileX or me.tilesZ[index] != tileZ {
+				me.tilesX[index] = tileX
+				me.tilesZ[index] = tileZ
+				B3.bodySetTransform(me.bodies[index].id(), B3.Vec3(Num::tileX * me.period, 0, Num::tileZ * me.period), B3.Quat(0, 0, 0, 1))
+			}
+		}
+	}
+}

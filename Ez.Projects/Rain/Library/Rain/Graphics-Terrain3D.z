@@ -144,3 +144,74 @@ func terrain3DNormal(read Vec4, ground Vec2, span Num) Vec3
 	var normal = Vec3(x, read.z * 2.0 - 1.0, z)
 	return normal * (1.0 / normal.length().max(0.0001))
 }
+
+# The heights of a ground as the program holds them, for what the program itself asks of the ground: how
+# high it is under a thing (`heightAt`), and the ground that bodies stand on (`Physics.Terrain3DGround`).
+# They are read from the height map the vertex stage reads, folded and blended as there, so what is asked
+# here is what is drawn.
+#
+#	var heights = Terrain3DHeights("Media/Peaks_Height.png", span, tall)
+#	if rock.y < heights.heightAt(rock.x, rock.z) { ... }    # The rock has met the ground.
+piece Terrain3DHeights
+{
+	var me.heights List<C.Float>    # From 0 to 1, row after row down the picture.
+	var me.pixels UInt32            # How wide and how tall the map is.
+	var me.span Num                 # How wide the square of the world is that the map lies over,
+	var me.tall Num                 # and how tall the ground is at its highest.
+	
+	init(path Text, span Num, tall Num)
+	{
+		var surface = decode(path)
+		if !surface { fault Problem("Could not load the height map '`path`': `SDL.getError()`") }
+		if surface.w != surface.h {
+			destroy(surface)
+			fault Problem("The height map '`path`' is not square.")
+		}
+		
+		me.pixels = surface.w
+		me.span = span
+		me.tall = tall
+		me.heights = List<C.Float>()
+		
+		var read = UInt8[]::UIntPtr::surface.pixels
+		for y = UInt32.countTo(surface.h) {
+			for x = UInt32.countTo(surface.w) {
+				var at = y * surface.pitch + x * 4
+				me.heights.add((Num::read[at] * 256.0 + Num::read[at + 1]) / 65535.0)
+			}
+		}
+		destroy(surface)
+	}
+	
+	# One pixel, from 0 to 1. Past the edge it is the pixel at the edge.
+	func me.pixel(x Num, y Num) Num
+	{
+		var last = Num::me.pixels - 1.0
+		var column = UInt32::x.clamp(0.0, last)
+		var row = UInt32::y.clamp(0.0, last)
+		return me.heights[Count::(row * me.pixels + column)]
+	}
+	
+	# How high the ground is at x and z of the world.
+	func me.heightAt(x Num, z Num) Num
+	{
+		var width = Num::me.pixels
+		var u = terrain3DFolded(x / me.span) * width - 0.5
+		var v = terrain3DFolded(z / me.span) * width - 0.5
+		var left = u.floor()
+		var top = v.floor()
+		var across = u - left
+		var down = v - top
+		var upper = me.pixel(left, top) * (1.0 - across) + me.pixel(left + 1.0, top) * across
+		var lower = me.pixel(left, top + 1.0) * (1.0 - across) + me.pixel(left + 1.0, top + 1.0) * across
+		return (upper * (1.0 - down) + lower * down) * me.tall
+	}
+	
+	# The way the ground faces at x and z of the world, as long as 1, from the heights `reach` to each side.
+	func me.normalAt(x Num, z Num, reach Num) Vec3
+	{
+		var alongX = me.heightAt(x + reach, z) - me.heightAt(x - reach, z)
+		var alongZ = me.heightAt(x, z + reach) - me.heightAt(x, z - reach)
+		return Vec3(Vec3(-alongX, reach * 2.0, -alongZ).normal())
+	}
+}

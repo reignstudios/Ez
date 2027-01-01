@@ -1,5 +1,6 @@
 using Rain
 using Rain.Graphics
+using Rain.Physics
 using Ez.Math
 
 # Ground without end: hills and peaks from a height map, which the camera flies over.
@@ -8,7 +9,11 @@ using Ez.Math
 # camera, fine near it and coarser ring by ring, lifted by a height map in the vertex stage. Its color and
 # the way it faces come from maps of the whole ground, and the maps are read folded, so it never ends.
 #
-# - The camera flies by itself. Left and right turn it, up and down change how high it flies.
+# The program holds the heights too (`Terrain3DHeights`): the camera asks them how high the ground is under
+# it, and `Physics.Terrain3DGround` makes of them the ground that the boxes fall on, near the camera only.
+#
+# - The camera flies by itself, over the ground. Left and right turn it, up and down change how high it flies.
+# - Boxes drop ahead of the camera all the time. One that is left far behind is dropped again.
 # - G shows the cells of the rings, each ring in a color of its own.
 
 # --- Shader --- #
@@ -77,6 +82,10 @@ def fogDepth Num = 650
 func skyColor() Vec3 { return Vec3(0.62, 0.74, 0.86) }
 
 var pipe RenderPipe
+var boxPipe RenderPipe
+var boxMesh Mesh3D
+var heights Terrain3DHeights
+var solid Physics.Terrain3DGround
 var ground Mesh3D
 var smooth Sampler
 var nearest Sampler
@@ -84,13 +93,26 @@ ref camera Camera3D!
 
 var at Vec3                             # Where the camera is,
 var heading Num = 0.6                   # which way it flies, as an angle round y,
-def speed Num = 40                      # and how fast.
+def speed Num = 25                      # and how fast.
+var above Num = 30                      # How high over the ground it flies.
+
+def boxes Int32 = 150                   # How many boxes there are at most,
+def boxEvery Num = 0.1                  # how long it is from one to the next,
+def boxHalf Num = 1.2                   # and how far a box reaches from its middle.
+var boxesMade Int32 = 0
+var untilBox Num = 0
+var dropped Num = 0                     # Counts the drops, to spread them.
 var showRings Bool = false
 
 init main()
 {
 	Rain.open("Terrain3D", 1280, 720, 0)
 	at = Vec3(0, 150, 0)
+	boxPipe = RenderPipe(Shaders.VertColor)
+	boxMesh = Mesh3D(MeshPreset3D(MeshPreset3D.Kind.cube))
+	heights = Terrain3DHeights("Media/Peaks_Height.png", span, tall)
+	Physics.open(Vec3(0, -10, 0))
+	solid = Physics.Terrain3DGround(heights, 2)
 	pipe = RenderPipe(Ground)
 	ground = terrain3DRings(Ground, cells, cellWidth, rings)
 	smooth = Sampler() !? { fault Problem("Could not make a sampler: `SDL.getError()`") }
@@ -101,6 +123,8 @@ init main()
 	if !camera { return }
 	camera.setPlanes(1, 2500)
 	run()
+	all box Physics.Body3D { free box }
+	Physics.close()
 }
 
 func run()
@@ -135,15 +159,54 @@ func run()
 		
 		if left.isPressed() { heading -= dt * 0.8 }
 		if right.isPressed() { heading += dt * 0.8 }
-		if up.isPressed() { at.y += dt * 40 }
-		if down.isPressed() { at.y = (at.y - dt * 40).max(5) }
+		if up.isPressed() { above += dt * 40 }
+		if down.isPressed() { above = (above - dt * 40).max(4) }
 		
 		var way = Vec3(heading.cos(), 0, heading.sin())
 		at = at + way * (speed * dt)
+		
+		# The camera keeps its height over the ground, which it asks of the heights, and goes there softly.
+		var wanted = heights.heightAt(at.x, at.z) + above
+		at.y += (wanted - at.y) * (dt * 2).min(1)
+		at.y = at.y.max(heights.heightAt(at.x, at.z) + 3)
+		
+		solid.follow(at.x, at.z)
+		dropBoxes(dt, way)
+		Physics.update(dt)
 		if !camera { return }
-		camera.lookFrom(at, at + way * 100 - Vec3(0, 35, 0))
+		camera.lookFrom(at, at + way * 100 - Vec3(0, 45, 0))
 		
 		render()
+	}
+}
+
+# Where the next box is dropped: ahead of the camera, a little to a side, over the ground there.
+func dropPlace(way Vec3) Vec3
+{
+	dropped += 1
+	var side = Vec3(-way.z, 0, way.x)
+	var place = at + way * (45 + (dropped * 1.7).sin() * 15) + side * ((dropped * 2.3).sin() * 18)
+	place.y = heights.heightAt(place.x, place.z) + 12
+	return place
+}
+
+func dropBoxes(dt Num, way Vec3)
+{
+	# A box that is far behind, or that fell where there is no ground, is dropped again.
+	all box Physics.Body3D {
+		var from = box.place.position - at
+		if from.length() > 160 or box.place.position.y < -20 {
+			box.jumpTo(dropPlace(way), Basis3D())
+			box.setVelocity(Vec3(0, 0, 0))
+			box.setSpin(Vec3(0, 0, 0))
+		}
+	}
+	
+	untilBox -= dt
+	if untilBox <= 0 and boxesMade < boxes {
+		untilBox = boxEvery
+		boxesMade += 1
+		Physics.Body3D(Physics.boxBody(dropPlace(way), Vec3(boxHalf, boxHalf, boxHalf), Physics.Kind.moving))
 	}
 }
 
@@ -176,6 +239,18 @@ func render()
 	ground.bindTo(pass)
 	SDL.drawGPUIndexedPrimitives(pass.renderPass, ground.indexCount, 1, 0, 0, 0)
 	pass.end()
+	
+	# The boxes, in a pass of their own shader over the same colors and depth.
+	step.begin(pipe, false, false)
+	var boxPass = RenderPass(boxPipe, step)
+	boxMesh.bindTo(boxPass)
+	all box Physics.Body3D {
+		var model = Mat4(box.place.position, box.place.basis, Vec3(boxHalf, boxHalf, boxHalf))
+		var toScreen = camera.viewPort.viewProjectionMatrix.transform(model)
+		SDL.pushGPUVertexUniformData(step.commandBuffer, 0, toScreen, GPU.sizeof(Mat4))
+		SDL.drawGPUIndexedPrimitives(boxPass.renderPass, boxMesh.indexCount, 1, 0, 0, 0)
+	}
+	boxPass.end()
 	
 	step.submit()
 }

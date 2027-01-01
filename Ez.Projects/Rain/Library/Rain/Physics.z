@@ -237,9 +237,11 @@ entity Body3D Placeable3D
 	func me.setFast(fast Bool) { B3.bodySetBullet(me.body.handle.id(), fast) }
 	
 	# Puts the body somewhere at once. It is not seen on the way: both of its last two states go there.
+	# A body that was at rest is woken, since what it rested on is not there.
 	func me.jumpTo(position Vec3, basis Basis3D)
 	{
 		var rotation = Quat(basis)
+		B3.bodySetAwake(me.body.handle.id(), true)
 		B3.bodySetTransform(me.body.handle.id(), B3.Vec3(position.x, position.y, position.z), B3.Quat(rotation.x, rotation.y, rotation.z, rotation.w))
 		me.body.position = position
 		me.body.lastPosition = position
