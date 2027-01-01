@@ -143,6 +143,7 @@ func open(surfaces RenderTarget, shadowTarget RenderTarget, from Vec3, forward V
 func put(from Vec3, forward Vec3)
 {
 	pose.set(skeleton, running, 0)
+	doll.remove()
 	doll = Physics.Ragdoll(skeleton, pose, from + forward * ahead - Vec3(0, size, 0), shapes, size)
 	strength = 1
 }

@@ -119,6 +119,7 @@ init main()
 		if word == "-hold" { held = number > 0.5 }
 		if word == "-pin" { pinned = number }
 		if word == "-knock" { knockAt = number }
+		if word == "-again" { againEach = number  againAt = number }
 		if argument == "-report" { reports = true }
 		if word == "-hard" { knockBy = number }
 		if word == "-shapes" { shaped = number > 0.5 }
@@ -155,6 +156,9 @@ init main()
 	free ground
 }
 
+var againEach Num = 0                   # `-again 2`: drops it again every two seconds by itself, for a test.
+var againAt Num = 0
+var againNow Bool = false
 var chosen Int32 = -1                   # The animation a key chose to drive it toward, and none at first:
 var before Int32 = 0                    # it goes from `-clip` to `-other` and back. `before` is the one it had,
 var since Num = 0                       # and `since` for how long it has the new one.
@@ -187,8 +191,11 @@ func run()
 	for {
 		Events.update()
 		if quit.justPressed() { return }
-		if again.justPressed() {
+		if againEach > 0 and clock >= againAt { againAt = clock + againEach  againNow = true }
+		if again.justPressed() or againNow {
+			againNow = false
 			pose.set(skeleton, clip, 0)
+			doll.remove()
 			doll = Ragdoll(skeleton, pose, Vec3(0, high, 0), shapes)
 			doll.knock(5, Vec3(lean * 4, 0, lean * 2))
 		}
@@ -259,6 +266,7 @@ func playerShapes()
 # Where the doll is: its hips and its head, and the lowest and highest of its bodies.
 func report()
 {
+	Log.info("BODIES `Physics.bodyCount()`")
 	var lowest Num = 1000
 	var highest Num = -1000
 	for index = Int32.countTo(skeleton.nodeCount) {

@@ -204,4 +204,5 @@ Documentation intent to supply. These pages state no intent, or only part of one
 Other:
 
 - [ ] The website's keyword page coloured each keyword by kind (`{:.key}`). `KeywordIndex.md` is plain Markdown so that it also reads on GitHub, and the colours are gone.
+- [ ] A `piece` with a `fini` that a global holds is not finalized when another is assigned to the global (`doll = Ragdoll(...)` left the bodies of the one before in the world: found in `Rain/Examples/Ragdoll` on 2027-01-01, worked around with `Ragdoll.remove()`). The specification says it for a local ("when it is replaced by assignment") and nothing for a global: decide, write it down, and test it.
 - [ ] `%` between two `Num` builds C that does not compile (`invalid operands to binary %` for two floats): found in `Asteroids/Game/Dummy.z` on 2027-01-01, worked around with `floor`. Either refuse it in the compiler with a message, or write `fmod`.

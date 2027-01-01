@@ -23,6 +23,7 @@ using Ez.Math
 # the camera that is lowered by as much as the ground rises along it (`slopedWay`).
 #
 # Grass grows where the color of the ground is green, and not on rock, snow or water (`grassGrows`).
+# It has the color of the ground under it, lighter toward its tips (`grassColor`).
 #
 # Rocks fall from the sky. A falling rock is a place and a speed that the program moves itself, and it asks
 # the heights where the ground is (`Terrain3DHeights.heightAt`): no physics. One that comes down far from
@@ -33,7 +34,7 @@ using Ez.Math
 #   (`EditorCamera`). Escape ends it.
 # - `-fly`: the camera flies by itself, over the ground. Left and right turn it, up and down change how high it flies.
 # - 1 shows both, 2 the surface alone, 3 the blades alone. N colors by the way the surfaces face.
-# - X turns the contact shadows off and on, C shows them alone.
+# - X turns the contact shadows off and on, C shows them alone. Tab fills the screen, and again leaves it.
 #
 #	-near 14        Where the blades begin to give way to the surface,
 #	-far 30         and where there are none left.
@@ -81,6 +82,14 @@ func fadePart(world Vec3, draw Draw) Num
 func grassGrows(color Vec3) Bool
 {
 	return color.y - color.x.max(color.z) > 0.03
+}
+
+# The color of grass whose own color is `tint`, on ground of color `ground`: the ground's, as it is where
+# the tint is a half, which the foot of every blade is, and lighter and tinted toward the tip. So a blade
+# has the color of the ground where it stands on it, and the two look as one.
+func grassColor(tint Vec3, ground Vec3) Vec3
+{
+	return ground * tint * 2.0
 }
 
 # The way to the camera as the level tile is seen, from a pixel of ground that rises by `slope` along x
@@ -137,7 +146,7 @@ module Blades Ez.GPU.Shader
 		if !grassGrows(under) { surface.world = Vec3(root.x, height, root.y) }
 		surface.position = draw.transform.transform(Vec4(surface.world, 1.0))
 		surface.normal = vertex.normal
-		surface.color = vertex.color
+		surface.color = Vec4(grassColor(vertex.color.xyz, under), 1.0)
 		return surface
 	}
 	
@@ -323,7 +332,6 @@ module Ground Ez.GPU.Shader
 		var normal = terrain3DNormal(normals.sample(at), ground, draw.ground.x)
 		var base = colors.sample(at).xyz
 		var grows = grassGrows(colors.sampleLevel(at, 0.0).xyz)
-		if grows { base = base * 0.35 + Vec3(0.1, 0.22, 0.06) * 0.65 }     # The earth between the blades.
 		var bare = litSurface(base, normal, 0.95, 0.0)
 		
 		# Plain ground where no grass grows, where the blades themselves are drawn, and far out.
@@ -365,7 +373,7 @@ module Ground Ez.GPU.Shader
 		# and the way it faces.
 		var thinned = ((distance - draw.fade.z) / (draw.fade.w - draw.fade.z).max(0.001)).clamp(0.0, 1.0)
 		var facing = faces.lerp(normal, thinned)
-		return litSurface((color.xyz * covered).lerp(base, thinned), facing * (1.0 / facing.length().max(0.0001)), 0.9, 0.0)
+		return litSurface(grassColor(color.xyz * covered, base).lerp(base, thinned), facing * (1.0 / facing.length().max(0.0001)), 0.9, 0.0)
 	}
 }
 
@@ -652,6 +660,7 @@ func standCreature(way Vec3)
 	place.y = heights.heightAt(place.x, place.z) + 0.05
 	solid.follow(place.x, place.z)
 	pose.set(skeleton, standing, 0)
+	doll.remove()
 	doll = Physics.Ragdoll(skeleton, pose, place, shapes)
 	knockedOut = 0
 	stoodAnew += 1
@@ -733,13 +742,13 @@ func grassTile(shader Ez.GPU.Shader, count Int32) out Mesh3D
 		var seed = Num::blade * 7.31 + 1.7
 		var height = 0.18 + chance(seed + 3) * 0.3
 		var wide = 0.035 + chance(seed + 4) * 0.03
-		var tip = Vec4(0.45 + chance(seed + 6) * 0.2, 0.72, 0.22, 1)
+		var tip = Vec4(0.62 + chance(seed + 6) * 0.14, 0.72, 0.44, 1)
 		
 		# One blade in twenty is a tall stalk with a bright head.
 		if blade % 20 == 0 {
 			height = tileTall * (0.75 + chance(seed + 8) * 0.25)
 			wide = 0.06
-			tip = Vec4(0.95, 0.85 - chance(seed + 9) * 0.5, 0.25 + chance(seed + 10) * 0.6, 1)
+			tip = Vec4(1.0, 0.9 - chance(seed + 9) * 0.35, 0.45 + chance(seed + 10) * 0.5, 1)
 		}
 		
 		var foot = Vec3((chance(seed) * 2 - 1) * half, 0, (chance(seed + 1) * 2 - 1) * half)
@@ -751,7 +760,7 @@ func grassTile(shader Ez.GPU.Shader, count Int32) out Mesh3D
 		var vertex BladeVertex
 		vertex.normal = Vec3(-turn.sin() * 0.45, 1, turn.cos() * 0.45)
 		vertex.root = Vec2(foot.x, foot.z)
-		vertex.color = Vec4(0.13, 0.3, 0.07, 1)
+		vertex.color = Vec4(0.5, 0.5, 0.5, 1)       # Half is the color of the ground as it is (`grassColor`).
 		vertex.position = foot - side
 		vertices[first] = vertex
 		vertex.position = foot + side
@@ -882,6 +891,9 @@ func run()
 	var byContactAlone = Input.KeyBind("Contact alone")
 	byContactAlone.map(Input.Key.c)
 	var contactKept = contactReach
+	var byScreen = Input.KeyBind("Fullscreen")
+	byScreen.map(Input.Key.tab)
+	var filling = false
 	var byNormal = Input.KeyBind("Normals")
 	byNormal.map(Input.Key.n)
 	
@@ -899,6 +911,10 @@ func run()
 		if bladesAlone.justPressed() { shown = 2 }
 		if byContact.justPressed() { if contactReach > 0 { contactReach = 0 } else { contactReach = contactKept.max(0.1) } }
 		if byContactAlone.justPressed() { contactAlone = !contactAlone }
+		if byScreen.justPressed() {
+			filling = !filling
+			SDL.setWindowFullscreen(Rain.context.window, filling)
+		}
 		if byNormal.justPressed() { if colored == 2 { colored = 0 } else { colored = 2 } }
 		
 		var ticks = SDL.getTicks()

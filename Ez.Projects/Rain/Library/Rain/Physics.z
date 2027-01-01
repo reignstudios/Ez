@@ -24,6 +24,9 @@ def longestFrame Num = 0.066666668  # A frame that took longer is stepped as thi
 def mostWorkers UInt32 = 8          # Threads the world is stepped on, at most. It takes half of what the machine has.
 
 var world B3.WorldId
+
+# How many bodies the world holds now: for a check that none is left behind.
+func bodyCount() Int32 { return Int32::B3.worldGetCounters(world).bodyCount }
 var isOpen Bool = false
 var pending Num = 0                 # Time that has passed and is not stepped yet.
 var fraction Num = 0                # How far this frame is from the step before the last (0) to the last (1).

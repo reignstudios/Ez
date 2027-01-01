@@ -119,13 +119,21 @@ piece Ragdoll
 		}
 	}
 	
-	fini()
+	fini() { me.remove() }
+	
+	# Takes its bodies and joints out of the world. A ragdoll that is held by a global and gets another
+	# assigned is not finalized (TODO.md), so call this before: `doll.remove()  doll = Ragdoll(...)`.
+	# Otherwise the bodies of the one before stay where they lay, and are run into.
+	func me.remove()
 	{
 		if !isOpen { return }
 		for index = Int32.countTo(Int32::me.joints.count) { B3.destroyJoint(me.joints[Count::index].id(), false) }
 		for index = Int32.countTo(Int32::me.bodies.count) {
 			if me.has[Count::index] { B3.destroyBody(me.bodies[Count::index].id()) }
+			me.has[Count::index] = false
 		}
+		me.joints.clear()
+		me.jointNodes.clear()
 	}
 	
 	# Stands the pose where the bodies are, in the world: the mesh is then drawn with no place of its own.
