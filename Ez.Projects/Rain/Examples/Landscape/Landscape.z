@@ -12,6 +12,11 @@ using Ez.Math
 # color of the blade and a depth that much nearer. Between the two, the pixels of one give way to the
 # pixels of the other.
 #
+# All of it is drawn with no light into a target of surfaces, and `Lit` lights every pixel afterwards
+# ('Graphics-Surfaces.z'). The maps of the sun hold the hills, the rocks and the creature. The small
+# shadows, of a blade on the blade behind it, are contact shadows: they are looked for in the depth of
+# the picture, which holds the blades and the grass of the surface alike.
+#
 # Ground that slopes needs one thing more than ground that lies level. The blades stand straight up
 # whatever the ground does, so a slope is the level tile with every point lifted by the ground under it.
 # Seen the other way round: from a pixel of the slope the tile looks as the level tile does from a way to
@@ -25,7 +30,8 @@ using Ez.Math
 # lands, and bounces and rolls over the ground (`Physics.Terrain3DGround`) until the camera has left it behind.
 #
 # - The camera flies by itself, over the ground. Left and right turn it, up and down change how high it flies.
-# - 1 shows both, 2 the surface alone, 3 the blades alone. N colors by the way the grass faces.
+# - 1 shows both, 2 the surface alone, 3 the blades alone. N colors by the way the surfaces face.
+# - X turns the contact shadows off and on, C shows them alone.
 #
 #	-near 14        Where the blades begin to give way to the surface,
 #	-far 30         and where there are none left.
@@ -39,6 +45,8 @@ using Ez.Math
 #	-sunhigh 0.55   and how high: low for long shadows.
 #	-creature 0     Without the creature.
 #	-ahead 30       How far ahead of the camera the creature is stood: near with `-speed 0` to watch it.
+#	-contact 0.5    How far a contact shadow is looked for, 0 for none,
+#	-thick 0.6      and how thick a thing is taken to be. `-showcontact` shows them alone.
 #	-hit 3          Throws a rock at the creature by itself after this many seconds (the H key throws one).
 
 # --- Shaders --- #
@@ -112,11 +120,8 @@ module Blades Ez.GPU.Shader
 	struct Surface { var me.position Vec4  var me.world Vec3  var me.normal Vec3  var me.color Vec4 }
 	
 	var draw Draw
-	var light SceneLight            # Uniform 1 of the fragment stage,
-	var sun SunShadowUniforms       # and uniform 2: `shadows.pushTo(step, 2)`.
 	var heights Ez.GPU.Texture2D    # Texture 0 of the vertex stage, read as its nearest pixel,
 	var colors Ez.GPU.Texture2D     # and texture 1.
-	var shadowMap Ez.GPU.Texture2D  # Texture 0 of the fragment stage.
 	
 	func vert(vertex BladeVertex) Surface
 	{
@@ -134,15 +139,11 @@ module Blades Ez.GPU.Shader
 		return surface
 	}
 	
-	func frag(surface Surface) Vec4
+	func frag(surface Surface) SurfaceWritten
 	{
 		if fadePart(surface.world, draw) > surfaceSpeck() { Ez.GPU.discard() }
 		var normal = surface.normal * (1.0 / surface.normal.length().max(0.0001))
-		if draw.camera.w > 1.5 { return Vec4(normal * 0.5 + 0.5, 1.0) }
-		# The shadow of the hills is asked for at the foot of the blade, with the way up as the way it faces:
-		# a blade is too thin to stand in its own shadow.
-		var reaching = sunReaching(sun, shadowMap, surface.world, Vec3(0.0, 1.0, 0.0))
-		return Vec4(fogged(light, sunLit(light, surface.color.xyz, normal, reaching), surface.world), 1.0)
+		return litSurface(surface.color.xyz, normal, 0.9, 0.0)
 	}
 }
 
@@ -175,15 +176,12 @@ struct RockDraw
 	var me.color Vec4           # `w`: 1 for a burst, which glows by itself.
 }
 
-# A rock, in the light and the shadows of the hills.
+# A rock, into the surfaces.
 module Rocks Ez.GPU.Shader
 {
 	struct Surface { var me.position Vec4  var me.world Vec3  var me.normal Vec3  var me.color Vec4 }
 	
 	var rock RockDraw
-	var light SceneLight            # Uniform 0 of the fragment stage,
-	var sun SunShadowUniforms       # and uniform 1.
-	var shadowMap Ez.GPU.Texture2D  # Texture 0 of the fragment stage.
 	
 	func vert(vertex RockVertex) Surface
 	{
@@ -196,12 +194,11 @@ module Rocks Ez.GPU.Shader
 		return surface
 	}
 	
-	func frag(surface Surface) Vec4
+	func frag(surface Surface) SurfaceWritten
 	{
-		if surface.color.w > 0.5 { return Vec4(fogged(light, surface.color.xyz, surface.world), 1.0) }
+		if surface.color.w > 0.5 { return glowingSurface(surface.color.xyz, 0.0) }
 		var normal = surface.normal * (1.0 / surface.normal.length().max(0.0001))
-		var reaching = sunReaching(sun, shadowMap, surface.world, normal)
-		return Vec4(fogged(light, sunLit(light, surface.color.xyz, normal, reaching), surface.world), 1.0)
+		return litSurface(surface.color.xyz, normal, 0.9, 0.0)
 	}
 }
 
@@ -226,7 +223,7 @@ module RockDepth Ez.GPU.Shader
 struct SkinVertex { var me.position Vec3  var me.normal Vec3  var me.uv Vec2  var me.bones Vec4  var me.weights Vec4 }
 struct SkinDraw { var me.transform Mat4 }
 
-# The creature, in the light and the shadows of the hills. Its bones stand in the world already (they are
+# The creature, into the surfaces. Its bones stand in the world already (they are
 # where the bodies of its ragdoll are), so it has no place of its own. It is colored by bone: the materials
 # of a model file are not read yet.
 module Creature Ez.GPU.Shader
@@ -235,9 +232,6 @@ module Creature Ez.GPU.Shader
 	
 	var draw SkinDraw
 	var bones Ez.GPU.Buffer<SkinBone>   # Buffer 0 of the vertex stage: `pose.bindTo(pass, 0)`.
-	var light SceneLight                # Uniform 0 of the fragment stage,
-	var sun SunShadowUniforms           # and uniform 1.
-	var shadowMap Ez.GPU.Texture2D      # Texture 0 of the fragment stage.
 	
 	func vert(vertex SkinVertex) Surface
 	{
@@ -264,11 +258,10 @@ module Creature Ez.GPU.Shader
 		return surface
 	}
 	
-	func frag(surface Surface) Vec4
+	func frag(surface Surface) SurfaceWritten
 	{
 		var normal = surface.normal * (1.0 / surface.normal.length().max(0.0001))
-		var reaching = sunReaching(sun, shadowMap, surface.world, normal)
-		return Vec4(fogged(light, sunLit(light, surface.tint, normal, reaching), surface.world), 1.0)
+		return litSurface(surface.tint, normal, 0.8, 0.0)
 	}
 }
 
@@ -298,14 +291,11 @@ module Ground Ez.GPU.Shader
 	struct Surface { var me.position Vec4  var me.world Vec3  var me.slope Vec2 }
 	
 	var draw Draw
-	var light SceneLight            # Uniform 1 of the fragment stage,
-	var sun SunShadowUniforms       # and uniform 2: `shadows.pushTo(step, 2)`.
 	var heights Ez.GPU.Texture2D    # Texture 0 of the vertex stage, read as its nearest pixel.
 	var colors Ez.GPU.Texture2D     # Textures 0 and 1 of the fragment stage: the maps of the whole ground,
 	var normals Ez.GPU.Texture2D
 	var grassColors Ez.GPU.Texture2D    # and 2 and 3: the atlas of the grass.
 	var grassShapes Ez.GPU.Texture2D
-	var shadowMap Ez.GPU.Texture2D      # And 4: the maps of the shadows.
 	
 	func vert(vertex Terrain3DVertex) Surface
 	{
@@ -324,7 +314,7 @@ module Ground Ez.GPU.Shader
 		return surface
 	}
 	
-	func frag(surface Surface) Vec4
+	func frag(surface Surface) SurfaceWritten
 	{
 		var ground = Vec2(surface.world.x, surface.world.z)
 		var at = terrain3DFold(ground, draw.ground.x, 2048.0)
@@ -332,14 +322,13 @@ module Ground Ez.GPU.Shader
 		var base = colors.sample(at).xyz
 		var grows = grassGrows(colors.sampleLevel(at, 0.0).xyz)
 		if grows { base = base * 0.35 + Vec3(0.1, 0.22, 0.06) * 0.65 }     # The earth between the blades.
-		var reaching = sunReaching(sun, shadowMap, surface.world, normal)
-		var bare = fogged(light, sunLit(light, base, normal, reaching), surface.world)
+		var bare = litSurface(base, normal, 0.95, 0.0)
 		
 		# Plain ground where no grass grows, where the blades themselves are drawn, and far out.
 		var toCamera = draw.camera.xyz - surface.world
 		var distance = toCamera.length().max(0.0001)
 		var fade = fadePart(surface.world, draw)
-		if !grows or fade <= surfaceSpeck() - 0.004 or distance > draw.fade.w { return Vec4(bare, 1.0) }
+		if !grows or fade <= surfaceSpeck() - 0.004 or distance > draw.fade.w { return bare }
 		
 		var views = draw.far.x
 		var way = toCamera * (1.0 / distance)
@@ -357,7 +346,7 @@ module Ground Ez.GPU.Shader
 		
 		# `w` of the colors is how much of the pixel a blade covers: under half, the ground is seen between the blades.
 		var color = grassColors.sampleLevel(atA, 0.0) * counts.x + grassColors.sampleLevel(atB, 0.0) * counts.y + grassColors.sampleLevel(atC, 0.0) * counts.z
-		if color.w < 0.5 { return Vec4(bare, 1.0) }
+		if color.w < 0.5 { return bare }
 		var shape = grassShapes.sampleLevel(atA, 0.0) * counts.x + grassShapes.sampleLevel(atB, 0.0) * counts.y + grassShapes.sampleLevel(atC, 0.0) * counts.z
 		var covered = 1.0 / color.w
 		
@@ -369,12 +358,53 @@ module Ground Ez.GPU.Shader
 		
 		var faces = shape.xyz * covered * 2.0 - 1.0
 		faces = faces * (1.0 / faces.length().max(0.0001))
-		if draw.camera.w > 1.5 { return Vec4(faces * 0.5 + 0.5, 1.0) }
-		var grass = fogged(light, sunLit(light, color.xyz * covered, faces, reaching), surface.world)
 		
-		# Far out the blades are smaller than a pixel, and the grass goes over into the ground.
+		# Far out the blades are smaller than a pixel, and the grass goes over into the ground: its color,
+		# and the way it faces.
 		var thinned = ((distance - draw.fade.z) / (draw.fade.w - draw.fade.z).max(0.001)).clamp(0.0, 1.0)
-		return Vec4(grass * (1.0 - thinned) + bare * thinned, 1.0)
+		var facing = faces.lerp(normal, thinned)
+		return litSurface((color.xyz * covered).lerp(base, thinned), facing * (1.0 / facing.length().max(0.0001)), 0.9, 0.0)
+	}
+}
+
+# Lights every pixel of the window from the surfaces: the sun, its maps, the contact shadows, and the fog.
+module Lit Ez.GPU.Shader
+{
+	struct Seen { var me.position Vec4 }
+	
+	var light SceneLight            # Uniform 0 of the fragment stage,
+	var sun SunShadowUniforms       # uniform 1,
+	var view SurfaceView            # and uniform 2. `contact.w`: 1 shows the contact shadows alone, 2 the ways the surfaces face.
+	var colors Ez.GPU.Texture2D     # Textures 0 to 3: the surfaces.
+	var shapes Ez.GPU.Texture2D
+	var glows Ez.GPU.Texture2D
+	var depths Ez.GPU.Texture2D
+	var shadowMap Ez.GPU.Texture2D  # Texture 4: the maps of the sun.
+	
+	func vert(index Ez.GPU.VertexIndex) Seen
+	{
+		var seen Seen
+		seen.position = screenTriangle(index.vertex)
+		return seen
+	}
+	
+	func frag(seen Seen) Vec4
+	{
+		var at = surfaceAt(view)
+		var depth = depths.sampleLevel(at, 0.0).x
+		if depth >= 1.0 { return Vec4(light.fog.xyz, 1.0) }        # Nothing is there: the sky.
+		
+		var world = surfacePlace(view, at, depth)
+		var normal = unpackNormal(shapes.sampleLevel(at, 0.0).xy)
+		var base = colors.sampleLevel(at, 0.0).xyz
+		var glow = glows.sampleLevel(at, 0.0).xyz
+		if view.contact.w > 1.5 { return Vec4(normal * 0.5 + 0.5, 1.0) }
+		
+		var touching = contactReaching(view, depths, light.toSun.xyz, world, normal, surfaceSpeck())
+		if view.contact.w > 0.5 { return Vec4(touching, touching, touching, 1.0) }
+		
+		var reaching = sunReaching(sun, shadowMap, world, normal) * touching
+		return Vec4(fogged(light, sunLit(light, base, normal, reaching) + glow, world), 1.0)
 	}
 }
 
@@ -407,6 +437,11 @@ var shown Int32 = 0                     # 0 both, 1 the surface alone, 2 the bla
 var colored Num = 0
 
 var groundPipe RenderPipe
+var surfaces RenderTarget                # What is drawn with no light, for `Lit` to light.
+var litPipe RenderPipe
+var contactReach Num = 0.5              # How far a contact shadow is looked for, 0 for none (`-contact`, the X key),
+var contactThick Num = 0.6              # and how thick a thing is taken to be (`-thick`).
+var contactAlone Bool = false           # `-showcontact`, the C key: the contact shadows alone.
 var bladePipe RenderPipe
 var bakePipe RenderPipe
 var shadowPipe RenderPipe
@@ -754,6 +789,9 @@ init main()
 		if word == "-sun" { sunTurn = number }
 		if word == "-sunhigh" { sunHigh = number }
 		if word == "-color" { colored = number }
+		if word == "-contact" { contactReach = number }
+		if word == "-thick" { contactThick = number }
+		if argument == "-showcontact" { contactAlone = true }
 		if word == "-creature" { creatures = number > 0.5 }
 		if word == "-hit" { hitAt = number }
 		if word == "-ahead" { creatureAhead = number }
@@ -764,8 +802,11 @@ init main()
 	Rain.open("Landscape", 1280, 720, 0)
 	at = Vec3(0, 150, 0)
 	surface = ImpostorSurface(views, cell, Vec2(tileWide, tileWide), tileTall, lowest)
-	groundPipe = RenderPipe(Ground)
-	bladePipe = RenderPipe(Blades)
+	var size = Rain.context.getViewSize()
+	surfaces = RenderTarget.surfaces(UInt32::size.width, UInt32::size.height)
+	litPipe = RenderPipe.flat(Lit)
+	groundPipe = RenderPipe(Ground, surfaces)
+	bladePipe = RenderPipe(Blades, surfaces)
 	bakePipe = RenderPipe(GrassBake, surface.colors)
 	shadows = SunShadows(2048, 4, 25, 600)
 	shadows.above = 250
@@ -779,7 +820,7 @@ init main()
 	
 	Physics.open(Vec3(0, -10, 0))
 	solid = Physics.Terrain3DGround(heights, 2)
-	rockPipe = RenderPipe(Rocks)
+	rockPipe = RenderPipe(Rocks, surfaces)
 	rockDepthPipe = RenderPipe(RockDepth, shadows.target)
 	rockMesh = Mesh3D("../../../Asteroids/Media/Models/Astroid_001.gltf", Rocks)
 	for index = Int32.countTo(rockCount) { rocks.add(rockStart()) }
@@ -790,7 +831,7 @@ init main()
 	}
 	
 	if creatures {
-		creaturePipe = RenderPipe(Creature)
+		creaturePipe = RenderPipe(Creature, surfaces)
 		creatureDepthPipe = RenderPipe(CreatureDepth, shadows.target)
 		for index = UInt32.countTo(meshCount(creatureModel)) { creatureMeshes.add(Mesh3D(creatureModel, Creature, index)) }
 		skeleton = Skeleton(creatureModel)
@@ -831,6 +872,11 @@ func run()
 	farAlone.map(Input.Key.num2)
 	var bladesAlone = Input.KeyBind("Blades")
 	bladesAlone.map(Input.Key.num3)
+	var byContact = Input.KeyBind("Contact")
+	byContact.map(Input.Key.x)
+	var byContactAlone = Input.KeyBind("Contact alone")
+	byContactAlone.map(Input.Key.c)
+	var contactKept = contactReach
 	var byNormal = Input.KeyBind("Normals")
 	byNormal.map(Input.Key.n)
 	
@@ -846,6 +892,8 @@ func run()
 		if both.justPressed() { shown = 0 }
 		if farAlone.justPressed() { shown = 1 }
 		if bladesAlone.justPressed() { shown = 2 }
+		if byContact.justPressed() { if contactReach > 0 { contactReach = 0 } else { contactReach = contactKept.max(0.1) } }
+		if byContactAlone.justPressed() { contactAlone = !contactAlone }
 		if byNormal.justPressed() { if colored == 2 { colored = 0 } else { colored = 2 } }
 		
 		var ticks = SDL.getTicks()
@@ -921,6 +969,8 @@ func render()
 	if creatures { pose.upload(step) }
 	
 	var toScreen = camera.viewPort.viewProjectionMatrix
+	var viewMatrix = camera.viewPort.viewMatrix
+	var projection = camera.viewPort.projectionMatrix
 	var draw Draw
 	draw.transform = toScreen
 	draw.camera = Vec4(at, colored)
@@ -939,7 +989,7 @@ func render()
 	
 	# The ground from the side of the sun, into each map of the shadows. The hills throw the shadows: a
 	# blade of grass is too small for a map that covers hills.
-	shadows.fit(camera.viewPort.viewMatrix, camera.viewPort.projectionMatrix, toSun)
+	shadows.fit(viewMatrix, projection, toSun)
 	for index = Int32.countTo(shadows.count) {
 		var map = shadows.begin(step, shadowPipe, index)
 		draw.transform = shadows.clip(index)
@@ -961,30 +1011,24 @@ func render()
 	}
 	draw.transform = toScreen
 	
-	# The ground, with the grass on it where the blades are not drawn.
-	step.begin(groundPipe, true, true)
-	step.clearTo(skyColor())
+	# Everything into the surfaces, with no light. First the ground, with the grass on it where the blades are not drawn.
+	surfaces.fit(step.width, step.height)
+	step.begin(surfaces, true, true)
 	var pass = RenderPass(groundPipe, step)
 	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, draw, GPU.sizeof(Draw))
 	SDL.pushGPUFragmentUniformData(step.commandBuffer, 0, draw, GPU.sizeof(Draw))
-	light.pushTo(step, 1)
-	shadows.pushTo(step, 2)
 	nearest.bindToVertex(pass, 0, Textures.get("../Terrain3D/Media/Peaks_Height.png"))
 	smooth.bindTo(pass, 0, Textures.get("../Terrain3D/Media/Peaks_Color.jpg"))
 	smooth.bindTo(pass, 1, Textures.get("../Terrain3D/Media/Peaks_Normal.png"))
 	surface.bindTo(pass, 2)
-	shadows.bindTo(pass, 4)
 	ground.bindTo(pass)
 	SDL.drawGPUIndexedPrimitives(pass.renderPass, ground.indexCount, 1, 0, 0, 0)
 	pass.end()
 	
 	# The blades near the camera, each tile where the surface has it, over the same colors and depth.
 	if shown != 1 {
-		step.begin(groundPipe, false, false)
+		step.begin(surfaces, false, false)
 		var bladePass = RenderPass(bladePipe, step)
-		light.pushTo(step, 1)
-		shadows.pushTo(step, 2)
-		shadows.bindTo(bladePass, 0)
 		nearest.bindToVertex(bladePass, 0, Textures.get("../Terrain3D/Media/Peaks_Height.png"))
 		smooth.bindToVertex(bladePass, 1, Textures.get("../Terrain3D/Media/Peaks_Color.jpg"))
 		tileMesh.bindTo(bladePass)
@@ -1011,24 +1055,36 @@ func render()
 	}
 	
 	# The rocks, over the same colors and depth.
-	step.begin(groundPipe, false, false)
+	step.begin(surfaces, false, false)
 	var rockPass = RenderPass(rockPipe, step)
-	light.pushTo(step, 0)
-	shadows.pushTo(step, 1)
-	shadows.bindTo(rockPass, 0)
 	drawRocks(step, rockPass, toScreen, true)
 	rockPass.end()
 	
 	# The creature, the same way.
 	if creatures {
-		step.begin(groundPipe, false, false)
+		step.begin(surfaces, false, false)
 		var creaturePass = RenderPass(creaturePipe, step)
-		light.pushTo(step, 0)
-		shadows.pushTo(step, 1)
-		shadows.bindTo(creaturePass, 0)
 		drawCreature(step, creaturePass, toScreen)
 		creaturePass.end()
 	}
+	
+	# Then one triangle over the window, which lights each pixel from the surfaces.
+	step.begin(litPipe, true, false)
+	var lighting = RenderPass(litPipe, step, false)
+	light.pushTo(step, 0)
+	shadows.pushTo(step, 1)
+	var view = SurfaceView(viewMatrix, projection, at, Num::surfaces.width, Num::surfaces.height)
+	view.setContact(contactReach, 12, contactThick)
+	if contactAlone { view.contact.w = 1 }
+	if colored > 1.5 { view.contact.w = 2 }
+	view.pushTo(step, 2)
+	surfaces.bindColorTo(lighting, 0, nearest)
+	surfaces.bindShapeTo(lighting, 1, nearest)
+	surfaces.bindGlowTo(lighting, 2, nearest)
+	surfaces.bindDepthTo(lighting, 3, nearest)
+	shadows.bindTo(lighting, 4)
+	SDL.drawGPUPrimitives(lighting.renderPass, 3, 1, 0, 0)
+	lighting.end()
 	
 	step.submit()
 }

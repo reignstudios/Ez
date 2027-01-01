@@ -263,6 +263,8 @@ Next: what the speed is for (H, and smoothing over time, which the contact shado
 
 8. **Dark patches on near rocks, fixed 2027-01-01** (Philip saw them and took them for contact shadows). They were the shadow maps: a rock with relief is seen under its triangles, the place worked out from the depth lies inside the rock, and the maps, which hold the triangles, had it in the rock's own shadow. The speed texture is four numbers now and holds the lift in `z`: how far toward the camera the triangle is. `Shaders.Lit` asks the maps there (`surfaceLifted`) and the contact shadows at the place that is seen. `Game -showcontact` shows the contact shadows alone, `-reach` and `-thick` set them. Far rocks have hardly any contact shadow, which is as it must be: they have no relief, and a rock that bulges outward does not shade itself. Relief further out would give them some.
 
+**`Landscape` is deferred, 2027-01-01.** The ground with its grass surface, the blades, the rocks and the creature are drawn into a target of surfaces, and `Lit` of the example lights them: the sun, its maps, contact shadows and the fog. The grass of the surface writes its own depth, so blades and surface throw contact shadows alike: one blade on the next, the creature on the grass. `-contact 0.5` and `-thick 0.6` set them (X turns them off, C and `-showcontact` show them alone); the walk begins at a speck that differs by pixel, which shows as grain until the picture is smoothed over time. Without them the picture is the one from before. Checked by stills; not seen in motion, and no times taken.
+
 ### O. Shadows: what to look into later
 
 Asked by Philip on 2027-01-01, **not now**: the cascades are to work well first. Three ways he wants weighed:
