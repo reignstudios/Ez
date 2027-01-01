@@ -101,6 +101,7 @@ var held Bool = false                   # Whether its hips are held in the air.
 var lean Num = 0.3
 var clock Num = 0
 var untilReport Num = 0.5
+var reports Bool = false        # `-report`: says each second in the log where the doll is and how far off its pose.
 
 init main()
 {
@@ -115,6 +116,7 @@ init main()
 		if word == "-hold" { held = number > 0.5 }
 		if word == "-pin" { pinned = number }
 		if word == "-knock" { knockAt = number }
+		if argument == "-report" { reports = true }
 		if word == "-hard" { knockBy = number }
 		if word == "-shapes" { shaped = number > 0.5 }
 		if word == "-lean" { lean = number }
@@ -187,7 +189,7 @@ func run()
 		doll.move(skeleton, pose)
 		
 		untilReport -= dt
-		if untilReport <= 0 {
+		if untilReport <= 0 and reports {
 			untilReport = 1
 			report()
 		}

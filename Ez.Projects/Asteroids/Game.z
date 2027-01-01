@@ -116,6 +116,7 @@ init main()
 		if argument == "-above1" { shadows.above = 1 }      # The maps begin right above what is seen: a test of what is pressed onto their beginning.
 		if argument == "-unsun" { faceSun = -1 }
 		if argument == "-nodummy" { withDummy = false }
+		if argument == "-dummylog" { Dummy.report() }
 		if argument == "-nocontact" { contactShown = false }
 		if argument == "-shoot" { shootDummy = true }
 	}
@@ -164,7 +165,7 @@ func flightLoop()
 	Rocks.scatter(flight.camera)
 	if lookAtRock { Rocks.showOne(flight.position + Vec3(0, lookAbove, 0), lookRadius) }
 	Crates.stack(flight.position + flight.basis.z * 60.0)
-	if withDummy { Dummy.open(surfaces, shadows.target, flight.position + Vec3(16, 0, 0), flight.basis.z) }
+	if withDummy { Dummy.open(surfaces, shadows.target, flight.position + Vec3(30, 0, 0), flight.basis.z) }
 	ref hull = Player.Hull(flight.position)
 	var gemsShown UInt32 = 0            # The count in the title of the window.
 	
@@ -386,7 +387,6 @@ func flightLoop()
 		shadows.fit(view, projection, light.toSun.xyz)
 		shadowBatch.begin()
 		Rocks.submitShadows(shadowBatch, flight.camera, light.toSun.xyz, shadowReach)
-		if turning and SDL.getTicks() % 1000 < 20 { Log.info("SHADOWS `shadowBatch.count` places of `rockBatch.count` rocks") }
 		shadowBatch.upload(step)
 		for index = Int32.countTo(shadows.count)
 		{
@@ -753,7 +753,7 @@ func updateHits(
 					Physics.push(met.body, velocity * (strength / velocity.dot().sqrt().max(0.001)), met.point)
 					
 					if met.body == player { playerHits[] += 1 }
-					if Dummy.owns(met.body) { Dummy.shot() }
+					if Dummy.owns(met.body) { Dummy.shot(met.body, velocity * (1.0 / velocity.dot().sqrt().max(0.001)), met.point) }
 					
 					# A pirate takes its shots too, and bursts.
 					ref pirate = Pirates.find(met.body)

@@ -734,11 +734,14 @@ func grassTile(shader Ez.GPU.Shader, count Int32) out Mesh3D
 
 # --- The program --- #
 
+var reports Bool = false        # `-report`: says each second in the log how the creature stands.
+
 init main()
 {
 	var arguments = Ez.OS.arguments()
 	var word = ""
 	for argument = arguments.each() {
+		if argument == "-report" { reports = true }
 		var number = Num::C.Lib.atof(argument)
 		if word == "-blades" { blades = Int32::number }
 		if word == "-near" { fadeNear = number }
@@ -869,7 +872,7 @@ func run()
 		if creatures { doll.move(skeleton, pose) }
 		
 		untilReport -= dt
-		if untilReport <= 0 and creatures {
+		if untilReport <= 0 and creatures and reports {
 			untilReport = 1
 			var hips = doll.at(2)
 			Log.info("CREATURE at `clock` s: hips `hips.y - heights.heightAt(hips.x, hips.z)` over the ground, leans `creatureLeans()`, `(Vec2(hips.x - at.x, hips.z - at.z)).length()` from the camera, knocked out `knockouts` times, stood `stoodAnew` times")

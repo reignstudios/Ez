@@ -6,17 +6,20 @@ using Ez.Math
 # (`Media/Models/TestRagdoll.glb`), several times its size, as a `Physics.Ragdoll`: a body for each bone,
 # joined as the bones are, with its joints pulled toward an animation, so it moves by itself.
 #
-# A shot pushes the bone it meets, as it pushes a crate ('Game.z', `updateHits`), and the dummy goes limp
-# for a while: its joints are pulled only weakly, and it tumbles as the shots leave it. Then it takes up
-# its moving again, however it is turned by then. Nothing stands it upright: out here nothing is up.
+# A shot kicks the bone it meets, and takes a tenth of the dummy's strength: its joints are pulled as
+# strongly as it is strong, so it sags more with every shot and is limp after ten. Its strength comes back
+# by itself. It never goes fully loose while it has any: its joints have no limits, since the model was
+# made to be held by its motors. Nothing stands it upright: out here nothing is up.
 
 var modelPath Text = "Media/Models/TestRagdoll.glb"
-def size Num = 6                    # How many times the size of its model it is: about eleven units tall.
-def ahead Num = 40                  # It is put this far ahead of the ship,
+def size Num = 12                   # How many times the size of its model it is: about twenty-two units tall.
+def ahead Num = 60                  # It is put this far ahead of the ship,
 def lost Num = 500                  # and put there anew when it is this far from the camera.
-def limpTime Num = 3                # How long a shot leaves it limp,
-def strong Num = 12                 # how strongly its joints are pulled while it moves itself, as swings a second,
-def weak Num = 0.6                  # and while it is limp.
+def shotCost Num = 0.1              # How much of its strength a shot takes: ten shots leave it limp.
+def refill Num = 0.08               # How much of its strength comes back in a second.
+def kick Num = 14                   # The speed a shot gives the bone it meets, over what it gives any body.
+def strong Num = 12                 # How strongly its joints are pulled at full strength, as swings a second,
+def weak Num = 0.6                  # and with none.
 def running Int32 = 27              # The animations it goes between: `G_Run`
 def crouching Int32 = 18            # and `G_Crouch_N`.
 
@@ -97,7 +100,8 @@ var pose SkinPose                   # Where the bodies are: what is drawn.
 var wanted SkinPose                 # What the animation wants.
 var doll Physics.Ragdoll
 var shapes Physics.RagdollShapes
-var limp Num = 0                    # How long it is still limp, in seconds.
+var strength Num = 1                # From 1, whole, to 0, limp: what its joints are pulled with.
+var reports Bool = false            # `Game -dummylog`: says each second in the log where it is and how it does.
 var clock Num = 0
 var hits Int32 = 0                  # How many shots it has taken.
 var untilReport Num = 1
@@ -140,8 +144,10 @@ func put(from Vec3, forward Vec3)
 {
 	pose.set(skeleton, running, 0)
 	doll = Physics.Ragdoll(skeleton, pose, from + forward * ahead - Vec3(0, size, 0), shapes, size)
-	limp = 0
+	strength = 1
 }
+
+func report() { reports = true }
 
 # Whether a body is a bone of the dummy: what a shot asks of the body it has met.
 func owns(body Physics.BodyHandle) Bool
@@ -150,10 +156,12 @@ func owns(body Physics.BodyHandle) Bool
 	return doll.find(body) >= 0
 }
 
-# A shot has met it.
-func shot()
+# A shot has met bone `body` at `point`, going along `way` (as long as 1): it kicks the bone there, and
+# takes some of the dummy's strength.
+func shot(body Physics.BodyHandle, way Vec3, point Vec3)
 {
-	limp = limpTime
+	Physics.push(body, way * (Physics.mass(body) * kick), point)
+	strength = (strength - shotCost).max(0)
 	hits += 1
 }
 
@@ -174,9 +182,9 @@ func testShot(dt Num, from Vec3)
 	if Physics.castRay(from + way * 4, way * 300, Game.Crates.shotRadius, Game.Spawns.shotMeets, met) and owns(met.body) {
 		raysMet += 1
 		var mass = Physics.mass(met.body)
-		var strength = mass * (Game.Crates.shotPush / mass.max(0.001)).min(Game.Crates.shotKick).max(Game.Crates.shotFelt)
-		Physics.push(met.body, way * strength, met.point)
-		shot()
+		var push = mass * (Game.Crates.shotPush / mass.max(0.001)).min(Game.Crates.shotKick).max(Game.Crates.shotFelt)
+		Physics.push(met.body, way * push, met.point)
+		shot(met.body, way, met.point)
 	}
 	else { raysLost += 1 }
 }
@@ -188,18 +196,17 @@ func think(dt Num, camera Vec3, from Vec3, forward Vec3)
 	clock += dt
 	if (doll.at(2) - camera).length() > lost { put(from, forward) }
 	
-	limp = (limp - dt).max(0)
+	strength = (strength + refill * dt).min(1)
 	# Its animations are each one pose, so it goes from one to the other and back.
 	wanted.set(skeleton, running, 0)
 	wanted.blend(skeleton, crouching, 0, 0.5 - 0.5 * (clock * 2).cos())
-	if limp > 0 { doll.drive(skeleton, wanted, weak, 1) }
-	else { doll.drive(skeleton, wanted, strong, 1) }
+	doll.drive(skeleton, wanted, weak + (strong - weak) * strength, 1)
 	
 	untilReport -= dt
-	if untilReport <= 0 {
+	if untilReport <= 0 and reports {
 		untilReport = 1
 		var hips = doll.at(2)
-		Log.info("DUMMY at `clock` s: hips `hips.x` `hips.y` `hips.z`, `(hips - camera).length()` from the camera, off its pose by `doll.off(skeleton, wanted)`, limp for `limp`, `hits` shots taken, test rays `raysMet` met and `raysLost` not")
+		Log.info("DUMMY at `clock` s: hips `hips.x` `hips.y` `hips.z`, `(hips - camera).length()` from the camera, off its pose by `doll.off(skeleton, wanted)`, strength `strength`, `hits` shots taken, test rays `raysMet` met and `raysLost` not")
 	}
 }
 
@@ -231,8 +238,7 @@ func draw(step RenderStep, pass RenderPass, transform Mat4)
 {
 	var draw Draw
 	draw.transform = transform
-	draw.tint = Vec4(0.95, 0.7, 0.3, 1)
-	if limp > 0 { draw.tint = Vec4(1, 0.4, 0.3, 1) }
+	draw.tint = Vec4(Vec3(1, 0.3, 0.25).lerp(Vec3(0.95, 0.7, 0.3), strength), 1)     # Redder the weaker it is.
 	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, draw, GPU.sizeof(Draw))
 	pose.bindTo(pass, 0)
 	for index = Int32.countTo(Int32::meshes.count) {
