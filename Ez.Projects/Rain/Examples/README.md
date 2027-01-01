@@ -6,7 +6,7 @@ Each folder is one program. Build and run it from inside its folder:
 ez run <Name>
 ```
 
-`<Name>` is the name of the folder's `.ini` file: `Demo` in `Shapes`, `Physics`, `Hello`, `Window` in `Events`, `Check` in `Binds`, `Planet` in `Planets`, `Fleet`, `Shadows`, `Terrain3D`, `Surface` in `ImpostorSurface`, `Landscape`, `Sound`, and `Skinning` in `Animation`. The GUI examples are grouped in `GUI`: `Menu` in `GUI/Menu`, and `App` in `GUI/Title` and in `GUI/Panels`.
+`<Name>` is the name of the folder's `.ini` file: `Demo` in `Shapes`, `Physics`, `Hello`, `Window` in `Events`, `Check` in `Binds`, `Planet` in `Planets`, `Fleet`, `Shadows`, `Terrain3D`, `Surface` in `ImpostorSurface`, `Landscape`, `Chain` in `Joints`, `Sound`, and `Skinning` in `Animation`. The GUI examples are grouped in `GUI`: `Menu` in `GUI/Menu`, and `App` in `GUI/Title` and in `GUI/Panels`.
 
 `Title` is `Menu` with its scene made by the editor tool (`Rain/Editor`, built with `ez build Editor` in its folder). `Title-gen.z` is written from `Title.ini` by `Rain gen Title`, run in the `GUI/Title` folder, and is in the repository. `ez build` and `ez run` write it again first, through `ExecBeforeBuild` in `Title.ini`, so the tool is built once before these examples: the build says so when it is not. `ez run Check` there runs the scene with no window. `Panels` is made the same way from `Desk.ini`: three windows that are dragged by their bars. `Model` (`App` in `GUI/Model`, from `Yard.ini`) draws a ship of parts in 3D with a window that lists the parts and hides or shows each.
 
@@ -37,3 +37,5 @@ No example has a GLSL file or a `SConstruct`, and none needs `scons`. `bin` is n
 **If an example stops at startup with `Unhandled fault: Problem`, the shaders are missing: build it again with `ez build`, and check that `glslangValidator` is found.** Do not copy shaders from another example's `bin`.
 
 `Animation` (`Skinning`) is a man who runs: a mesh that its bones move in the vertex stage. `Mesh3D(path, shader)` fills the `bones` and `weights` of each vertex, a `Skeleton` holds the tree of bones and the animation of the model file, and a `SkinPose` works out each frame where every bone is and sends a matrix for each as a buffer. Space stops the animation, R shows the man at rest, B colors him by bone; `-time`, `-speed`, `-turn`, `-rest` and `-bones` as arguments, `-clip`, `-other` and `-mix` to fade one animation into another (`SkinPose.blend`), and `-model` for another file.
+
+`Chain` (in `Joints`) hangs two chains of capsules by ball joints of `Rain.Physics` and throws their ends: one swings freely, the other bends only a little at each joint and springs back, as the bones of a ragdoll are held. Once a second it prints how far joined ends are apart at the worst.

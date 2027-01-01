@@ -1,0 +1,146 @@
+using Rain
+using Rain.Physics
+using Rain.Graphics
+using Ez.Math
+
+# Joints and capsules of `Rain.Physics`: two chains of rods that hang from the air and are given a push.
+#
+# Each rod is a capsule, joined to the one above it by a ball joint at the point where they meet
+# (`Physics.ballJoint`). The left chain swings freely, as a rope does. The joints of the right chain bend
+# only a little way (`setJointCone`) and have a spring that turns them back (`setJointSpring`), so it
+# sways as a limb does and stands still again: what the bones of a ragdoll are held with.
+#
+# Once a second it prints how far the ends of joined rods are from each other at the worst (a joint that
+# holds keeps it near nothing) and how far each chain hangs out to the side.
+
+def links Int32 = 6                     # How many rods a chain has.
+def halfLength Num = 0.45               # From the middle of a rod to the middle of its round end,
+def radius Num = 0.15                   # and how thick it is.
+def top Num = 9                         # How high a chain hangs from.
+
+var pipe RenderPipe
+var cube Mesh3D
+ref camera Camera3D!
+var joints List<JointHandle>
+var places List<Mat4>                   # Where each body is this frame, in the order they were made.
+
+func reach() Num { return halfLength + radius }
+
+# A chain that hangs from a fixed ball at `x`. `stiff`: its joints bend only a little and spring back.
+func hang(x Num, stiff Bool)
+{
+	ref hook = Body3D(ballBody(Vec3(x, top, 0), 0.2, Kind.fixed))
+	var above = hook.body.handle
+	for index = Int32.countTo(links) {
+		var middle = Vec3(x, top - reach() - Num::index * reach() * 2, 0)
+		ref rod = Body3D(capsuleBody(middle, halfLength, radius, Kind.moving))
+		var joint = ballJoint(above, rod.body.handle, middle + Vec3(0, reach(), 0))
+		if stiff {
+			setJointCone(joint, 0.35)
+			setJointTwist(joint, -0.2, 0.2)
+			setJointSpring(joint, 3, 0.7)
+		}
+		joints.add(joint)
+		above = rod.body.handle
+		
+		# The last rod is thrown to the side.
+		if index == links - 1 { rod.setVelocity(Vec3(9, 0, 3)) }
+	}
+}
+
+init main()
+{
+	Rain.open("Joints", 1280, 720, 0)
+	pipe = RenderPipe(Shaders.VertColor)
+	cube = Mesh3D(MeshPreset3D(MeshPreset3D.Kind.cube))
+	Physics.open(Vec3(0, -10, 0))
+	hang(-3, false)
+	hang(3, true)
+	
+	camera = Camera3D(0.3)
+	if !camera { return }
+	camera.lookFrom(Vec3(0, 6, 16), Vec3(0, 5.5, 0))
+	run()
+	
+	for index = Int32.countTo(Int32::joints.count) { freeJoint(joints[Count::index]) }
+	all body Body3D { free body }
+	Physics.close()
+}
+
+func run()
+{
+	var quit = Input.KeyBind("Quit")
+	quit.map(Input.Key.escape)
+	quit.map(Events.WindowEvent.quit)
+	
+	var previous = SDL.getTicks()
+	var untilReport Num = 0.5
+	var clock Num = 0
+	for {
+		Events.update()
+		if quit.justPressed() { return }
+		var ticks = SDL.getTicks()
+		var dt = Num::(ticks - previous) / 1000.0
+		previous = ticks
+		clock += dt
+		Physics.update(dt)
+		
+		places.clear()
+		all body Body3D { places.add(Mat4(body.place.position, body.place.basis)) }
+		
+		untilReport -= dt
+		if untilReport <= 0 {
+			untilReport = 1
+			report(clock)
+		}
+		render()
+	}
+}
+
+# Where a point of a body is in the world.
+func pointOf(body Mat4, point Vec3) Vec3 { return body.transform(Vec4(point, 1)).xyz }
+
+# A chain is a hook and its rods, one after the other in `places`.
+func report(clock Num)
+{
+	var perChain = links + 1
+	var worst Num = 0
+	for chain = Int32.countTo(2) {
+		var first = chain * perChain
+		for index = Int32.countTo(links) {
+			var upper = places[Count::(first + index)]
+			var lower = places[Count::(first + index + 1)]
+			var upperEnd = pointOf(upper, Vec3(0, -reach(), 0))
+			if index == 0 { upperEnd = pointOf(upper, Vec3(0, 0, 0)) }
+			var gap = (pointOf(lower, Vec3(0, reach(), 0)) - upperEnd).length()
+			worst = worst.max(gap)
+		}
+	}
+	var freeEnd = pointOf(places[Count::links], Vec3(0, -reach(), 0))
+	var stiffEnd = pointOf(places[Count::(perChain + links)], Vec3(0, -reach(), 0))
+	var freeOut = Vec2(freeEnd.x + 3, freeEnd.z).length()
+	var stiffOut = Vec2(stiffEnd.x - 3, stiffEnd.z).length()
+	Log.info("JOINTS at `clock` s: worst gap `worst`, free chain out `freeOut`, stiff chain out `stiffOut`")
+}
+
+func render()
+{
+	var step = RenderStep() !? return
+	step.begin(pipe, true, true)
+	step.clearTo(Vec3(0.16, 0.18, 0.22))
+	var pass = RenderPass(pipe, step)
+	cube.bindTo(pass)
+	
+	var toScreen = camera.viewPort.viewProjectionMatrix
+	var index Int32 = 0
+	all body Body3D {
+		var size = Vec3(radius, reach(), radius)
+		if index % (links + 1) == 0 { size = Vec3(0.2, 0.2, 0.2) }
+		var model = toScreen.transform(Mat4(body.place.position, body.place.basis, size))
+		SDL.pushGPUVertexUniformData(step.commandBuffer, 0, model, GPU.sizeof(Mat4))
+		SDL.drawGPUIndexedPrimitives(pass.renderPass, cube.indexCount, 1, 0, 0, 0)
+		index += 1
+	}
+	pass.end()
+	step.submit()
+}

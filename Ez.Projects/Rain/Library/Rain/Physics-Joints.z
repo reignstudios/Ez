@@ -1,0 +1,118 @@
+using Ez.Math
+
+# Capsules, and joints between two bodies: what a ragdoll is made of.
+#
+#	var upper = Physics.Body3D(Physics.capsuleBody(Vec3(0, 3, 0), 0.4, 0.15, Physics.Kind.moving))
+#	var lower = Physics.Body3D(Physics.capsuleBody(Vec3(0, 2, 0), 0.4, 0.15, Physics.Kind.moving))
+#	var elbow = Physics.ballJoint(upper.body.handle, lower.body.handle, Vec3(0, 2.5, 0))
+#	Physics.setJointCone(elbow, 0.8)            # It bends this far from how it was made, in radians.
+#	...
+#	Physics.freeJoint(elbow)                    # Before its bodies are freed.
+
+# A body in the shape of a capsule: a rod with round ends, along its own `y`. `halfLength` is from its
+# middle to the middle of a round end, and `radius` is how thick it is.
+func capsuleBody(position Vec3, halfLength Num, radius Num, kind Kind) BodyHandle { return capsuleBody(position, halfLength, radius, kind, 1, Layers()) }
+func capsuleBody(position Vec3, halfLength Num, radius Num, kind Kind, density Num) BodyHandle { return capsuleBody(position, halfLength, radius, kind, density, Layers()) }
+
+func capsuleBody(position Vec3, halfLength Num, radius Num, kind Kind, density Num, layers Layers) BodyHandle
+{
+	var id = emptyBody(position, kind)
+	var capsule B3.Capsule
+	capsule.center1 = B3.Vec3(0, -halfLength, 0)
+	capsule.center2 = B3.Vec3(0, halfLength, 0)
+	capsule.radius = radius
+	
+	var shape = shapeOf(density, layers)
+	B3.createCapsuleShape(id, shape, capsule)
+	return BodyHandle(id)
+}
+
+# Which joint of the world, as plain numbers (see `BodyHandle`).
+struct JointHandle
+{
+	var me.index Int32
+	var me.world UInt16
+	var me.generation UInt16
+	
+	# No joint.
+	init()
+	{
+		me.index = 0
+		me.world = 0
+		me.generation = 0
+	}
+	
+	init(id B3.JointId)
+	{
+		me.index = id.index1
+		me.world = id.world0
+		me.generation = id.generation
+	}
+	
+	func me.id() B3.JointId
+	{
+		var id B3.JointId
+		id.index1 = me.index
+		id.world0 = me.world
+		id.generation = me.generation
+		return id
+	}
+}
+
+# Joins two bodies at a point of the world: each keeps hold of that point and turns about it as it
+# likes, as a shoulder does. The two do not meet each other. How the bodies are turned when the joint is
+# made is how it rests: a cone, a twist and a spring are measured from there.
+func ballJoint(first BodyHandle, second BodyHandle, at Vec3) JointHandle
+{
+	if !isOpen { fault Problem("A joint needs the physics world: call Physics.open first.") }
+	
+	var define = B3.defaultSphericalJointDef()
+	define.jointDef.bodyIdA = first.id()
+	define.jointDef.bodyIdB = second.id()
+	
+	# The frame of the joint in each body: at the point, and turned as the world is, so that the two
+	# frames are one when the joint is made.
+	var point = B3.Vec3(at.x, at.y, at.z)
+	var turnA = B3.bodyGetRotation(first.id())
+	var turnB = B3.bodyGetRotation(second.id())
+	define.jointDef.localFrameA = B3.Transform(B3.bodyGetLocalPoint(first.id(), point), B3.Quat(B3.Vec3(-turnA.v.x, -turnA.v.y, -turnA.v.z), turnA.s))
+	define.jointDef.localFrameB = B3.Transform(B3.bodyGetLocalPoint(second.id(), point), B3.Quat(B3.Vec3(-turnB.v.x, -turnB.v.y, -turnB.v.z), turnB.s))
+	return JointHandle(B3.createSphericalJoint(world, define))
+}
+
+# Takes a joint out of the world. After the world is closed it is gone already.
+func freeJoint(joint JointHandle)
+{
+	if isOpen { B3.destroyJoint(joint.id(), true) }
+}
+
+# How far a ball joint bends from how it rests, in radians: the second body stays inside a cone.
+func setJointCone(joint JointHandle, angle Num)
+{
+	B3.sphericalJointSetConeLimit(joint.id(), angle)
+	B3.sphericalJointEnableConeLimit(joint.id(), true)
+}
+
+# How far a ball joint twists about its own length, in radians, one way and the other.
+func setJointTwist(joint JointHandle, lower Num, upper Num)
+{
+	B3.sphericalJointSetTwistLimits(joint.id(), lower, upper)
+	B3.sphericalJointEnableTwistLimit(joint.id(), true)
+}
+
+# A spring that turns a ball joint back to its target: `hertz` is how stiff it is, as swings a second,
+# and `damping` how soon it comes to rest, with 1 for no swinging past. 0 hertz is no spring.
+func setJointSpring(joint JointHandle, hertz Num, damping Num)
+{
+	B3.sphericalJointSetSpringHertz(joint.id(), hertz)
+	B3.sphericalJointSetSpringDampingRatio(joint.id(), damping)
+	B3.sphericalJointEnableSpring(joint.id(), hertz > 0)
+}
+
+# How the spring of a ball joint wants the second body turned, from how the joint rests: what an
+# animation says of a bone in its parent.
+func setJointTarget(joint JointHandle, turn Quat)
+{
+	B3.sphericalJointSetTargetRotation(joint.id(), B3.Quat(B3.Vec3(turn.x, turn.y, turn.z), turn.w))
+	B3.jointWakeBodies(joint.id())
+}
