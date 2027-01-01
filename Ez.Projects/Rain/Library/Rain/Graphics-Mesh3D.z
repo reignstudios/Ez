@@ -60,6 +60,13 @@ module Meshes
 
 # A mesh is made for a shader: its vertices are the struct the shader's `vert` takes. Drawing it in a pass
 # whose shader takes other vertices is a fault.
+# How many meshes a model file has.
+func meshCount(path Text) UInt32
+{
+	var imported = ImportedScene(path, 0)
+	return imported.scene.meshCount
+}
+
 object Mesh3D
 {
 	var me.vertexBuffer Buffer
@@ -93,16 +100,19 @@ object Mesh3D
 	# a texture is read. `tangent` points where `u` grows on the surface, and `normal.cross(tangent.xyz) * tangent.w`,
 	# the bitangent, points up the picture, where `v` shrinks: the way green of a normal map points (the
 	# OpenGL kind, `nor_gl`). So a normal map is read as `tangent * x + bitangent * y + normal * z`.
-	init(path Text, shader Ez.GPU.Shader)
+	init(path Text, shader Ez.GPU.Shader) { me(path, shader, 0) }
+	
+	# Mesh `index` of a model file that has several, from 0: `meshCount(path)` says how many.
+	init(path Text, shader Ez.GPU.Shader, index UInt32)
 	{
 		# Assimp hands out texture places with `v` up the picture, whatever the file says: `flipUVs` makes it
 		# down the picture, as a texture is read, and as a glTF file has it.
 		var flags = Assimp.triangulate + Assimp.generateNormals + Assimp.calculateTangentSpace + Assimp.flipUVs + Assimp.limitBoneWeights
 		var imported = ImportedScene(path, flags)
 		var scene = imported.scene
-		if scene.meshCount == 0 { fault Problem("No mesh in '`path`'.") }
+		if scene.meshCount <= index { fault Problem("No mesh `index` in '`path`': it has `scene.meshCount`.") }
 		
-		var mesh const Assimp.Mesh* = scene.meshes[0]
+		var mesh const Assimp.Mesh* = scene.meshes[index]
 		if !usable(mesh) { fault Problem("The mesh of '`path`' cannot be used: it needs normals, triangles and at most 65536 vertices.") }
 		
 		var vertexSize = UInt32::shader.vertexSize()
@@ -112,9 +122,9 @@ object Mesh3D
 		var bonesAt Int32 = -1          # Where in a vertex the bones go, for a shader that takes them,
 		var weightsAt Int32 = -1        # and their weights.
 		
-		for index = Int32.countTo(shader.vertexInputCount()) {
-			var input = shader.vertexInput(index)
-			var name = shader.vertexInputName(index)
+		for inputIndex = Int32.countTo(shader.vertexInputCount()) {
+			var input = shader.vertexInput(inputIndex)
+			var name = shader.vertexInputName(inputIndex)
 			var channel = channelOf(name)
 			var asBytes = input.kind == Ez.GPU.NumberKind.byteUnit
 			if channel == MeshChannel.none or (input.kind != Ez.GPU.NumberKind.decimal and !asBytes) {
@@ -129,7 +139,7 @@ object Mesh3D
 		}
 		if bonesAt >= 0 or weightsAt >= 0 {
 			if bonesAt < 0 or weightsAt < 0 { fault Problem("A shader that takes bones in a vertex takes weights too, and the other way round ('`path`').") }
-			fillSkin(mesh, vertexBlock.items, vertexSize, UInt32::bonesAt, UInt32::weightsAt)
+			fillSkin(scene, mesh, vertexBlock.items, vertexSize, UInt32::bonesAt, UInt32::weightsAt)
 		}
 		
 		for i = UInt32.countTo(mesh.faceCount)

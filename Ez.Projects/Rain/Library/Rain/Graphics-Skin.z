@@ -68,7 +68,7 @@ piece Skeleton
 	var me.nodeCount Int32
 	var me.clipCount Int32
 	
-	# The bones of the first mesh of a model file, and every animation in it. A file that cannot be read
+	# The bones of the meshes of a model file, and every animation in it. A file that cannot be read
 	# or that has no bones is a fault.
 	init(path Text)
 	{
@@ -84,21 +84,29 @@ piece Skeleton
 		var imported = ImportedScene(path, Assimp.triangulate + Assimp.limitBoneWeights)
 		var scene = imported.scene
 		if scene.meshCount == 0 { fault Problem("No mesh in '`path`'.") }
-		var mesh const Assimp.Mesh* = scene.meshes[0]
-		if mesh.boneCount == 0 { fault Problem("The mesh of '`path`' has no bones.") }
 		
 		me.nodeCount = 0
 		me.addNode(scene.rootNode, -1)
 		
-		me.boneCount = Int32::mesh.boneCount
-		for b = UInt32.countTo(mesh.boneCount) {
-			var bone const Assimp.Bone* = mesh.bones[b]
-			me.offsets.add(matrixOf(bone.offsetMatrix))
-			var node = me.find(Text(bone.name.data))
-			if node < 0 { fault Problem("A bone of '`path`' has no node to move it.") }
-			var entry = me.nodes[Count::node]
-			entry.bone = Int32::b
-			me.nodes[Count::node] = entry
+		# The bones of every mesh, each once: a bone has one number in the whole file.
+		var boneNames = List<Text>()
+		fileBones(scene, boneNames)
+		me.boneCount = Int32::boneNames.count
+		if me.boneCount == 0 { fault Problem("No mesh of '`path`' has bones.") }
+		for number = Int32.countTo(me.boneCount) { me.offsets.add(Mat4()) }
+		for m = UInt32.countTo(scene.meshCount) {
+			var mesh const Assimp.Mesh* = scene.meshes[m]
+			for b = UInt32.countTo(mesh.boneCount) {
+				var bone const Assimp.Bone* = mesh.bones[b]
+				var name = Text(bone.name.data)
+				var number = fileBone(boneNames, name)
+				var node = me.find(name)
+				if node < 0 { fault Problem("A bone of '`path`' has no node to move it.") }
+				me.offsets[Count::number] = matrixOf(bone.offsetMatrix)
+				var entry = me.nodes[Count::node]
+				entry.bone = number
+				me.nodes[Count::node] = entry
+			}
 		}
 		
 		me.clipCount = Int32::scene.animationCount

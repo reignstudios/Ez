@@ -79,7 +79,7 @@ module Skinned Ez.GPU.Shader
 
 var pipe RenderPipe
 var floorPipe RenderPipe
-var man Mesh3D
+var meshes List<Mesh3D>                 # Every mesh of the model file.
 var floor Mesh3D
 var skeleton Skeleton
 var pose SkinPose
@@ -121,7 +121,7 @@ init main()
 	Rain.open("Skinning", 1280, 720, 0)
 	pipe = RenderPipe(Skinned)
 	floorPipe = RenderPipe(Shaders.VertColor)
-	man = Mesh3D(model, Skinned)
+	for index = UInt32.countTo(meshCount(model)) { meshes.add(Mesh3D(model, Skinned, index)) }
 	floor = Mesh3D(MeshPreset3D(MeshPreset3D.Kind.cube))
 	skeleton = Skeleton(model)
 	pose = SkinPose(skeleton)
@@ -201,8 +201,10 @@ func render()
 	
 	pose.bindTo(pass, 0)
 	smooth.bindTo(pass, 0, Textures.get("CppExample/man/diffuse.png"))
-	man.bindTo(pass)
-	SDL.drawGPUIndexedPrimitives(pass.renderPass, man.indexCount, 1, 0, 0, 0)
+	for index = Int32.countTo(Int32::meshes.count) {
+		meshes[Count::index].bindTo(pass)
+		SDL.drawGPUIndexedPrimitives(pass.renderPass, meshes[Count::index].indexCount, 1, 0, 0, 0)
+	}
 	pass.end()
 	
 	# The floor he stands on.

@@ -116,11 +116,36 @@ func fillChannel(mesh const Assimp.Mesh*, channel MeshChannel, vertices UInt8[],
 	if channel == MeshChannel.tangent and count > 3 and !asBytes { fillHandedness(mesh, vertices, vertexSize, offset) }
 }
 
-# Writes which bones move each vertex and how much: four numbers of each, at `bonesAt` and `weightsAt` of a
-# vertex. A bone is its number in the mesh, as a `Skeleton` of the same file counts them. The weights of a
-# vertex come to one, and a vertex no bone moves hangs on bone 0.
-func fillSkin(mesh const Assimp.Mesh*, vertices UInt8[], vertexSize UInt32, bonesAt UInt32, weightsAt UInt32)
+# The bones of a file: those of all its meshes counted together, each name once, in the order they come.
+# A bone has the same number in every mesh of the file, and in the `Skeleton` of the file.
+func fileBones(scene const Assimp.Scene*, ref names List<Text>)
 {
+	for m = UInt32.countTo(scene.meshCount) {
+		var mesh const Assimp.Mesh* = scene.meshes[m]
+		for b = UInt32.countTo(mesh.boneCount) {
+			var bone const Assimp.Bone* = mesh.bones[b]
+			var name = Text(bone.name.data)
+			if fileBone(names, name) < 0 { names.add(Text(bone.name.data)) }
+		}
+	}
+}
+
+# Which bone of the file has a name, or -1.
+func fileBone(names List<Text>, name Text) Int32
+{
+	for index = Int32.countTo(Int32::names.count) {
+		if names[Count::index] == name { return index }
+	}
+	return -1
+}
+
+# Writes which bones move each vertex and how much: four numbers of each, at `bonesAt` and `weightsAt` of a
+# vertex. A bone is its number in the file (`fileBones`), as a `Skeleton` of the same file counts them. The
+# weights of a vertex come to one, and a vertex no bone moves hangs on bone 0.
+func fillSkin(scene const Assimp.Scene*, mesh const Assimp.Mesh*, vertices UInt8[], vertexSize UInt32, bonesAt UInt32, weightsAt UInt32)
+{
+	var names = List<Text>()
+	fileBones(scene, names)
 	var start = UIntPtr::vertices
 	for i = UInt32.countTo(mesh.vertexCount) {
 		var bones = C.Float[]::(start + UIntPtr::(i * vertexSize + bonesAt))
@@ -133,6 +158,7 @@ func fillSkin(mesh const Assimp.Mesh*, vertices UInt8[], vertexSize UInt32, bone
 	
 	for b = UInt32.countTo(mesh.boneCount) {
 		var bone const Assimp.Bone* = mesh.bones[b]
+		var number = fileBone(names, Text(bone.name.data))
 		for w = UInt32.countTo(bone.weightCount) {
 			var entry const Assimp.VertexWeight* = bone.weights[w]
 			if entry.vertex < mesh.vertexCount {
@@ -145,7 +171,7 @@ func fillSkin(mesh const Assimp.Mesh*, vertices UInt8[], vertexSize UInt32, bone
 					if weights[slot] < weights[least] { least = slot }
 				}
 				if entry.weight > weights[least] {
-					bones[least] = C.Float::b
+					bones[least] = C.Float::number
 					weights[least] = entry.weight
 				}
 			}
