@@ -121,6 +121,15 @@ func sunReaching(sun SunShadowUniforms, maps Ez.GPU.Texture2D, world Vec3, norma
 	return 1.0 - (1.0 - sum / 9.0) * fade
 }
 
+# For a shader: the same from one place of the maps, 1 or 0, and 1 past the maps. For what asks at many
+# places, such as the haze along the way a pixel looks, where the mean of them is what is soft.
+func sunReachingOnce(sun SunShadowUniforms, maps Ez.GPU.Texture2D, world Vec3) Num
+{
+	var place = shadowPlace(sun, world, sun.toSun.xyz)
+	if place.w > 0.5 { return 1.0 }
+	return shadowTap(maps, Vec2(place.x, place.y), place.z)
+}
+
 # Three places of the shadow maps side by side: how many of them the light got to as far as `depth`.
 func shadowRow(maps Ez.GPU.Texture2D, at Vec2, depth Num, reach Num) Num
 {

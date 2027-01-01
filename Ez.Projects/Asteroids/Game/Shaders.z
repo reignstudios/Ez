@@ -341,6 +341,54 @@ module Lit Ez.GPU.Shader
 	}
 }
 
+# The haze of the field, which the sun lights: added over the whole window, one triangle ('Haze.z').
+# A pixel walks the way it looks as far as it sees and sums the haze the sun gets to, by the shadow maps:
+# behind a rock the haze is dark, and the shadows of the rocks stand in it as shafts.
+module Haze Ez.GPU.Shader
+{
+	struct Seen { var me.position Vec4 }
+	
+	var light Rain.Graphics.SceneLight              # Uniform 0 of the fragment stage. `sunColor.w`: how much haze.
+	var sun Rain.Graphics.SunShadowUniforms         # Uniform 1: the shadows of the sun.
+	var view Rain.Graphics.SurfaceView              # Uniform 2: how the camera looks.
+	var depths Ez.GPU.Texture2D                     # Texture 0: the depth of the surfaces,
+	var shadowMap Ez.GPU.Texture2D                  # and 1: the shadow maps of the sun.
+	
+	func vert(index Ez.GPU.VertexIndex) Seen
+	{
+		var seen Seen
+		seen.position = Rain.Graphics.screenTriangle(index.vertex)
+		return seen
+	}
+	
+	func frag(seen Seen) Vec4
+	{
+		var at = Rain.Graphics.surfaceAt(view)
+		var way = view.forward.xyz + view.right.xyz * (at.x * 2.0 - 1.0) + view.up.xyz * (1.0 - at.y * 2.0)
+		way = way * (1.0 / way.length())
+		
+		# As far as the pixel sees, and no further than the shadow maps reach.
+		var reach = sun.ends.w
+		var deep = reach
+		var depth = depths.sampleLevel(at, 0.0).x
+		if depth < 1.0 { deep = (Rain.Graphics.surfacePlace(view, at, depth) - view.camera.xyz).length().min(reach) }
+		
+		# Ten steps, begun at a speck of the pixel, so that they show as grain and not as bands.
+		var stride = deep / 10.0
+		var along = stride * Rain.Graphics.surfaceSpeck()
+		var sum = 0.0
+		for index = Int32.countTo(10) {
+			sum += Rain.Graphics.sunReachingOnce(sun, shadowMap, view.camera.xyz + way * along)
+			along += stride
+		}
+		
+		# The haze throws most of the light on along the way it came, so it is brightest toward the sun.
+		var toward = way.dot(light.toSun.xyz).max(0.0)
+		var thrown = 0.25 + 0.75 * toward * toward
+		return Vec4(light.sunColor.xyz * (light.sunColor.w * thrown * (sum / 10.0) * (deep / reach)), 0.0)
+	}
+}
+
 # A mark where a shot landed, drawn into the surfaces before the light ('Marks.z'): a square over it, for
 # each mark. A pixel of it finds the surface that is seen there and scorches and dents it.
 module Mark Ez.GPU.Shader

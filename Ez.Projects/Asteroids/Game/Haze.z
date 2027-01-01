@@ -1,0 +1,44 @@
+# The haze of the field, lit by the sun: a faint light over everything, dark where a rock is between the
+# haze and the sun, so the shadows of the rocks stand in it as shafts (`Shaders.Haze`).
+#
+# One triangle over the window, added to what is there, after the sky and before what is see-through.
+
+var amount Num = 0.18               # How much haze there is (`Game -haze 0.1`, `setAmount`), 0 for none.
+func setAmount(much Num) { amount = much }
+
+piece Haze
+{
+	var me.graphics GraphicsPipeline
+	
+	init()
+	{
+		var shaders = MeshShader(Shaders.Haze)
+		var target = SDL.GPUColorTargetDescription(SDL.getGPUSwapchainTextureFormat(Rain.context.device, Rain.context.window))
+		target.blend_state.src_color_blendfactor = SDL.GPUBlendFactor.one
+		target.blend_state.dst_color_blendfactor = SDL.GPUBlendFactor.one
+		target.blend_state.color_blend_op = SDL.GPUBlendOp.add
+		target.blend_state.src_alpha_blendfactor = SDL.GPUBlendFactor.zero
+		target.blend_state.dst_alpha_blendfactor = SDL.GPUBlendFactor.one
+		target.blend_state.alpha_blend_op = SDL.GPUBlendOp.add
+		target.blend_state.enable_blend = true
+		
+		var targets = SDL.GPUGraphicsPipelineTargetInfo(1, target, depthFormatOf3D(), true)
+		var raster = SDL.GPURasterizerState(SDL.GPUFillMode.fill, SDL.GPUCullMode.none)
+		var depth = SDL.GPUDepthStencilState(SDL.GPUCompareOp.less, false, false, false)
+		var info = SDL.GPUGraphicsPipelineCreateInfo(shaders.vertexShader.gpuShader, shaders.fragmentShader.gpuShader, raster, depth, targets)
+		me.graphics = GraphicsPipeline(info)
+	}
+	
+	# In the pass that lights the window. The program has bound the depth of the surfaces as texture 0
+	# and the shadow maps as texture 1 of the fragment stage, and pushed the shadows as uniform 1 and how
+	# the camera looks as uniform 2.
+	func me.draw(step RenderStep, pass RenderPass, light SceneLight)
+	{
+		if amount <= 0 { return }
+		var hazy = light
+		hazy.sunColor.w = amount
+		SDL.bindGPUGraphicsPipeline(pass.renderPass, me.graphics.gpu)
+		hazy.pushTo(step, 0)
+		SDL.drawGPUPrimitives(pass.renderPass, 3, 1, 0, 0)
+	}
+}

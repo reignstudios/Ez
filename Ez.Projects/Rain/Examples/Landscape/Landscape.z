@@ -730,6 +730,7 @@ module Lit Ez.GPU.Shader
 			# Under a cloud the haze is all dark, whatever a cloud takes of the sun on the ground: the shafts are seen by it.
 			var open = 1.0
 			if place.y < 400.0 { open = 1.0 - clouded(place) }
+			open = open * sunReachingOnce(sun, shadowMap, place)       # The ground shadows the haze too.
 			sum += open * open * open
 			along += stride
 		}

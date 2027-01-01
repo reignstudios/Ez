@@ -15,6 +15,7 @@ var rockDraw IndirectDraw                       # A draw for each level, with ho
 var dust DustField.Dust
 var blur MotionBlur                     # Smears what moves across the screen, by how the camera moved.
 var blurred Num = 1                     # `Game -blur 0`: the share of a frame's motion that is blurred, 0 for none.
+var haze Haze.Haze                      # The haze of the field, lit by the sun: the shadows of the rocks stand in it.
 var marks Marks.Marks                   # The marks shots leave on what they hit, drawn into the surfaces.
 var laserLights LaserLights.Lights     # The light of the shots, added to what the sun lit.
 var smoke SmokeTrail.Trail
@@ -97,6 +98,7 @@ init main()
 	dust = DustField.Dust()
 	laserLights = LaserLights.Lights()
 	marks = Marks.Marks()
+	haze = Haze.Haze()
 	blur = MotionBlur()
 	smoke = SmokeTrail.Trail(Shaders.Smoke, SmokeTrail.smokeCount)
 	lasers = SmokeTrail.Trail(Shaders.Lasers, Laser.capacity)
@@ -117,6 +119,7 @@ init main()
 		if word == "-thick" { contactThick = Num::C.Lib.atof(argument) }
 		if word == "-marks" { Marks.setSize(Num::C.Lib.atof(argument)) }
 		if word == "-blur" { blurred = Num::C.Lib.atof(argument) }
+		if word == "-haze" { Haze.setAmount(Num::C.Lib.atof(argument)) }
 		if word == "-fog" { LaserLights.setFog(Num::C.Lib.atof(argument)) }
 		word = argument
 		if argument == "-showcontact" { contactAlone = true }
@@ -567,6 +570,13 @@ func flightLoop()
 		
 		# The sky fills what nothing solid covers, before the dust, which is see-through.
 		sky.draw(step, lit, view, projection)
+		
+		# The haze the sun lights, over the rocks and the sky alike.
+		shadows.pushTo(step, 1)
+		seen.pushTo(step, 2)
+		surfaces.bindDepthTo(lit, 0, nearest)
+		shadows.bindTo(lit, 1)
+		haze.draw(step, lit, light)
 		
 		# The light of the shots, added to that of the sun, and after the sky: the fog round a shot glows before the sky too.
 		seen.pushTo(step, 0)
