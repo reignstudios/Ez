@@ -1,0 +1,54 @@
+# What a sound is made of: the number each sample is, how many channels, and how many samples a second.
+enum AudioFormat @C("SDL_AudioFormat")
+{
+	unknown @C("SDL_AUDIO_UNKNOWN")
+	u8      @C("SDL_AUDIO_U8")
+	s16     @C("SDL_AUDIO_S16")
+	s32     @C("SDL_AUDIO_S32")
+	f32     @C("SDL_AUDIO_F32")
+}
+
+struct AudioSpec @C("SDL_AudioSpec")
+{
+	var me.format AudioFormat @C("format")
+	var me.channels C.Int     @C("channels")
+	var me.freq C.Int         @C("freq")
+
+	init(format AudioFormat, channels C.Int, freq C.Int)
+	{
+		me.format = format
+		me.channels = channels
+		me.freq = freq
+	}
+}
+
+struct AudioStream @C("SDL_AudioStream") {}
+
+# A device is named by a number (`SDL_AudioDeviceID`). 0 is no device.
+def audioDeviceDefaultPlayback UInt32 @C("SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK")
+
+func openAudioDevice(devid UInt32, spec const AudioSpec*) UInt32 @C("SDL_OpenAudioDevice")
+func closeAudioDevice(devid UInt32) @C("SDL_CloseAudioDevice")
+func pauseAudioDevice(devid UInt32) Bool @C("SDL_PauseAudioDevice")
+func resumeAudioDevice(devid UInt32) Bool @C("SDL_ResumeAudioDevice")
+func getAudioDeviceGain(devid UInt32) C.Float @C("SDL_GetAudioDeviceGain")
+func setAudioDeviceGain(devid UInt32, gain C.Float) Bool @C("SDL_SetAudioDeviceGain")
+
+func createAudioStream(src_spec const AudioSpec*, dst_spec const AudioSpec*) AudioStream* @C("SDL_CreateAudioStream")
+func destroyAudioStream(stream AudioStream*) @C("SDL_DestroyAudioStream")
+func bindAudioStream(devid UInt32, stream AudioStream*) Bool @C("SDL_BindAudioStream")
+func unbindAudioStream(stream AudioStream*) @C("SDL_UnbindAudioStream")
+
+func putAudioStreamData(stream AudioStream*, buf const C.Void*, len C.Int) Bool @C("SDL_PutAudioStreamData")
+func getAudioStreamQueued(stream AudioStream*) C.Int @C("SDL_GetAudioStreamQueued")
+func getAudioStreamAvailable(stream AudioStream*) C.Int @C("SDL_GetAudioStreamAvailable")
+func flushAudioStream(stream AudioStream*) Bool @C("SDL_FlushAudioStream")
+func clearAudioStream(stream AudioStream*) Bool @C("SDL_ClearAudioStream")
+func setAudioStreamGain(stream AudioStream*, gain C.Float) Bool @C("SDL_SetAudioStreamGain")
+func setAudioStreamFrequencyRatio(stream AudioStream*, ratio C.Float) Bool @C("SDL_SetAudioStreamFrequencyRatio")
+
+# The samples of a WAV file, as the file has them. `audio_buf` goes back through `SDL.free`.
+func loadWAV(path const C.Char*, spec AudioSpec*, audio_buf UInt8**, audio_len UInt32*) Bool @C("SDL_LoadWAV")
+
+# The same samples in another format. `dst_data` goes back through `SDL.free`.
+func convertAudioSamples(src_spec const AudioSpec*, src_data const UInt8*, src_len C.Int, dst_spec const AudioSpec*, dst_data UInt8**, dst_len C.Int*) Bool @C("SDL_ConvertAudioSamples")

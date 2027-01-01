@@ -1,0 +1,385 @@
+using Ez.Math
+
+# Sounds, played through SDL.
+#
+#	Audio.open()                                            # Once, after `Rain.open`.
+#	ref shot = Audio.Sounds.get("Media/Sounds/Laser.wav")   # A WAV file, loaded once.
+#
+#	Audio.play(shot)                                        # As it is, or
+#	Audio.play(shot, 0.5, 1.2)                              # at half the volume and a fifth higher.
+#
+#	Audio.listen(camera.place.position, right)              # Each frame: where the ear is, and its right side.
+#	Audio.playAt(shot, rock.position, 1, 1)                 # Quieter with its distance, and to its side.
+#
+#	var engine = Audio.loop(hum, 0.4, 1)                    # Over and over, until `Audio.stop(engine)`.
+#	Audio.setPitch(engine, 1 + throttle)
+#	Audio.update()                                          # Each frame: feeds the sounds that go round.
+#
+# A sound can be played any number of times at once. Each play takes one of `voiceCount` voices; when all
+# are busy, a new play takes the voice of the oldest one. SDL mixes the voices.
+#
+# A machine without a sound device runs the same program in silence: `open` says so in the log, and every
+# play does nothing.
+
+def rate Int32 = 44100              # Every sound is kept with this many samples a second.
+def voiceCount Int32 = 32           # How many plays are heard at once.
+
+# A sound in the world is as loud as it is played up to `nearDistance` from the ear, and from there half
+# as loud at twice the distance. It also fades, to nothing at `farDistance`, so that what is far off is
+# not played at all.
+var nearDistance Num = 10
+var farDistance Num = 400
+
+var isOpen Bool = false
+var device UInt32 = 0
+var plays UInt64 = 0                # How many plays there have been: the later of two voices has the higher number.
+var earPosition Vec3
+var earRight Vec3
+
+# A sound, ready to be played: one channel of samples from -1 to 1, `rate` of them a second.
+object Sound
+{
+	var me.samples C.Float[]
+	var me.count UInt32
+	
+	# A WAV file. A file that is missing or cannot be read is a fault, with the path.
+	# `Sounds.get(path)` loads a file once.
+	init(path Text)
+	{
+		var spec = SDL.AudioSpec(SDL.AudioFormat.unknown, 0, 0)
+		var data UInt8* = nil
+		var bytes UInt32 = 0
+		if !SDL.loadWAV(path, spec, data, bytes) { fault Problem("Could not load the sound '`path`': `SDL.getError()`") }
+		
+		var mono = SDL.AudioSpec(SDL.AudioFormat.f32, 1, rate)
+		var converted UInt8* = nil
+		var length C.Int = 0
+		var done = SDL.convertAudioSamples(spec, data, C.Int::bytes, mono, converted, length)
+		SDL.free(data)
+		if !done { fault Problem("Could not read the sound '`path`': `SDL.getError()`") }
+		
+		var raw C.Void* = converted
+		me.samples = raw
+		me.count = UInt32::length / 4
+	}
+	
+	# From samples the program made: `count` of them, from -1 to 1, `rate` a second. They are copied.
+	init(samples C.Float[], count UInt32)
+	{
+		var bytes = count * 4
+		var raw C.Void* = SDL.malloc(bytes)
+		if !raw { fault Problem("No memory for a sound of `count` samples.") }
+		C.String.memcpy(raw, samples, bytes)
+		me.samples = raw
+		me.count = count
+	}
+	
+	fini() { SDL.free(me.samples) }
+	
+	# How long it takes to play, in seconds, at a pitch of 1.
+	func me.seconds() Num { return Num::me.count / Num::rate }
+}
+
+# The sounds loaded from WAV files, each once: `Audio.Sounds.get("Laser.wav")`.
+module Sounds = Resources<Sound>
+
+# One play of a sound: what `play` gives back, to change or stop it while it is heard. It goes stale when
+# the play ends or its voice is taken, and a stale one changes nothing.
+struct Voice
+{
+	var me.slot Int32
+	var me.play UInt64
+	
+	# No play: what a play gives back when there is no sound device.
+	init()
+	{
+		me.slot = -1
+		me.play = 0
+	}
+	
+	init(slot Int32, play UInt64)
+	{
+		me.slot = slot
+		me.play = play
+	}
+}
+
+# A voice, as Rain keeps it. The samples are the sound's: a sound that is played outlives its plays.
+struct Slot
+{
+	var me.stream SDL.AudioStream*
+	var me.play UInt64
+	var me.samples C.Float[]
+	var me.count UInt32
+	var me.looping Bool
+	var me.pitch Num
+	var me.next UInt32                  # Of one that goes round: the sample its next turn starts with.
+	var me.left Num                     # How much of it each ear gets, from 0 to 1.
+	var me.right Num
+}
+
+var slots List<Slot>
+
+# Opens the sound device of the machine and makes the voices. Without a device nothing is heard, and
+# nothing else changes.
+func open()
+{
+	if isOpen { return }
+	earPosition = Vec3.zero
+	earRight = Vec3(1, 0, 0)
+	
+	if !SDL.initSubSystem(SDL.init_audio) {
+		Log.warn("No sound: `SDL.getError()`")
+		return
+	}
+	
+	device = SDL.openAudioDevice(SDL.audioDeviceDefaultPlayback, nil)
+	if device == 0 {
+		Log.warn("No sound device: `SDL.getError()`")
+		return
+	}
+	
+	# A voice takes two channels, so that a play can be louder to one side. SDL turns that into what the
+	# device wants.
+	var spec = SDL.AudioSpec(SDL.AudioFormat.f32, 2, rate)
+	slots.clear()
+	for index = Int32.countTo(voiceCount)
+	{
+		var slot Slot
+		slot.stream = SDL.createAudioStream(spec, nil)
+		slot.play = 0
+		slot.samples = nil
+		slot.count = 0
+		slot.looping = false
+		slot.pitch = 1
+		slot.next = 0
+		slot.left = 1
+		slot.right = 1
+		if !slot.stream or !SDL.bindAudioStream(device, slot.stream) {
+			Log.warn("No sound: a voice could not be made: `SDL.getError()`")
+			if slot.stream { SDL.destroyAudioStream(slot.stream) }
+			close()
+			return
+		}
+		slots.add(slot)
+	}
+	isOpen = true
+}
+
+# Ends every play and closes the device. Before the sounds are destroyed, when the program ends them itself.
+func close()
+{
+	for slot = slots.each() { SDL.destroyAudioStream(slot.stream) }
+	slots.clear()
+	if device != 0 { SDL.closeAudioDevice(device) }
+	device = 0
+	isOpen = false
+}
+
+# How loud everything is, from 0 to 1.
+func setVolume(volume Num)
+{
+	if isOpen { SDL.setAudioDeviceGain(device, volume.max(0.0)) }
+}
+
+# Each frame: sounds that go round are given their next turn.
+func update()
+{
+	if !isOpen { return }
+	for index = Count.countTo(slots.count)
+	{
+		ref slot = slots[index]
+		if slot.looping { feedAhead(slot) }
+	}
+}
+
+# Plays a sound once.
+func play(sound Sound) Voice { return start(sound, 1, 1, 1, 1, false) }
+
+# `volume` is from 0 to 1. `pitch` is how much faster it is played: 2 is twice as high and half as long.
+func play(sound Sound, volume Num, pitch Num) Voice { return start(sound, volume, pitch, 1, 1, false) }
+
+# Plays a sound over and over, until it is stopped. A sound that ends as it begins goes round unheard.
+func loop(sound Sound, volume Num, pitch Num) Voice { return start(sound, volume, pitch, 1, 1, true) }
+
+# Where the ear is, and which way its right side is: the camera's place and its right. Each frame, before
+# the sounds of the world are played.
+func listen(position Vec3, right Vec3)
+{
+	earPosition = position
+	var length = right.length()
+	if length > 0.000001 { earRight = right * (1.0 / length) }
+}
+
+# Plays a sound once at a place of the world: quieter with its distance from the ear, and louder in the
+# ear of its side. What is too far to be heard is not played.
+func playAt(sound Sound, position Vec3, volume Num, pitch Num) Voice
+{
+	var heard = hear(position, volume)
+	if heard.x <= 0.0 { return Voice() }
+	return start(sound, heard.x, pitch, heard.y, heard.z, false)
+}
+
+# The same, over and over: a thing that hums. `moveTo` follows it.
+func loopAt(sound Sound, position Vec3, volume Num, pitch Num) Voice
+{
+	var heard = hear(position, volume)
+	return start(sound, heard.x, pitch, heard.y, heard.z, true)
+}
+
+# Moves a play in the world. How loud it is follows at once. Its side follows a moment later for a sound
+# that goes round, and not at all for one that is played once: that one is handed over whole when it starts.
+func moveTo(voice Voice, position Vec3, volume Num)
+{
+	if !isPlaying(voice) { return }
+	var heard = hear(position, volume)
+	ref slot = slots[Count::voice.slot]
+	slot.left = heard.y
+	slot.right = heard.z
+	SDL.setAudioStreamGain(slot.stream, heard.x)
+}
+
+func setVolume(voice Voice, volume Num)
+{
+	if isPlaying(voice) { SDL.setAudioStreamGain(slots[Count::voice.slot].stream, volume.max(0.0)) }
+}
+
+func setPitch(voice Voice, pitch Num)
+{
+	if !isPlaying(voice) { return }
+	ref slot = slots[Count::voice.slot]
+	slot.pitch = pitch.clamp(0.05, 8.0)
+	SDL.setAudioStreamFrequencyRatio(slot.stream, slot.pitch)
+}
+
+# Ends a play at once.
+func stop(voice Voice)
+{
+	if !isPlaying(voice) { return }
+	ref slot = slots[Count::voice.slot]
+	slot.looping = false
+	SDL.clearAudioStream(slot.stream)
+}
+
+# Whether a play is still heard.
+func isPlaying(voice Voice) Bool
+{
+	if !isOpen or voice.slot < 0 or Count::voice.slot >= slots.count { return false }
+	ref slot = slots[Count::voice.slot]
+	if slot.play != voice.play { return false }
+	return slot.looping or SDL.getAudioStreamQueued(slot.stream) > 0
+}
+
+# How a sound at a place is heard: `x` how loud, `y` and `z` how much of it the left and the right ear get.
+func hear(position Vec3, volume Num) Vec3
+{
+	var away = position - earPosition
+	var distance = away.length()
+	
+	var loud = volume
+	if distance > nearDistance { loud = volume * nearDistance / distance }
+	loud *= (1.0 - distance / farDistance).clamp(0.0, 1.0)
+	
+	# From -1, all to the left, to 1. A sound at the ear itself has no side.
+	var side Num = 0.0
+	if distance > 0.000001 { side = away.dot(earRight) / distance }
+	if distance < nearDistance { side *= distance / nearDistance }
+	
+	# The two ears together get the same power wherever the sound is: all of it in one ear at the side,
+	# and 0.7 of it in each in the middle.
+	var angle Num = (side + 1.0) * 0.25 * SDL.pi_f
+	var left Num = angle.cos()
+	var right Num = angle.sin()
+	var heard Num = loud.max(0.0)
+	return Vec3(heard, left, right)
+}
+
+func start(sound Sound, volume Num, pitch Num, left Num, right Num, looping Bool) Voice
+{
+	if !isOpen or sound.count == 0 { return Voice() }
+	
+	var index = freeSlot()
+	ref slot = slots[Count::index]
+	plays += 1
+	slot.play = plays
+	slot.samples = sound.samples
+	slot.count = sound.count
+	slot.looping = looping
+	slot.pitch = pitch.clamp(0.05, 8.0)
+	slot.next = 0
+	slot.left = left
+	slot.right = right
+	
+	SDL.clearAudioStream(slot.stream)
+	SDL.setAudioStreamGain(slot.stream, volume.max(0.0))
+	SDL.setAudioStreamFrequencyRatio(slot.stream, slot.pitch)
+	
+	# A play that ends hands over all it has. One that goes round is fed a little at a time, by `update`.
+	if looping { feedAhead(slot) }
+	else {
+		feed(slot, slot.count)
+		SDL.flushAudioStream(slot.stream)
+	}
+	return Voice(index, slot.play)
+}
+
+# A voice that plays nothing, or else the oldest play: one that ends before one that goes round.
+func freeSlot() Int32
+{
+	var oldest Int32 = 0
+	var oldestPlay UInt64 = 0
+	var found = false
+	for index = Int32.countTo(voiceCount)
+	{
+		ref slot = slots[Count::index]
+		if !slot.looping {
+			if SDL.getAudioStreamQueued(slot.stream) <= 0 { return index }
+			if !found or slot.play < oldestPlay {
+				oldest = index
+				oldestPlay = slot.play
+				found = true
+			}
+		}
+	}
+	if found { return oldest }
+	
+	for index = Int32.countTo(voiceCount)
+	{
+		ref slot = slots[Count::index]
+		if !found or slot.play < oldestPlay {
+			oldest = index
+			oldestPlay = slot.play
+			found = true
+		}
+	}
+	return oldest
+}
+
+# What a sound that goes round always has waiting: `ahead` of a second. Less, and a slow frame is heard as
+# a gap. More, and the sound is late to follow where it moves.
+def ahead Num = 0.15
+
+func feedAhead(ref slot Slot)
+{
+	var wanted = C.Int::(ahead * rate * slot.pitch) * 8      # A higher pitch uses its samples up sooner.
+	var waiting = SDL.getAudioStreamQueued(slot.stream)
+	if waiting < wanted { feed(slot, UInt32::(wanted - waiting) / 8) }
+}
+
+# Hands a voice the next `count` samples of its sound, for the two ears, and starts over at its end.
+func feed(ref slot Slot, count UInt32)
+{
+	var block = Block<C.Float>(Count::(count * 2))
+	var both C.Float[] = block.items
+	var next = slot.next
+	for index = UInt32.countTo(count)
+	{
+		var sample = slot.samples[next]
+		both[index * 2] = sample * slot.left
+		both[index * 2 + 1] = sample * slot.right
+		next += 1
+		if next >= slot.count { next = 0 }
+	}
+	slot.next = next
+	SDL.putAudioStreamData(slot.stream, both, C.Int::(count * 8))
+}

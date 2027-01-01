@@ -1,0 +1,127 @@
+using Rain
+using Rain.Graphics
+using Rain.Graphics.Shaders
+using Ez.Math
+
+# A cube that hums goes round the camera, and is heard where it is seen: louder when it is near, and in the
+# ear of its side.
+#
+# - Space rings a chime where the cube is. It can be rung any number of times at once.
+# - Up and Down make the hum higher and lower.
+#
+# The chime is a WAV file, and the hum is made by the program, as samples.
+
+def humSeconds Num = 0.5
+def circle Num = 12             # How far from the middle the cube goes round.
+
+var pipe RenderPipe
+var cubePreset MeshPreset3D
+var cubeMesh Mesh3D
+ref camera Camera3D!
+
+var hum Audio.Sound
+var humming Audio.Voice
+var humPitch Num = 1
+
+# ---
+
+init main()
+{
+	Rain.open("Sound", 960, 540, 0)
+	Audio.open()
+	
+	pipe = RenderPipe(Shaders.VertColor)
+	cubePreset = MeshPreset3D(MeshPreset3D.Kind.cube)
+	cubeMesh = Mesh3D(cubePreset)
+	
+	# The camera is the ear. It looks along -z, so its right side is +x.
+	camera = Camera3D(0.35)
+	if !camera { return }
+	camera.lookFrom(Vec3(0, 3, 0), Vec3(0, 0, -circle))
+	Audio.listen(Vec3(0, 3, 0), Vec3(1, 0, 0))
+	
+	makeHum()
+	run()
+	
+	# The plays end before the sounds they play are destroyed.
+	Audio.close()
+}
+
+# A low tone with two tones above it. It has a whole number of waves, so its end meets its start and it goes
+# round without a click.
+func makeHum()
+{
+	var count = UInt32::(humSeconds * Audio.rate)
+	var block = Block<C.Float>(Count::count)
+	var samples C.Float[] = block.items
+	for index = UInt32.countTo(count)
+	{
+		var turn Num = Num::index / Num::Audio.rate * 2.0 * SDL.pi_f
+		samples[index] = (turn * 110.0).sin() * 0.3 + (turn * 220.0).sin() * 0.15 + (turn * 330.0).sin() * 0.08
+	}
+	hum = Audio.Sound(samples, count)
+}
+
+func run()
+{
+	var quit = Input.KeyBind("Quit")
+	quit.map(Input.Key.escape)
+	quit.map(Events.WindowEvent.quit)       # The close button of the window.
+	
+	var ring = Input.KeyBind("Ring")
+	ring.map(Input.Key.spacebar)
+	var higher = Input.KeyBind("Higher")
+	higher.map(Input.Key.up)
+	var lower = Input.KeyBind("Lower")
+	lower.map(Input.Key.down)
+	
+	ref chime = Audio.Sounds.get("Media/Chime.wav")
+	
+	var start = SDL.getTicks()
+	var position = cubeAt(0)
+	humming = Audio.loopAt(hum, position, 1, humPitch)
+	
+	for { # Run forever.
+		Events.update()
+		if quit.justPressed() { return }
+		
+		var now Num = Num::(SDL.getTicks() - start) / 1000.0
+		position = cubeAt(now)
+		
+		# The hum follows the cube.
+		if higher.justPressed() { humPitch *= 1.122462 }
+		if lower.justPressed() { humPitch /= 1.122462 }
+		Audio.setPitch(humming, humPitch)
+		Audio.moveTo(humming, position, 1)
+		
+		# A chime stays where it was rung: it is short.
+		if ring.justPressed() { Audio.playAt(chime, position, 1, 1) }
+		
+		Audio.update()
+		render(position, now)
+	}
+}
+
+# Where the cube is: on a circle around the camera, once in eight seconds.
+func cubeAt(now Num) Vec3
+{
+	var turn = now * 0.785398
+	return Vec3(turn.sin() * circle, 3, -turn.cos() * circle)
+}
+
+func render(position Vec3, now Num)
+{
+	var step = RenderStep() !? return
+	step.begin(pipe, true, true)
+	
+	var pass = RenderPass(pipe, step)
+	cubeMesh.bindTo(pass)
+	
+	var model = Mat4(position, Basis3D.aroundY(now), 1.0)
+	var transform = camera.viewPort.viewProjectionMatrix.transform(model)
+	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, transform, GPU.sizeof(Mat4))
+	SDL.drawGPUIndexedPrimitives(pass.renderPass, cubeMesh.indexCount, 1, 0, 0, 0)
+	
+	pass.end()
+	step.submit()
+}
