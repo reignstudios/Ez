@@ -144,10 +144,46 @@ Asked for by Philip on 2027-01-01 as a reference for later, **not to be attempte
 
 What it will need first: the scene drawn into a target and shown by a pass of its own (a target in place of the window, D1 of "left open" under A); a target that holds how each pixel moved, written by every shader from where its point was the frame before; passes that shrink and spread that (the tiles of the method); and the blur itself over the picture, by depth.
 
+### I. Light from the lasers
+
+Asked for by Philip on 2027-01-01, **to be thought through first**: each laser lights what is near it. He names a Forward+ renderer as the likely way.
+
+What there is to decide: a shot is a point light with a short reach, and there are up to a few hundred of them (`Laser.capacity`, twice), already kept in a buffer on the GPU that a shader can read.
+
+- **The plain way**: every lit pixel walks all the lights. Right for a dozen lights, and too slow for hundreds.
+- **Forward+**: a compute stage sorts the lights into the tiles of the screen (or into clusters, which also cut by depth), and a pixel walks only the lights of its tile. It needs the depth drawn first in a pass of its own, which a compute stage then reads, and a list of lights for each tile in a buffer. Rain has compute stages, buffers and targets; it does not have a compute stage that reads a texture.
+- **A cheaper middle**: the lights in a grid of the world round the camera, filled by a compute stage from the lasers' buffer, as the rocks are sorted today. No depth pass, and the same list serves the fog of J.
+
+The shape in Rain is one more function beside `sunLit`: what the lights near a point add to it. Shadows from the lasers are not meant.
+
+### J. Volumetric fog
+
+Asked for by Philip on 2027-01-01 as **a stretch goal, not soon**: fog that a laser lights up as it flies through. It follows I, since it reads the same lights. The usual way is a grid of the view (a texture of three dimensions, wide, high and deep) that a compute stage fills with how much light is scattered in each cell, and that every shader reads by where its pixel is. It needs textures of three dimensions in Rain and in Ez's shaders, and a compute stage that writes one.
+
+### K. Rocks with depth in their surface (SPOM)
+
+Asked for by Philip on 2027-01-01: silhouette parallax occlusion mapping, as the way to detail on near rocks without a pipeline of meshes, and one that scales: few steps on weak hardware, many on strong. His reference is `D:\Projects\test-stuff\SPOM` (read only), three versions of a Godot shader he made after an example.
+
+What the reference does, in the fragment stage:
+
+1. **Parallax**: it walks along the way the camera looks, in the space of the surface, through layers of a height map (8 to 32, more where the surface is seen at a slant) until it is under the surface, and reads color and normal there in place of where the pixel is.
+2. **Self shadow**: the same walk toward the light, from the point that was found.
+3. **The silhouette**: where the surface turns away from the camera, a pixel whose height is under a threshold is left out, so the edge of the rock is as rough as its surface. The threshold grows toward the edge.
+4. **Depth adjustment**, which Philip names as important and the harder part (`SPOM_2`): the pixel writes the depth of the point that was found, not of the flat triangle, so that two rocks, a shot and a rock, and the shadow maps meet the surface where it is seen.
+
+What Rain and Ez need for it:
+
+- A height map for the rock beside its color and normal. The texture set the rock uses has one ('disp').
+- Loops in a shader are there. **A fragment stage that writes its depth is not**: a new rule in `Specification/Shaders.md` and in the GLSL that is written. It also costs: the GPU can no longer leave out a hidden pixel before it runs the stage.
+- Reading a texture at a level that is given, since inside the walk the GPU cannot choose the level by itself.
+- The shadow maps: a rock drawn into them is the flat model, so the shadow a rock receives must be asked about the point that was found, and the bias may need to grow by the depth of the surface.
+
+Order within it: 1 on the near level of detail, then 3, then 4, then 2.
+
 ## Order
 
 Suggested: **A1 and A2 first**, since D, F and good-looking E all build on them, and shadows are the most visible gain for what the game already draws. **B next**, as a short break between two large pieces; it makes the demo feel finished for little work. Then **A3 to A5**, then **C**, then **D**, **E** and **F** in the order Philip wants the long-term goals.
 
-**2027-01-01: A, B and C are built.** **G is built too, and D as far as its steps 1 and 2.** Next suggested: the rest of **D** (clusters), **E** and **F** in the order Philip chooses. **H** waits.
+**2027-01-01: A, B and C are built.** **G is built too, and D as far as its steps 1 and 2.** Next suggested: the rest of **D** (clusters), **E** and **F** in the order Philip chooses. **H** waits. Added by Philip the same day: **K** (SPOM, for detail on near rocks), **I** (light from the lasers, to be thought through first) and **J** (volumetric fog, a stretch goal after I).
 
 C is last of the near ones because it is mostly putting together what exists, and its third step (health and gems on screen) is worth more once sound and shadows are in.
