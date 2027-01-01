@@ -162,6 +162,57 @@ piece Ragdoll
 		}
 	}
 	
+	# Turns the doll as one thing, as JerkRagdolls does: every body is given the same turning speed, the
+	# mean of what they all have, brought toward the speed that would stand the doll upright. Each frame,
+	# before `Physics.update`. So the joints move only by what drives them, and the whole doll leans back
+	# up as far as `ratio` says: 0 for not at all, 1 for at once.
+	#
+	# `stem` is the node that says how the doll stands, its hips; `wanted` is the pose it is driven to,
+	# `up` the way that is up, `damp` how much of the turning is lost in a second, `dt` the time of a frame.
+	func me.pin(skeleton Graphics.Skeleton, wanted Graphics.SkinPose, stem Int32, up Vec3, ratio Num, damp Num, dt Num)
+	{
+		var sum = Vec3(0, 0, 0)
+		var count Num = 0
+		for index = Int32.countTo(skeleton.nodeCount) {
+			if me.has[Count::index] {
+				var speed = B3.bodyGetAngularVelocity(me.bodies[Count::index].id())
+				sum += Vec3(speed.x, speed.y, speed.z)
+				count += 1
+			}
+		}
+		if count == 0 { return }
+		var turning = sum * (1.0 / count)
+		
+		if ratio > 0 and me.has[Count::stem] {
+			# Which way the model's own up points now: the stem as it is, less how the pose turns the stem.
+			var nothing = Vec3(0, 0, 0)
+			var model = Mat4(nothing, me.turn(stem)).transform(Mat4(nothing, back(turnOf(wanted.node(stem)))))
+			var stands = model.transform(Vec4(0, 1, 0, 0)).xyz
+			var axis = stands.cross(up)
+			var sine = axis.length()
+			if sine > 0.0001 {
+				# The shortest turn to upright has no part about `up`, so it never spins the doll.
+				var angle = sine.min(1).asin()
+				if stands.dot(up) < 0 { angle = 3.14159 - angle }
+				var pinned = axis * (angle / sine / dt.max(0.004))
+				turning = turning.lerp(pinned, ratio * ratio)
+			}
+		}
+		if damp > 0 { turning = turning * (1.0 - (damp * dt).min(1)) }
+		
+		for index = Int32.countTo(skeleton.nodeCount) {
+			if me.has[Count::index] { B3.bodySetAngularVelocity(me.bodies[Count::index].id(), B3.Vec3(turning.x, turning.y, turning.z)) }
+		}
+	}
+	
+	# How far the doll leans: the angle between the model's own up and `up`, in radians.
+	func me.leans(wanted Graphics.SkinPose, stem Int32, up Vec3) Num
+	{
+		var nothing = Vec3(0, 0, 0)
+		var model = Mat4(nothing, me.turn(stem)).transform(Mat4(nothing, back(turnOf(wanted.node(stem)))))
+		return model.transform(Vec4(0, 1, 0, 0)).xyz.dot(up).clamp(-1, 1).acos()
+	}
+	
 	# How far the doll is from a pose, as the angle between how a bone is turned in its parent and how the
 	# pose wants it, in radians: the mean over its joints.
 	func me.off(skeleton Graphics.Skeleton, wanted Graphics.SkinPose) Num

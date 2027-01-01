@@ -19,6 +19,7 @@ using Ez.Math
 #	-drive 8        Pulls its joints toward an animation, this strongly: from `-clip` to `-other` and back.
 #	-other 18       The animation it is driven toward and back from.
 #	-hold 1         Holds its hips in the air.
+#	-pin 0.5        Stands the whole doll upright, this much: with `-drive` it stands on its own feet.
 #	-shapes 0       Works the shape of each bone out of its length, in place of those of the Godot scene.
 #	-lean 0.3       How hard its head is pushed aside as it is dropped.
 
@@ -92,6 +93,7 @@ var other Int32 = 18                    # The animation it is driven toward and 
 var hertz Num = 0                       # and how strongly: 0 for a doll that only falls.
 var shaped Bool = true                   # Whether the bones have the shapes of the FloppyFliers scene.
 var shapes RagdollShapes
+var pinned Num = 0                       # How much the whole doll is stood upright: 0 for not at all.
 var held Bool = false                   # Whether its hips are held in the air.
 var lean Num = 0.3
 var clock Num = 0
@@ -108,6 +110,7 @@ init main()
 		if word == "-other" { other = Int32::number }
 		if word == "-drive" { hertz = number }
 		if word == "-hold" { held = number > 0.5 }
+		if word == "-pin" { pinned = number }
 		if word == "-shapes" { shaped = number > 0.5 }
 		if word == "-lean" { lean = number }
 		if word == "-model" { model = argument }
@@ -170,6 +173,7 @@ func run()
 		wanted.set(skeleton, clip, clock)
 		wanted.blend(skeleton, other, clock, 0.5 - 0.5 * (clock * 1.0472).cos())
 		doll.drive(skeleton, wanted, hertz, 1)
+		if pinned > 0 { doll.pin(skeleton, wanted, 2, Vec3(0, 1, 0), pinned, 0, dt) }
 		Physics.update(dt)
 		doll.move(skeleton, pose)
 		
@@ -218,7 +222,7 @@ func report()
 	}
 	var hips = doll.at(2)
 	var head = doll.at(5)
-	Log.info("DOLL at `clock` s: hips `hips.x` `hips.y` `hips.z`, head `head.y`, bodies from `lowest` to `highest`, neck to head `(doll.at(5) - doll.at(4)).length()`, off the wanted pose by `doll.off(skeleton, wanted)`")
+	Log.info("DOLL at `clock` s: hips `hips.x` `hips.y` `hips.z`, head `head.y`, bodies from `lowest` to `highest`, neck to head `(doll.at(5) - doll.at(4)).length()`, off the wanted pose by `doll.off(skeleton, wanted)`, leans `doll.leans(wanted, 2, Vec3(0, 1, 0))`")
 }
 
 func render()
