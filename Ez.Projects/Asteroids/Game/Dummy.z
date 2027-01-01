@@ -81,6 +81,7 @@ module FigureDepth Ez.GPU.Shader
 		var moved = bones.get(Int32::vertex.bones.x).matrix.transform(place) * vertex.weights.x + bones.get(Int32::vertex.bones.y).matrix.transform(place) * vertex.weights.y + bones.get(Int32::vertex.bones.z).matrix.transform(place) * vertex.weights.z + bones.get(Int32::vertex.bones.w).matrix.transform(place) * vertex.weights.w
 		var surface Surface
 		surface.position = draw.transform.transform(Vec4(moved.xyz, 1.0))
+		surface.position.z = surface.position.z.max(0.0)    # As `Shaders.Shadow`: pressed flat onto the beginning of the map.
 		return surface
 	}
 	

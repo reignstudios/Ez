@@ -477,6 +477,7 @@ module Shadow Ez.GPU.Shader
 		if mesh.field.x == 0.0
 		{
 			surface.position = mesh.transform.transform(mesh.model.transform(Vec4(vertex.position, 1.0)))
+			surface.position.z = surface.position.z.max(0.0)
 			return surface
 		}
 
@@ -492,6 +493,12 @@ module Shadow Ez.GPU.Shader
 
 		var world = Ship.turn(vertex.position, instance.rotation.xyz) * scale + instance.positionScale.xyz
 		surface.position = mesh.transform.transform(Vec4(world, 1.0))
+		
+		# A thing nearer the sun than the map begins is pressed flat onto its beginning, so it still throws
+		# its shadow: a map begins a set way above what its part of the view holds (`SunShadows.above`),
+		# each map somewhere else, and a rock that the beginning went through threw half a shadow, or
+		# one in the one map and none in the next.
+		surface.position.z = surface.position.z.max(0.0)
 		return surface
 	}
 

@@ -52,6 +52,7 @@ def reliefDepth Num = 0.24              # How deep the surface of a near rock go
 def reliefMost Num = 0.06               # and no deeper than this part of the size of the rock.
 var withDummy Bool = true               # A big ragdoll floats ahead of the ship, to shoot at ('Game/Dummy.z'). `Game -nodummy`: without.
 var shootDummy Bool = false             # `Game -shoot`: a shot is pushed into the dummy every half second, for a test.
+var faceSun Num = 0                     # `Game -sun`: the camera looks at the sun, `-unsun` away from it. For a look at the shadows.
 var lookAtRock Bool = false             # `Game -rock`: the title screen looks at one large rock from near.
 def lookRadius Num = 6                  # That rock is this large,
 def lookAbove Num = 60                  # and this far above the ship.
@@ -102,6 +103,9 @@ init main()
 	for argument = arguments.each() {
 		if argument == "-play" { Menu.skipTitle() }
 		if argument == "-rock" { lookAtRock = true }
+		if argument == "-sun" { faceSun = 1 }
+		if argument == "-above1" { shadows.above = 1 }      # The maps begin right above what is seen: a test of what is pressed onto their beginning.
+		if argument == "-unsun" { faceSun = -1 }
 		if argument == "-nodummy" { withDummy = false }
 		if argument == "-nocontact" { contactShown = false }
 		if argument == "-shoot" { shootDummy = true }
@@ -253,6 +257,7 @@ func flightLoop()
 			SDL.setWindowTitle(Rain.context.window, "Asteroids - Gems: `gemsShown`")
 		}
 		
+		if faceSun != 0 { flight.cameraLook = flight.camera + Vec3(0.8, 1, -0.35) * (faceSun * 10.0) }
 		var view = Mat4.lookAt(flight.camera, flight.cameraLook, Norm3D(flight.cameraUp))
 		eye = flight.camera
 		
