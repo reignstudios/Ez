@@ -17,6 +17,16 @@ using Ez.Math
 #
 # `seen` is the `SurfaceView` of the frame. The amount is the share of a frame's motion that is blurred
 # (how long the shutter is open), 0 for none.
+#
+# The motion is never that of a vertex: a pixel is a place in the world, found from its depth, and the
+# blur is by where that place was on the screen a frame before. So ground that is drawn anew round the
+# camera every so often (rings that go a cell on, tiles that are laid elsewhere) does not blur when it
+# does so: the place is the same. What moves by itself says how far, from what it stands on in the world
+# and the time a frame before, and not from where it was drawn.
+#
+# `speeds` is false for a program whose surfaces keep something else in the `w` of their speed, and with
+# `added` a surface writes in `x` and `y` of its speed how far it went across the screen by itself, on
+# top of the camera's part (`RenderScale` reads the two the same way).
 object MotionBlur @needs(Context)
 {
 	var me.picture Texture?
@@ -27,6 +37,8 @@ object MotionBlur @needs(Context)
 	var me.before Mat4              # The world to the screen of the frame before,
 	var me.known Bool               # once there was one.
 	var me.most Num @public         # The longest blur, as a part of the screen.
+	var me.speeds Bool @public      # `w` of the speed of a surface says how it moves.
+	var me.added Bool @public       # `x` and `y` of it are how far it went by itself, whatever its `w`.
 	
 	init()
 	{
@@ -38,6 +50,8 @@ object MotionBlur @needs(Context)
 		me.before = Mat4.identity
 		me.known = false
 		me.most = 0.06
+		me.speeds = true
+		me.added = false
 	}
 	
 	# What the step draws to the window from now on goes into the picture, until `show`.
@@ -65,6 +79,8 @@ object MotionBlur @needs(Context)
 		blur.before = me.before
 		blur.amount = Vec4(amount, me.most, 0, 0)
 		if !me.known { blur.amount.x = 0 }
+		if !me.speeds { blur.amount.z = 1 }
+		if me.added { blur.amount.w = 1 }
 		seen.pushTo(step, 0)
 		SDL.pushGPUFragmentUniformData(step.commandBuffer, 1, blur, GPU.sizeof(Shaders.MotionBlur.Blur))
 		

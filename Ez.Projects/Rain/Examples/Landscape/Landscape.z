@@ -51,6 +51,7 @@ using Ez.Math
 #	-contact 0.5    How far a contact shadow is looked for, 0 for none,
 #	-thick 0.6      and how thick a thing is taken to be. `-showcontact` shows them alone.
 #	-hit 3          Throws a rock at the creature by itself after this many seconds (the H key throws one).
+#	-blur 0.6       How much of a frame's motion is blurred, 0 for none.
 #	-scale 0.5      Draws the world at that part of the window's size; `-notaa`, `-bilinear` ('Rain/Graphics-Scale.z').
 
 # --- Shaders --- #
@@ -760,6 +761,8 @@ var colored Num = 0
 var groundPipe RenderPipe
 var surfaces RenderTarget                # What is drawn with no light, for `Lit` to light.
 var litPipe RenderPipe
+var blur MotionBlur                     # Smears what moves across the screen, by how the camera moved and the wind.
+var blurred Num = 0.6                   # `-blur 0`: the share of a frame's motion that is blurred, 0 for none.
 var scale RenderScale                   # Draws the world no higher than 1080 pixels in a larger window, smoothed ('Rain/Graphics-Scale.z').
 var contactReach Num = 0.5              # How far a contact shadow is looked for, 0 for none (`-contact`, the X key),
 var contactThick Num = 0.6              # and how thick a thing is taken to be (`-thick`).
@@ -1128,6 +1131,7 @@ init main()
 		if word == "-soften" { softens = number }
 		if word == "-vary" { varied = number }
 		if word == "-wind" { windy = number }
+		if word == "-blur" { blurred = number }
 		if word == "-size" { sized = number }
 		if word == "-clouds" { cloudy = number }
 		if word == "-shafts" { hazy = number }
@@ -1150,6 +1154,9 @@ init main()
 	scale = RenderScale()
 	scale.speeds = false    # `w` of the speed of a surface is how much of its contact shadow is left out here,
 	scale.added = true      # and `x` and `y` how far it went by itself: a blade in the wind.
+	blur = MotionBlur()
+	blur.speeds = false
+	blur.added = true
 	groundPipe = RenderPipe(Ground, surfaces)
 	bladePipe = RenderPipe(Blades, surfaces)
 	bakePipe = RenderPipe(GrassBake, surface.colors)
@@ -1492,6 +1499,7 @@ func render()
 	}
 	
 	# Then one triangle over the window, which lights each pixel from the surfaces.
+	blur.begin(step)
 	step.begin(litPipe, true, false)
 	var lighting = RenderPass(litPipe, step, false)
 	light.pushTo(step, 0)
@@ -1511,6 +1519,10 @@ func render()
 	shadows.bindTo(lighting, 5)
 	SDL.drawGPUPrimitives(lighting.renderPass, 3, 1, 0, 0)
 	lighting.end()
+	
+	# The picture blurred by how it moved. The ground is drawn anew round the camera every so often, and
+	# does not blur then: the blur is by where a place of the world was, and not a vertex (`MotionBlur`).
+	blur.show(step, surfaces, nearest, view, blurred)
 	
 	# The picture to the window, smoothed and as large as it.
 	scale.show(step, surfaces, nearest, view)

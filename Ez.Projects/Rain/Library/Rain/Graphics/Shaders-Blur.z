@@ -9,6 +9,8 @@ module MotionBlur Ez.GPU.Shader
 	{
 		var me.before Mat4      # The world to the screen, a frame before.
 		var me.amount Vec4      # `x`: how much of the way is blurred, 0 for none. `y`: the longest blur, as a part of the screen.
+		                        # `z`: 1 when `w` of the speed of a surface is not how it moves. `w`: 1 when `x` and `y` of the
+		                        # speed are how far a surface went by itself, on top of the camera's part.
 	}
 	
 	struct Seen { var me.position Vec4 }
@@ -34,6 +36,7 @@ module MotionBlur Ez.GPU.Shader
 		
 		# A surface that is held (`w` of its speed is 1) goes with the camera, and stays sharp.
 		var speed = speeds.sampleLevel(at, 0.0)
+		if blur.amount.z > 0.5 { speed.w = 0.0 }
 		if speed.w > 0.5 and speed.w < 1.5 { return here }
 		
 		# Where the surface is in the world: nothing there is the sky, which is far away and only turns.
@@ -50,6 +53,7 @@ module MotionBlur Ez.GPU.Shader
 		# A surface that says how far it went itself (`w` of its speed is 2) is blurred by that: a thing
 		# that moves in the world, and not only by how the camera moved.
 		if speed.w > 1.5 { moved = speed.xy * blur.amount.x }
+		else blur.amount.w > 0.5 { moved = moved + speed.xy * blur.amount.x }
 		var long = moved.length()
 		if long < 0.0007 { return here }
 		if long > blur.amount.y { moved = moved * (blur.amount.y / long) }
@@ -62,7 +66,7 @@ module MotionBlur Ez.GPU.Shader
 		for index = Int32.countTo(8) {
 			var place = at + moved * ((Num::index + speck) / 8.0 - 0.5)
 			var other = speeds.sampleLevel(place, 0.0).w
-			if other > 0.5 and other < 1.5 { continue }
+			if other > 0.5 and other < 1.5 and blur.amount.z < 0.5 { continue }
 			sum += picture.sampleLevel(place, 0.0).xyz
 			count += 1.0
 		}
