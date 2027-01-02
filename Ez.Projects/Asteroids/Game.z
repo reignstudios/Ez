@@ -15,7 +15,7 @@ var rockDraw IndirectDraw                       # A draw for each level, with ho
 var dust DustField.Dust
 var blur MotionBlur                     # Smears what moves across the screen, by how the camera moved.
 var scale RenderScale                   # Draws the world smaller than a large window, and shows it as large: no higher than 1080 pixels.
-                                        # Its arguments are in 'Rain/Graphics-Scale.z': `Game -scale 0.5`, `-notaa`, `-bilinear`.
+                                        # Its arguments are in 'Rain/Graphics-Scale.z': `Game -scale 0.5`, `-fxaa`, `-taa`, `-bilinear`.
 var blurred Num = 1                     # `Game -blur 0`: the share of a frame's motion that is blurred, 0 for none.
 var haze Haze.Haze                      # The haze of the field, lit by the sun: the shadows of the rocks stand in it.
 var marks Marks.Marks                   # The marks shots leave on what they hit, drawn into the surfaces.

@@ -383,3 +383,205 @@ module Temporal Ez.GPU.Shader
 		return Vec4(mean + (soft - mean) * much, much)
 	}
 }
+
+# SMAA (Jimenez and others, "Subpixel Morphological Antialiasing"), in three passes, each one triangle
+# over a picture as large as the one it reads. It finds the edges of the picture, then for every edge the
+# line that the steps along it stand for, and blends each pixel with the one across the edge by how much
+# of it that line cuts off: a step becomes a slope, and what is no edge stays as sharp as it was.
+#
+# The line is worked out here for each edge, where SMAA reads it from two tables, and a step that runs
+# at 45 degrees is smoothed as the steps along x and y it is made of: SMAA has a search of its own for those.
+
+# The first pass: `x` is 1 where a pixel differs from the one left of it, `y` where from the one above.
+# `large.z` of the sizes is how far apart two pixels are in brightness before that is an edge.
+module SmaaEdges Ez.GPU.Shader
+{
+	struct Seen { var me.position Vec4 }
+	
+	var sizes ScaleSizes            # Uniform 0 of the fragment stage.
+	var picture Ez.GPU.Texture2D    # Texture 0.
+	
+	func vert(index Ez.GPU.VertexIndex) Seen
+	{
+		var seen Seen
+		seen.position = screenTriangle(index.vertex)
+		return seen
+	}
+	
+	func frag(drawn Seen) Vec4
+	{
+		var pixel = Ez.GPU.pixel()
+		var at = Vec2(pixel.x * sizes.small.z, pixel.y * sizes.small.w)
+		var here = brightOf(picture.sampleLevel(at, 0.0).xyz)
+		var left = brightOf(picture.sampleLevel(at - Vec2(sizes.small.z, 0.0), 0.0).xyz)
+		var above = brightOf(picture.sampleLevel(at - Vec2(0.0, sizes.small.w), 0.0).xyz)
+		var right = brightOf(picture.sampleLevel(at + Vec2(sizes.small.z, 0.0), 0.0).xyz)
+		var below = brightOf(picture.sampleLevel(at + Vec2(0.0, sizes.small.w), 0.0).xyz)
+		
+		# An edge that is much fainter than another at the same pixel is left out: it is the soft side of that one.
+		var byLeft = (here - left).abs()
+		var byAbove = (here - above).abs()
+		var most = byLeft.max(byAbove).max((here - right).abs()).max((here - below).abs())
+		var found = Vec4(0.0, 0.0, 0.0, 1.0)
+		if byLeft > sizes.large.z and byLeft > most * 0.5 { found.x = 1.0 }
+		if byAbove > sizes.large.z and byAbove > most * 0.5 { found.y = 1.0 }
+		return found
+	}
+}
+
+# For `SmaaWeights`: how high the line stands at an end of an edge, over the edge: half a pixel toward
+# the other side where the edge turns that way there, half toward this side where it turns this way, and
+# on the edge where it does neither or both.
+func smaaEnd(toOther Num, toSelf Num) Num
+{
+	if toOther > 0.5 and toSelf < 0.5 { return 0.5 }
+	if toSelf > 0.5 and toOther < 0.5 { return -0.5 }
+	return 0.0
+}
+
+# For `SmaaWeights`: how much of the pixel on the other side of an edge the line cuts off (`x`), and how
+# much of the one on this side (`y`). The edge is `long` pixels long, this pixel is `before` pixels from
+# its first end, and the line stands `first` and `last` high at its ends: from one to the other where it
+# turns opposite ways (a step), and down to the edge at its middle where it does not (an end or a dent).
+func smaaCut(before Num, long Num, first Num, last Num) Vec2
+{
+	var other = 0.0
+	var mine = 0.0
+	var half = long * 0.5
+	for index = Int32.countTo(8) {
+		var along = before + (Num::index + 0.5) / 8.0
+		var high = 0.0
+		if first * last < 0.0 { high = first + (last - first) * along / long }
+		else along < half { high = first * (1.0 - along / half) }
+		else { high = last * (along - half) / half }
+		if high > 0.0 { other += high }
+		else { mine -= high }
+	}
+	return Vec2(other / 8.0, mine / 8.0)
+}
+
+# The second pass: for a pixel with an edge, how much it and the pixel across the edge take of each other.
+# `x`: this pixel of the one above, `y`: the one above of this. `z`: this pixel of the one left of it,
+# `w`: the one left of it of this.
+module SmaaWeights Ez.GPU.Shader
+{
+	struct Seen { var me.position Vec4 }
+	
+	var sizes ScaleSizes            # Uniform 0 of the fragment stage.
+	var edges Ez.GPU.Texture2D      # Texture 0: what `SmaaEdges` wrote.
+	
+	func vert(index Ez.GPU.VertexIndex) Seen
+	{
+		var seen Seen
+		seen.position = screenTriangle(index.vertex)
+		return seen
+	}
+	
+	# The edges of the pixel at `x` and `y`, counted in pixels.
+	func edgesAt(x Num, y Num) Vec4
+	{
+		return edges.sampleLevel(Vec2(x * sizes.small.z, y * sizes.small.w), 0.0)
+	}
+	
+	func frag(drawn Seen) Vec4
+	{
+		var pixel = Ez.GPU.pixel()
+		var here = edgesAt(pixel.x, pixel.y)
+		var taken = Vec4(0.0, 0.0, 0.0, 0.0)
+		
+		# The edge over the pixel: how far it goes on to the left and to the right, up to 16 pixels, and
+		# which way it turns at each end. An end that was not found does not turn.
+		if here.y > 0.5 {
+			var left = 0.0
+			var right = 0.0
+			var goingLeft = 1.0
+			var goingRight = 1.0
+			for index = Int32.countTo(16) {
+				var far = Num::index + 1.0
+				if goingLeft > 0.5 {
+					if edgesAt(pixel.x - far, pixel.y).y > 0.5 { left = far }
+					else { goingLeft = 0.0 }
+				}
+				if goingRight > 0.5 {
+					if edgesAt(pixel.x + far, pixel.y).y > 0.5 { right = far }
+					else { goingRight = 0.0 }
+				}
+			}
+			var first = 0.0
+			var last = 0.0
+			if goingLeft < 0.5 { first = smaaEnd(edgesAt(pixel.x - left, pixel.y - 1.0).x, edgesAt(pixel.x - left, pixel.y).x) }
+			if goingRight < 0.5 { last = smaaEnd(edgesAt(pixel.x + right + 1.0, pixel.y - 1.0).x, edgesAt(pixel.x + right + 1.0, pixel.y).x) }
+			var cut = smaaCut(left, left + right + 1.0, first, last)
+			taken.x = cut.y
+			taken.y = cut.x
+		}
+		
+		# The edge left of the pixel, the same way along y.
+		if here.x > 0.5 {
+			var up = 0.0
+			var down = 0.0
+			var goingUp = 1.0
+			var goingDown = 1.0
+			for index = Int32.countTo(16) {
+				var far = Num::index + 1.0
+				if goingUp > 0.5 {
+					if edgesAt(pixel.x, pixel.y - far).x > 0.5 { up = far }
+					else { goingUp = 0.0 }
+				}
+				if goingDown > 0.5 {
+					if edgesAt(pixel.x, pixel.y + far).x > 0.5 { down = far }
+					else { goingDown = 0.0 }
+				}
+			}
+			var first = 0.0
+			var last = 0.0
+			if goingUp < 0.5 { first = smaaEnd(edgesAt(pixel.x - 1.0, pixel.y - up).y, edgesAt(pixel.x, pixel.y - up).y) }
+			if goingDown < 0.5 { last = smaaEnd(edgesAt(pixel.x - 1.0, pixel.y + down + 1.0).y, edgesAt(pixel.x, pixel.y + down + 1.0).y) }
+			var cut = smaaCut(up, up + down + 1.0, first, last)
+			taken.z = cut.y
+			taken.w = cut.x
+		}
+		return taken
+	}
+}
+
+# The third pass: each pixel with what it takes of the four next to it.
+module SmaaBlend Ez.GPU.Shader
+{
+	struct Seen { var me.position Vec4 }
+	
+	var sizes ScaleSizes            # Uniform 0 of the fragment stage.
+	var picture Ez.GPU.Texture2D    # Texture 0: the frame as it was drawn. 1: what `SmaaWeights` wrote.
+	var weights Ez.GPU.Texture2D
+	
+	func vert(index Ez.GPU.VertexIndex) Seen
+	{
+		var seen Seen
+		seen.position = screenTriangle(index.vertex)
+		return seen
+	}
+	
+	func frag(drawn Seen) Vec4
+	{
+		var pixel = Ez.GPU.pixel()
+		var oneX = sizes.small.z
+		var oneY = sizes.small.w
+		var at = Vec2(pixel.x * oneX, pixel.y * oneY)
+		var here = picture.sampleLevel(at, 0.0).xyz
+		var own = weights.sampleLevel(at, 0.0)
+		var ofAbove = own.x
+		var ofLeft = own.z
+		var ofBelow = weights.sampleLevel(at + Vec2(0.0, oneY), 0.0).y
+		var ofRight = weights.sampleLevel(at + Vec2(oneX, 0.0), 0.0).w
+		var sum = ofAbove + ofLeft + ofBelow + ofRight
+		if sum < 0.004 { return Vec4(here, 1.0) }
+		
+		var part = 1.0
+		if sum > 1.0 { part = 1.0 / sum }
+		var others = picture.sampleLevel(at - Vec2(0.0, oneY), 0.0).xyz * ofAbove
+		others += picture.sampleLevel(at - Vec2(oneX, 0.0), 0.0).xyz * ofLeft
+		others += picture.sampleLevel(at + Vec2(0.0, oneY), 0.0).xyz * ofBelow
+		others += picture.sampleLevel(at + Vec2(oneX, 0.0), 0.0).xyz * ofRight
+		return Vec4(here * (1.0 - sum * part) + others * part, 1.0)
+	}
+}

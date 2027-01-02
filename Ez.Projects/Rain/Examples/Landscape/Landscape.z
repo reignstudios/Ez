@@ -51,8 +51,8 @@ using Ez.Math
 #	-contact 0.5    How far a contact shadow is looked for, 0 for none,
 #	-thick 0.6      and how thick a thing is taken to be. `-showcontact` shows them alone.
 #	-hit 3          Throws a rock at the creature by itself after this many seconds (the H key throws one).
-#	-blur 0.6       How much of a frame's motion is blurred, 0 for none.
-#	-scale 0.5      Draws the world at that part of the window's size; `-notaa`, `-bilinear` ('Rain/Graphics-Scale.z').
+#	-blur 1         How much of a frame's motion is blurred, 0 for none.
+#	-scale 0.5      Draws the world at that part of the window's size; `-fxaa`, `-taa`, `-bilinear` ('Rain/Graphics-Scale.z').
 
 # --- Shaders --- #
 
@@ -762,7 +762,7 @@ var groundPipe RenderPipe
 var surfaces RenderTarget                # What is drawn with no light, for `Lit` to light.
 var litPipe RenderPipe
 var blur MotionBlur                     # Smears what moves across the screen, by how the camera moved and the wind.
-var blurred Num = 0.6                   # `-blur 0`: the share of a frame's motion that is blurred, 0 for none.
+var blurred Num = 1                     # `-blur 0`: the share of a frame's motion that is blurred, 0 for none.
 var scale RenderScale                   # Draws the world no higher than 1080 pixels in a larger window, smoothed ('Rain/Graphics-Scale.z').
 var contactReach Num = 0.5              # How far a contact shadow is looked for, 0 for none (`-contact`, the X key),
 var contactThick Num = 0.6              # and how thick a thing is taken to be (`-thick`).

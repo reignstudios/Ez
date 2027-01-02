@@ -21,13 +21,15 @@ using Ez.Math
 # How the picture is made as large as the window is `how`: by the sampler alone (`bilinear`, soft), or
 # by FSR 1 (`fsr1`), which keeps an edge an edge and then sharpens, by `sharpness` from 0 to 1.
 #
-# `smooth` takes the steps off the edges first, in the picture as it was drawn (FXAA). It holds for a
-# window that is drawn as it is too.
+# `smooth` takes the steps off the edges first, in the picture as it was drawn: `smaa` makes a slope of
+# each step and leaves the rest as sharp as it was, `fxaa` is cheaper and softer, `none` leaves the
+# steps. It holds for a window that is drawn as it is too.
 #
-# `temporal` smooths a pixel that stands still over many frames instead (TAA), which is sharper, and
-# blends to `smooth` for a pixel by how fast it moves across the screen, where the mean of many frames
-# breaks down: from `stillBelow` pixels in a frame to `movingAbove`. Each frame is then drawn a part of
-# a pixel aside, so the program hands its projection through `aside`, and `show` takes the surfaces:
+# `temporal` smooths a pixel that stands still over many frames instead (TAA), and blends to `smooth`
+# for a pixel by how fast it moves across the screen, where the mean of many frames breaks down: from
+# `stillBelow` pixels in a frame to `movingAbove`. It is off unless asked for. Each frame is then drawn
+# a part of a pixel aside, so the program hands its projection through `aside`, and `show` takes the
+# surfaces. A program writes the two so, and they do nothing more without `temporal`:
 #
 #	scale.begin(step)
 #	var toScreen = scale.aside(step, projection).transform(view)    # Draw everything with this one.
@@ -41,13 +43,14 @@ using Ez.Math
 # and with `added` a surface writes in `x` and `y` of its speed how far it went across the screen by
 # itself since the frame before, on top of that: half of what it went on a screen from -1 to 1, y down.
 #
-# A `RenderScale` is made as Rain draws by itself: FSR 1 and `temporal`. The arguments of the program
+# A `RenderScale` is made as Rain draws by itself: FSR 1 and SMAA. The arguments of the program
 # change it, for a look at each part, in every program that has one:
 #
 #	-scale 0.5      `fixed`: that part of the window, whatever its size. 1: as large as the window.
 #	-bilinear       Made larger by the sampler alone.
 #	-sharp 0.8      `sharpness`.
-#	-notaa          Without `temporal`, and `-fxaa`: with `smooth` then.
+#	-fxaa           `smooth`: FXAA in place of SMAA, and `-noaa`: neither. `-edge 0.075`: `edge`, of SMAA.
+#	-taa            `temporal`.
 #	-still 0.25     `stillBelow`, `-moving 2`: `movingAbove`, `-fresh 0.04`: `fresh`.
 #	-changed 0.06   `changed`: how far a pixel's mean may be from the colors round it before it is taken to move.
 #	-showtaa        `shown`: green where a pixel is the mean of many frames, red where it is this frame's alone.
@@ -70,7 +73,15 @@ object RenderScale @needs(Context)
 	enum How { bilinear  fsr1 }
 	
 	var me.how How @public
-	var me.smooth Bool @public      # FXAA, before the picture is made larger.
+	enum Smooth { none  fxaa  smaa }
+	
+	var me.smooth Smooth @public    # How the steps are taken off the edges, before the picture is made larger.
+	var me.edge Num @public         # Of `smaa`: two pixels this far apart in brightness have an edge between them.
+	var me.edged Texture?           # Where the edges are, and how much each pixel takes of the ones next to it: the first two passes of SMAA.
+	var me.weighed Texture?
+	var me.edgePipe RenderPipe
+	var me.weightPipe RenderPipe
+	var me.blendPipe RenderPipe
 	var me.sharpness Num @public    # Of `fsr1`.
 	var me.smoothed Texture?        # The picture after FXAA, when another pass reads it.
 	var me.grown Texture?           # The picture as large as the window, between the two passes of FSR 1.
@@ -117,13 +128,19 @@ object RenderScale @needs(Context)
 		me.most = 1080
 		me.fixed = 0
 		me.how = How.fsr1
-		me.smooth = false
+		me.smooth = Smooth.smaa
 		me.sharpness = 0.8
 		me.smoothed = nil
 		me.grown = nil
 		me.smoothPipe = RenderPipe.flat(Shaders.Fxaa)
+		me.edgePipe = RenderPipe.flat(Shaders.SmaaEdges)
+		me.weightPipe = RenderPipe.flat(Shaders.SmaaWeights)
+		me.blendPipe = RenderPipe.flat(Shaders.SmaaBlend)
+		me.edge = 0.075
+		me.edged = nil
+		me.weighed = nil
 		me.temporalPipe = RenderPipe.flat(Shaders.Temporal)
-		me.temporal = true
+		me.temporal = false
 		me.speeds = true
 		me.shown = false
 		me.changed = 0.06
@@ -152,6 +169,7 @@ object RenderScale @needs(Context)
 			if asked == 4 { me.movingAbove = number }
 			if asked == 5 { me.fresh = number }
 			if asked == 6 { me.changed = number }
+			if asked == 7 { me.edge = number }
 			asked = 0
 			if argument == "-scale" { asked = 1 }
 			if argument == "-sharp" { asked = 2 }
@@ -159,7 +177,11 @@ object RenderScale @needs(Context)
 			if argument == "-moving" { asked = 4 }
 			if argument == "-fresh" { asked = 5 }
 			if argument == "-changed" { asked = 6 }
-			if argument == "-fxaa" { me.smooth = true }
+			if argument == "-fxaa" { me.smooth = Smooth.fxaa }
+			if argument == "-smaa" { me.smooth = Smooth.smaa }
+			if argument == "-noaa" { me.smooth = Smooth.none }
+			if argument == "-taa" { me.temporal = true }
+			if argument == "-edge" { asked = 7 }
 			if argument == "-bilinear" { me.how = How.bilinear }
 			if argument == "-notaa" { me.temporal = false }
 			if argument == "-showtaa" { me.shown = true }
@@ -185,7 +207,7 @@ object RenderScale @needs(Context)
 		if width >= step.width and height >= step.height {
 			width = step.width
 			height = step.height
-			if !me.smooth and !me.temporal { return }
+			if me.smooth == Smooth.none and !me.temporal { return }
 		}
 		
 		if me.picture == nil or me.width != width or me.height != height or me.fullWidth != step.width or me.fullHeight != step.height {
@@ -193,6 +215,8 @@ object RenderScale @needs(Context)
 			if me.picture == nil or me.width != width or me.height != height {
 				me.picture = Texture(describeTarget(width, height, format, SDL.gpu_textureusage_color_target))
 				me.smoothed = Texture(describeTarget(width, height, format, SDL.gpu_textureusage_color_target))
+				me.edged = Texture(describeTarget(width, height, format, SDL.gpu_textureusage_color_target))
+				me.weighed = Texture(describeTarget(width, height, format, SDL.gpu_textureusage_color_target))
 				me.pastFirst = Texture(describeTarget(width, height, format, SDL.gpu_textureusage_color_target))
 				me.pastSecond = Texture(describeTarget(width, height, format, SDL.gpu_textureusage_color_target))
 				me.known = false
@@ -267,8 +291,7 @@ object RenderScale @needs(Context)
 		if !picture or !smoothed or !first or !second { return }
 		
 		# The steps off the edges, for what moves.
-		step.drawInto(smoothed.gpu)
-		me.draw(step, me.smoothPipe, picture.gpu, ScaleSizes(me.width, me.height, me.width, me.height))
+		me.soften(step, picture.gpu, smoothed.gpu)
 		
 		var read = first.gpu
 		var written = second.gpu
@@ -323,14 +346,45 @@ object RenderScale @needs(Context)
 		
 		# The steps off the edges: into a picture of the same size, or the window when that is the size.
 		var from = picture.gpu
-		if me.smooth {
-			if larger { step.drawInto(smoothed.gpu) }
-			me.draw(step, me.smoothPipe, from, ScaleSizes(me.width, me.height, me.width, me.height))
+		if me.smooth != Smooth.none {
+			if larger { me.soften(step, from, smoothed.gpu) }
+			else { me.soften(step, from, nil) }
 			step.drawToWindow()
 			from = smoothed.gpu
 		}
 		if !larger { return }
 		me.grow(step, from)
+	}
+	
+	# Takes the steps off the edges of `from`, as `smooth` says (FXAA where it says none), into `into`:
+	# a picture of the same size, or `nil` for what the step draws to for the window.
+	func me.soften(step RenderStep, from SDL.GPUTexture*, into SDL.GPUTexture*)
+	{
+		var sizes = ScaleSizes(me.width, me.height, me.width, me.height)
+		ref edged = me.edged
+		ref weighed = me.weighed
+		if me.smooth != Smooth.smaa or !edged or !weighed {
+			step.drawToWindow()
+			if into { step.drawInto(into) }
+			me.draw(step, me.smoothPipe, from, sizes)
+			return
+		}
+		
+		sizes.large.z = me.edge
+		step.drawInto(edged.gpu)
+		me.draw(step, me.edgePipe, from, sizes)
+		step.drawInto(weighed.gpu)
+		me.draw(step, me.weightPipe, edged.gpu, sizes)
+		
+		step.drawToWindow()
+		if into { step.drawInto(into) }
+		step.begin(me.blendPipe, false, false)
+		var pass = RenderPass(me.blendPipe, step, false)
+		SDL.pushGPUFragmentUniformData(step.commandBuffer, 0, sizes, GPU.sizeof(ScaleSizes))
+		me.sampler.bindTo(pass, 0, from)
+		me.sampler.bindTo(pass, 1, weighed.gpu)
+		SDL.drawGPUPrimitives(pass.renderPass, 3, 1, 0, 0)
+		pass.end()
 	}
 	
 	# Draws `from`, which is as large as the picture, to the window: as large as it.
