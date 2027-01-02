@@ -50,6 +50,7 @@ using Ez.Math
 #	-bilinear       Made larger by the sampler alone.
 #	-sharp 0.8      `sharpness`.
 #	-fxaa           `smooth`: FXAA in place of SMAA, and `-noaa`: neither. `-edge 0.075`: `edge`, of SMAA.
+#	-nodiag         `diagonal` off: SMAA takes each edge between two steps alone.
 #	-taa            `temporal`.
 #	-still 0.25     `stillBelow`, `-moving 2`: `movingAbove`, `-fresh 0.04`: `fresh`.
 #	-changed 0.06   `changed`: how far a pixel's mean may be from the colors round it before it is taken to move.
@@ -59,7 +60,8 @@ using Ez.Math
 struct ScaleSizes
 {
 	var me.small Vec4       # Of what is read. `x` and `y`: how wide and high, in pixels. `z` and `w`: 1 over them.
-	var me.large Vec4       # Of what is written. `x` and `y`: how wide and high. `z`: how much `FsrRcas` sharpens.
+	var me.large Vec4       # Of what is written. `x` and `y`: how wide and high. `z`: how much `FsrRcas` sharpens, or the `edge` of SMAA.
+	                        # `w`: 1 where SMAA follows the line of an edge over the steps next to it (`RenderScale.diagonal`).
 	
 	init(width UInt32, height UInt32, toWidth UInt32, toHeight UInt32)
 	{
@@ -77,6 +79,7 @@ object RenderScale @needs(Context)
 	
 	var me.smooth Smooth @public    # How the steps are taken off the edges, before the picture is made larger.
 	var me.edge Num @public         # Of `smaa`: two pixels this far apart in brightness have an edge between them.
+	var me.diagonal Bool @public    # Of `smaa`: an edge is smoothed along the line of the steps next to it, which is what makes a slope near 45 degrees even.
 	var me.edged Texture?           # Where the edges are, and how much each pixel takes of the ones next to it: the first two passes of SMAA.
 	var me.weighed Texture?
 	var me.edgePipe RenderPipe
@@ -137,6 +140,7 @@ object RenderScale @needs(Context)
 		me.weightPipe = RenderPipe.flat(Shaders.SmaaWeights)
 		me.blendPipe = RenderPipe.flat(Shaders.SmaaBlend)
 		me.edge = 0.075
+		me.diagonal = true
 		me.edged = nil
 		me.weighed = nil
 		me.temporalPipe = RenderPipe.flat(Shaders.Temporal)
@@ -180,6 +184,7 @@ object RenderScale @needs(Context)
 			if argument == "-fxaa" { me.smooth = Smooth.fxaa }
 			if argument == "-smaa" { me.smooth = Smooth.smaa }
 			if argument == "-noaa" { me.smooth = Smooth.none }
+			if argument == "-nodiag" { me.diagonal = false }
 			if argument == "-taa" { me.temporal = true }
 			if argument == "-edge" { asked = 7 }
 			if argument == "-bilinear" { me.how = How.bilinear }
@@ -371,6 +376,7 @@ object RenderScale @needs(Context)
 		}
 		
 		sizes.large.z = me.edge
+		if me.diagonal { sizes.large.w = 1 }
 		step.drawInto(edged.gpu)
 		me.draw(step, me.edgePipe, from, sizes)
 		step.drawInto(weighed.gpu)

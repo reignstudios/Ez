@@ -389,25 +389,32 @@ module Temporal Ez.GPU.Shader
 # line that the steps along it stand for, and blends each pixel with the one across the edge by how much
 # of it that line cuts off: a step becomes a slope, and what is no edge stays as sharp as it was.
 #
-# The line is worked out here for each edge, where SMAA reads it from two tables, and a step that runs
-# at 45 degrees is smoothed as the steps along x and y it is made of: SMAA has a search of its own for those.
+# The line is worked out here for each edge, where SMAA reads it from two tables. An edge between two
+# steps is first taken alone: its line goes from half a pixel to one side at one end to half a pixel to
+# the other side at the other. That is right where every edge of a slope is as long as the next, and
+# wrong where they are not, most of all near 45 degrees, where edges of one pixel and of two take
+# turns: SMAA has a search along the diagonal for those. Here the edge is followed on over the steps
+# at both its ends instead (`follow`), and where they are the steps of one straight line, its line is
+# the one through them all. So it holds at every slope, and `w` of the `large` sizes turns it off.
 
-# The first pass: `x` is 1 where a pixel differs from the one left of it, `y` where from the one above.
-# `large.z` of the sizes is how far apart two pixels are in brightness before that is an edge.
+# The first pass: `x` says whether a pixel differs from the one left of it, `y` whether from the one
+# above: 1 where the pixel is the brighter of the two and 0.5 where it is the darker, so that the two
+# sides of a thin line are not taken for one edge. `large.z` of the sizes is how far apart two pixels
+# are in brightness before that is an edge.
 module SmaaEdges Ez.GPU.Shader
 {
 	struct Seen { var me.position Vec4 }
-	
+
 	var sizes ScaleSizes            # Uniform 0 of the fragment stage.
 	var picture Ez.GPU.Texture2D    # Texture 0.
-	
+
 	func vert(index Ez.GPU.VertexIndex) Seen
 	{
 		var seen Seen
 		seen.position = screenTriangle(index.vertex)
 		return seen
 	}
-	
+
 	func frag(drawn Seen) Vec4
 	{
 		var pixel = Ez.GPU.pixel()
@@ -417,14 +424,20 @@ module SmaaEdges Ez.GPU.Shader
 		var above = brightOf(picture.sampleLevel(at - Vec2(0.0, sizes.small.w), 0.0).xyz)
 		var right = brightOf(picture.sampleLevel(at + Vec2(sizes.small.z, 0.0), 0.0).xyz)
 		var below = brightOf(picture.sampleLevel(at + Vec2(0.0, sizes.small.w), 0.0).xyz)
-		
+
 		# An edge that is much fainter than another at the same pixel is left out: it is the soft side of that one.
 		var byLeft = (here - left).abs()
 		var byAbove = (here - above).abs()
 		var most = byLeft.max(byAbove).max((here - right).abs()).max((here - below).abs())
 		var found = Vec4(0.0, 0.0, 0.0, 1.0)
-		if byLeft > sizes.large.z and byLeft > most * 0.5 { found.x = 1.0 }
-		if byAbove > sizes.large.z and byAbove > most * 0.5 { found.y = 1.0 }
+		if byLeft > sizes.large.z and byLeft > most * 0.5 {
+			found.x = 0.5
+			if here > left { found.x = 1.0 }
+		}
+		if byAbove > sizes.large.z and byAbove > most * 0.5 {
+			found.y = 0.5
+			if here > above { found.y = 1.0 }
+		}
 		return found
 	}
 }
@@ -434,16 +447,17 @@ module SmaaEdges Ez.GPU.Shader
 # on the edge where it does neither or both.
 func smaaEnd(toOther Num, toSelf Num) Num
 {
-	if toOther > 0.5 and toSelf < 0.5 { return 0.5 }
-	if toSelf > 0.5 and toOther < 0.5 { return -0.5 }
+	if toOther > 0.25 and toSelf < 0.25 { return 0.5 }
+	if toSelf > 0.25 and toOther < 0.25 { return -0.5 }
 	return 0.0
 }
 
 # For `SmaaWeights`: how much of the pixel on the other side of an edge the line cuts off (`x`), and how
 # much of the one on this side (`y`). The edge is `long` pixels long, this pixel is `before` pixels from
 # its first end, and the line stands `first` and `last` high at its ends: from one to the other where it
-# turns opposite ways (a step), and down to the edge at its middle where it does not (an end or a dent).
-func smaaCut(before Num, long Num, first Num, last Num) Vec2
+# turns opposite ways (a step) or is `straight` (above 0.5: the line through the steps round it, which
+# may stay on one side), and down to the edge at its middle where it is neither (an end or a dent).
+func smaaCut(before Num, long Num, first Num, last Num, straight Num) Vec2
 {
 	var other = 0.0
 	var mine = 0.0
@@ -451,7 +465,7 @@ func smaaCut(before Num, long Num, first Num, last Num) Vec2
 	for index = Int32.countTo(8) {
 		var along = before + (Num::index + 0.5) / 8.0
 		var high = 0.0
-		if first * last < 0.0 { high = first + (last - first) * along / long }
+		if straight > 0.5 or first * last < 0.0 { high = first + (last - first) * along / long }
 		else along < half { high = first * (1.0 - along / half) }
 		else { high = last * (along - half) / half }
 		if high > 0.0 { other += high }
@@ -466,101 +480,213 @@ func smaaCut(before Num, long Num, first Num, last Num) Vec2
 module SmaaWeights Ez.GPU.Shader
 {
 	struct Seen { var me.position Vec4 }
-	
+
 	var sizes ScaleSizes            # Uniform 0 of the fragment stage.
 	var edges Ez.GPU.Texture2D      # Texture 0: what `SmaaEdges` wrote.
-	
+
 	func vert(index Ez.GPU.VertexIndex) Seen
 	{
 		var seen Seen
 		seen.position = screenTriangle(index.vertex)
 		return seen
 	}
-	
+
 	# The edges of the pixel at `x` and `y`, counted in pixels.
 	func edgesAt(x Num, y Num) Vec4
 	{
 		return edges.sampleLevel(Vec2(x * sizes.small.z, y * sizes.small.w), 0.0)
 	}
-	
+
+	# The same for an edge that runs either way, so that one search does for both. The pixel is `along`
+	# pixels along the way the edge runs and `across` pixels the other way: along x for the edge over a
+	# pixel, and along y for the edge left of it (`turned` above 0.5). `x`: its edge that runs that way,
+	# `y`: its edge that crosses it. Where the line is not followed, a darker side is an edge like a brighter.
+	func edgeAt(along Num, across Num, turned Num) Vec2
+	{
+		var found = Vec2(0.0, 0.0)
+		if turned > 0.5 {
+			var read = edgesAt(across, along)
+			found = Vec2(read.x, read.y)
+		}
+		else {
+			var read = edgesAt(along, across)
+			found = Vec2(read.y, read.x)
+		}
+		if sizes.large.w < 0.5 and found.x > 0.25 { found.x = 1.0 }
+		return found
+	}
+
+	# Follows the steps on from an end of an edge that is `long` pixels long and `own` bright: from the
+	# corner at `along` and the row `across` that the step there leads to, outward (`way` 1 or -1 along)
+	# and a row further at each step (`rise` 1 or -1 across). It goes on while each step is one pixel high
+	# and the edges between them are of one straight line: no two of them, this one too, differ by more
+	# than a pixel in length. 12 pixels at most. `x`: how far out from the corner the middle of the last
+	# whole edge is, and `y`: how many rows away, 0 for none. `z` and `w`: the same of the first edge
+	# that is not as long as this one.
+	func follow(along Num, across Num, way Num, rise Num, turned Num, own Num, long Num) Vec4
+	{
+		var found = Vec4(0.0, 0.0, 0.0, 0.0)
+		var corner = along
+		var row = across
+		var length = 0.0
+		var rows = 1.0
+		var least = long
+		var most = long
+		var going = 1.0
+		for index = Int32.countTo(12) {
+			if going > 0.5 {
+				var next = corner
+				if way < 0.0 { next = corner - 1.0 }
+				if (edgeAt(next, row, turned).x - own).abs() < 0.25 {
+					length += 1.0
+					corner += way
+				}
+				else length < 0.5 or most.max(length) - least.min(length) > 1.5 { going = 0.0 }
+				else {
+					least = least.min(length)
+					most = most.max(length)
+					var middle = (corner - along) * way - length * 0.5
+					found.x = middle
+					found.y = rows
+					if found.w < 0.5 and (length - long).abs() > 0.5 {
+						found.z = middle
+						found.w = rows
+					}
+
+					# On to the next row, where the edge steps there the same way and no other.
+					var before = edgeAt(corner, row - 1.0, turned).y
+					var after = edgeAt(corner, row, turned).y
+					if rise < 0.0 and before > 0.25 and after < 0.25 { row -= 1.0 }
+					else rise > 0.0 and after > 0.25 and before < 0.25 { row += 1.0 }
+					else { going = 0.0 }
+					rows += 1.0
+					length = 0.0
+				}
+			}
+		}
+		return found
+	}
+
+	# How much the pixel at `along` and `across` takes of the one across its edge (`x`), and that one of
+	# it (`y`): the edge over it, or the one left of it (`turned`).
+	func weigh(along Num, across Num, turned Num) Vec2
+	{
+		# How far the edge goes on before and after the pixel, up to 16 pixels, and which way it turns
+		# at each end. An end that was not found does not turn.
+		var own = edgeAt(along, across, turned).x
+		var left = 0.0
+		var right = 0.0
+		var goingLeft = 1.0
+		var goingRight = 1.0
+		for index = Int32.countTo(16) {
+			var far = Num::index + 1.0
+			if goingLeft > 0.5 {
+				if (edgeAt(along - far, across, turned).x - own).abs() < 0.25 { left = far }
+				else { goingLeft = 0.0 }
+			}
+			if goingRight > 0.5 {
+				if (edgeAt(along + far, across, turned).x - own).abs() < 0.25 { right = far }
+				else { goingRight = 0.0 }
+			}
+		}
+		var first = 0.0
+		var last = 0.0
+		var begin = along - left
+		var end = along + right + 1.0
+		var long = left + right + 1.0
+		if goingLeft < 0.5 { first = smaaEnd(edgeAt(begin, across - 1.0, turned).y, edgeAt(begin, across, turned).y) }
+		if goingRight < 0.5 { last = smaaEnd(edgeAt(end, across - 1.0, turned).y, edgeAt(end, across, turned).y) }
+
+		# Between two steps: the steps on from both ends. Where both lead to another edge of the same line,
+		# and the edge does not bend here (its own middle is within half a pixel of the line from one of
+		# those to the other), its line has their slope. It goes through the middle of an edge that is
+		# not as long as the others, which lies on the line where the others lie beside it: this one,
+		# where the edges next to it are both longer or both shorter, and else the nearest such on each side.
+		var straight = 0.0
+		if sizes.large.w > 0.5 and first * last < 0.0 {
+			var up = 1.0
+			if first < 0.0 { up = -1.0 }
+			var before = follow(begin, across - up, -1.0, -up, turned, own, long)
+			var after = follow(end, across + up, 1.0, up, turned, own, long)
+			if before.y > 0.5 and after.y > 0.5 {
+				# Counted from the first end of the edge, and up from it: toward the other side.
+				var fromAt = -before.x
+				var fromHigh = up * before.y
+				var toAt = long + after.x
+				var toHigh = -up * after.y
+				var slope = (toHigh - fromHigh) / (toAt - fromAt)
+				var bend = fromHigh + slope * (long * 0.5 - fromAt)
+				if bend.abs() <= 0.5 {
+					var throughAt = long * 0.5
+					var throughHigh = 0.0
+					var alone = (before.w - 1.0).abs() < 0.5 and (after.w - 1.0).abs() < 0.5
+					if !alone {
+						if before.w > 0.5 {
+							throughAt = -before.z
+							throughHigh = up * before.w
+							if after.w > 0.5 { slope = (-up * after.w - throughHigh) / (long + after.z - throughAt) }
+						}
+						else after.w > 0.5 {
+							throughAt = long + after.z
+							throughHigh = -up * after.w
+						}
+					}
+
+					# Held to what a straight line can be at an edge this long: its middle within half
+					# a pixel of the edge, and as steep as edges a pixel longer or shorter would be.
+					first = throughHigh - slope * throughAt
+					last = throughHigh + slope * (long - throughAt)
+					var middle = ((first + last) * 0.5).clamp(-0.5, 0.5)
+					var steepest = 1.0
+					if long > 1.5 { steepest = long / (2.0 * (long - 1.0)) }
+					var half = ((first - last) * 0.5 * up).clamp(long / (2.0 * (long + 1.0)), steepest) * up
+					first = (middle + half).clamp(-1.0, 1.0)
+					last = (middle - half).clamp(-1.0, 1.0)
+					straight = 1.0
+				}
+			}
+		}
+		var cut = smaaCut(left, long, first, last, straight)
+		return Vec2(cut.y, cut.x)
+	}
+
 	func frag(drawn Seen) Vec4
 	{
 		var pixel = Ez.GPU.pixel()
 		var here = edgesAt(pixel.x, pixel.y)
 		var taken = Vec4(0.0, 0.0, 0.0, 0.0)
-		
-		# The edge over the pixel: how far it goes on to the left and to the right, up to 16 pixels, and
-		# which way it turns at each end. An end that was not found does not turn.
-		if here.y > 0.5 {
-			var left = 0.0
-			var right = 0.0
-			var goingLeft = 1.0
-			var goingRight = 1.0
-			for index = Int32.countTo(16) {
-				var far = Num::index + 1.0
-				if goingLeft > 0.5 {
-					if edgesAt(pixel.x - far, pixel.y).y > 0.5 { left = far }
-					else { goingLeft = 0.0 }
-				}
-				if goingRight > 0.5 {
-					if edgesAt(pixel.x + far, pixel.y).y > 0.5 { right = far }
-					else { goingRight = 0.0 }
-				}
-			}
-			var first = 0.0
-			var last = 0.0
-			if goingLeft < 0.5 { first = smaaEnd(edgesAt(pixel.x - left, pixel.y - 1.0).x, edgesAt(pixel.x - left, pixel.y).x) }
-			if goingRight < 0.5 { last = smaaEnd(edgesAt(pixel.x + right + 1.0, pixel.y - 1.0).x, edgesAt(pixel.x + right + 1.0, pixel.y).x) }
-			var cut = smaaCut(left, left + right + 1.0, first, last)
-			taken.x = cut.y
-			taken.y = cut.x
+		if here.y > 0.25 {
+			var over = weigh(pixel.x, pixel.y, 0.0)
+			taken.x = over.x
+			taken.y = over.y
 		}
-		
-		# The edge left of the pixel, the same way along y.
-		if here.x > 0.5 {
-			var up = 0.0
-			var down = 0.0
-			var goingUp = 1.0
-			var goingDown = 1.0
-			for index = Int32.countTo(16) {
-				var far = Num::index + 1.0
-				if goingUp > 0.5 {
-					if edgesAt(pixel.x, pixel.y - far).x > 0.5 { up = far }
-					else { goingUp = 0.0 }
-				}
-				if goingDown > 0.5 {
-					if edgesAt(pixel.x, pixel.y + far).x > 0.5 { down = far }
-					else { goingDown = 0.0 }
-				}
-			}
-			var first = 0.0
-			var last = 0.0
-			if goingUp < 0.5 { first = smaaEnd(edgesAt(pixel.x - 1.0, pixel.y - up).y, edgesAt(pixel.x, pixel.y - up).y) }
-			if goingDown < 0.5 { last = smaaEnd(edgesAt(pixel.x - 1.0, pixel.y + down + 1.0).y, edgesAt(pixel.x, pixel.y + down + 1.0).y) }
-			var cut = smaaCut(up, up + down + 1.0, first, last)
-			taken.z = cut.y
-			taken.w = cut.x
+		if here.x > 0.25 {
+			var beside = weigh(pixel.y, pixel.x, 1.0)
+			taken.z = beside.x
+			taken.w = beside.y
 		}
 		return taken
 	}
 }
 
-# The third pass: each pixel with what it takes of the four next to it.
+# The third pass: each pixel with what it takes of the pixels next to it. Where the line is followed,
+# that is of the two above and below or of the two left and right, whichever it takes more of: at a
+# step both edges of a corner cut off the same part of the pixel, which would else be taken twice.
 module SmaaBlend Ez.GPU.Shader
 {
 	struct Seen { var me.position Vec4 }
-	
+
 	var sizes ScaleSizes            # Uniform 0 of the fragment stage.
 	var picture Ez.GPU.Texture2D    # Texture 0: the frame as it was drawn. 1: what `SmaaWeights` wrote.
 	var weights Ez.GPU.Texture2D
-	
+
 	func vert(index Ez.GPU.VertexIndex) Seen
 	{
 		var seen Seen
 		seen.position = screenTriangle(index.vertex)
 		return seen
 	}
-	
+
 	func frag(drawn Seen) Vec4
 	{
 		var pixel = Ez.GPU.pixel()
@@ -573,9 +699,19 @@ module SmaaBlend Ez.GPU.Shader
 		var ofLeft = own.z
 		var ofBelow = weights.sampleLevel(at + Vec2(0.0, oneY), 0.0).y
 		var ofRight = weights.sampleLevel(at + Vec2(oneX, 0.0), 0.0).w
+		if sizes.large.w > 0.5 {
+			if ofAbove.max(ofBelow) >= ofLeft.max(ofRight) {
+				ofLeft = 0.0
+				ofRight = 0.0
+			}
+			else {
+				ofAbove = 0.0
+				ofBelow = 0.0
+			}
+		}
 		var sum = ofAbove + ofLeft + ofBelow + ofRight
 		if sum < 0.004 { return Vec4(here, 1.0) }
-		
+
 		var part = 1.0
 		if sum > 1.0 { part = 1.0 / sum }
 		var others = picture.sampleLevel(at - Vec2(0.0, oneY), 0.0).xyz * ofAbove
