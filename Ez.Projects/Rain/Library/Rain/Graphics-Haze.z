@@ -4,7 +4,7 @@ using Ez.Math
 #
 # - **Haze** (`sunHaze`): the air throws a little of the sun's light to the camera, but not where something
 #   is between it and the sun. So the shadows of things stand in the air as shafts, and the light comes
-#   down in beams between them. A pixel walks the way it looks, as far as it sees, in ten steps that begin
+#   down in beams between them. A pixel walks the way it looks, as far as it sees, in 24 steps that begin
 #   at a speck of the pixel, and asks the sun's maps at each; the steps show as grain and not as bands.
 # - **Clouds** (`sunClouded`): a noise on a level far overhead that moves with the time. A place is under
 #   a cloud when its way to the sun meets one there. A cloud takes the sun itself, so under one nothing
@@ -68,10 +68,10 @@ func sunHaze(light SceneLight, sun SunShadowUniforms, maps Ez.GPU.Texture2D, vie
 	var way = view.forward.xyz + view.right.xyz * (at.x * 2.0 - 1.0) + view.up.xyz * (1.0 - at.y * 2.0)
 	way = way * (1.0 / way.length())
 	var walked = far.min(deep)
-	var stride = walked / 10.0
+	var stride = walked / 24.0
 	var along = stride * surfaceSpeck()
 	var sum = 0.0
-	for index = Int32.countTo(10) {
+	for index = Int32.countTo(24) {
 		var place = view.camera.xyz + way * along
 		var open = 1.0
 		if high > 0.0 and place.y < high { open = 1.0 - sunClouded(light.toSun.xyz, place, high, time) }
@@ -82,5 +82,5 @@ func sunHaze(light SceneLight, sun SunShadowUniforms, maps Ez.GPU.Texture2D, vie
 	# The haze throws most of the light on along the way it came, so it is brightest toward the sun.
 	var toward = way.dot(light.toSun.xyz).max(0.0)
 	var thrown = 0.3 + 0.7 * toward * toward * (0.4 + 0.6 * toward)
-	return light.sunColor.xyz * (much * thrown * (sum / 10.0) * (walked / deep))
+	return light.sunColor.xyz * (much * thrown * (sum / 24.0) * (walked / deep))
 }

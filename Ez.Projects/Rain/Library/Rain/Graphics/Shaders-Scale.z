@@ -277,6 +277,13 @@ module FsrRcas Ez.GPU.Shader
 		var roomBlue = rcasRoom(b.z.min(d.z).min(f.z.min(h.z)), b.z.max(d.z).max(f.z.max(h.z)), e.z)
 		var lobe = roomRed.max(roomGreen).max(roomBlue).min(0.0).max(-0.1875) * sizes.large.z
 		
+		# Where the five are nearly of one brightness there is nothing to sharpen but grain, which shows
+		# most in the dark (a haze whose steps begin at a speck of the pixel): less there, and nothing
+		# where they are under 0.002 apart.
+		var least = brightOf(e).min(brightOf(b)).min(brightOf(d)).min(brightOf(f).min(brightOf(h)))
+		var most = brightOf(e).max(brightOf(b)).max(brightOf(d)).max(brightOf(f).max(brightOf(h)))
+		lobe = lobe * ((most - least - 0.002) / 0.004).clamp(0.0, 1.0)
+		
 		var color = ((b + d + f + h) * lobe + e) * (1.0 / (4.0 * lobe + 1.0))
 		return Vec4(color, 1.0)
 	}
