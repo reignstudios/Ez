@@ -1,0 +1,56 @@
+# A stopwatch: how long something took, from when the timer was made or last restarted.
+#
+#	var timer = Timer()
+#	work()
+#	IO.print("That took `timer.milliseconds()` ms")
+#
+# It reads a clock of the system that only goes forward, so setting the clock of the system does not change
+# what a timer says. A timer holds one number and nothing of the system: it is copied freely and never ends.
+struct Timer
+{
+	var me.from Int64           # What `now()` was when the timer began.
+
+	# Begins now.
+	init()
+	{
+		me.from = Timer.now()
+	}
+
+	# The billionths of a second since a moment that stays the same while the program runs. Only the
+	# difference of two of them says something.
+	func now() Int64 @C("Ez_time_nanoseconds")
+
+	# Begins anew, from now.
+	func me.restart()
+	{
+		me.from = Timer.now()
+	}
+
+	# How long the timer has run, in billionths of a second: exact, however long.
+	func me.nanoseconds() Int64
+	{
+		return Timer.now() - me.from
+	}
+
+	# The same in seconds,
+	func me.seconds() Num
+	{
+		return Num::(Num64::(Timer.now() - me.from) / 1000000000.0)
+	}
+
+	# and in thousandths of a second.
+	func me.milliseconds() Num
+	{
+		return Num::(Num64::(Timer.now() - me.from) / 1000000.0)
+	}
+
+	# How long the timer has run, in seconds, and begins anew: the time of each round of a loop, with
+	# nothing lost between one round and the next.
+	func me.lap() Num
+	{
+		var now = Timer.now()
+		var took = Num::(Num64::(now - me.from) / 1000000000.0)
+		me.from = now
+		return took
+	}
+}

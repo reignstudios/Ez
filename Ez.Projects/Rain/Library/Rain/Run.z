@@ -47,7 +47,7 @@ var stillGpu SDL.GPUTexture* = nil
 var still Graphics.Texture?     # What the frame of the still is drawn into, in place of the window.
 var titled Bool = false
 var timed Bool = false          # `-time`.
-var timedFrom UInt64 = 0        # When the frame began from which the time is taken, in billionths of a second.
+var timedFor Timer              # Runs from the frame on from which the time is taken.
 var timedTold Bool = false
 def timedSkip Int64 = 60         # The frames before the time is taken.
 
@@ -107,7 +107,7 @@ func step() Num
 	}
 	# The frame before is waited for, so a frame lasts as long as the program and the graphics card take together.
 	if timed { SDL.waitForGPUIdle(context.device) }
-	if timed and frame == timedSkip + 1 { timedFrom = SDL.getTicksNS() }
+	if timed and frame == timedSkip + 1 { timedFor.restart() }
 	var ticks = SDL.getTicks()
 	var took = Num::(ticks - previous) / 1000.0
 	previous = ticks
@@ -137,7 +137,7 @@ func ended() Bool
 	if over and timed and !timedTold and frame > timedSkip + 1 {
 		timedTold = true
 		var frames = frame - timedSkip - 1
-		var each = Num::(SDL.getTicksNS() - timedFrom) / 1000000.0 / Num::frames
+		var each = timedFor.milliseconds() / Num::frames
 		Log.info("RUN time: `each` ms a frame, over `frames` frames")
 	}
 	return over

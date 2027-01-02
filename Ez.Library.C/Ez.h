@@ -324,6 +324,31 @@ static inline int Ez_os_run(const char *command)
 #endif
 }
 
+/* --- Time (Ez.Timer) --- */
+
+#if defined(_WIN32)
+#include <windows.h>
+#else
+#include <time.h>
+#endif
+
+/* The billionths of a second since a moment that stays the same while the program runs, on a clock that only
+   goes forward: setting the clock of the system does not move it. */
+static inline int64_t Ez_time_nanoseconds(void)
+{
+#if defined(_WIN32)
+	LARGE_INTEGER count, each;
+	QueryPerformanceCounter(&count);
+	QueryPerformanceFrequency(&each);
+	/* Whole seconds and the rest apart, so nothing grows past 64 bits. */
+	return (int64_t)(count.QuadPart / each.QuadPart) * 1000000000 + (int64_t)(count.QuadPart % each.QuadPart) * 1000000000 / each.QuadPart;
+#else
+	struct timespec now;
+	clock_gettime(CLOCK_MONOTONIC, &now);
+	return (int64_t)now.tv_sec * 1000000000 + (int64_t)now.tv_nsec;
+#endif
+}
+
 /* --- Files and folders (Ez.Files) --- */
 
 #if !defined(_WIN32)
