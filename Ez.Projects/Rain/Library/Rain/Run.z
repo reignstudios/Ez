@@ -21,6 +21,9 @@
 #	-shot 300 Name.png      the picture of frame 300 is written to that file, by the program itself:
 #	                        what it draws to the window, whether the window is seen or not,
 #	-at x y z turn tilt     where the camera is and which way it looks (`EditorCamera` takes it up).
+#	-time           frames are shown as fast as they are drawn, not as fast as the screen shows them, and at
+#	                the end the log says how long a frame took: the mean of all but the first 60. A frame is
+#	                waited for before the next begins, so it is longer than when the program plays.
 #
 # With frames of a fixed length chance is the same each time as well (`SDL.randf()`).
 # With `-hold` and no `-frame`, a frame lasts a 60th of a second. Without any of them a frame lasts as
@@ -43,6 +46,10 @@ var shotFile Text = ""          # and the file.
 var stillGpu SDL.GPUTexture* = nil
 var still Graphics.Texture?     # What the frame of the still is drawn into, in place of the window.
 var titled Bool = false
+var timed Bool = false          # `-time`.
+var timedFrom UInt64 = 0        # When the frame began from which the time is taken, in billionths of a second.
+var timedTold Bool = false
+def timedSkip Int64 = 60         # The frames before the time is taken.
 
 # Reads the arguments of the program. Once, before anything asks the run.
 func begin()
@@ -60,6 +67,7 @@ func begin()
 		if word == "-frame" and number > 0 { lasts = 1.0 / number }
 		if word == "-hold" { holdAt = Int64::number }
 		if word == "-end" { endAt = Int64::number }
+		if argument == "-time" { timed = true }
 		if shotWord { shotFile = copy argument }
 		shotWord = word == "-shot"
 		if shotWord { shotAt = Int64::number }
@@ -90,6 +98,16 @@ func begin()
 func step() Num
 {
 	frame += 1
+	
+	# `-time`: frames are shown as fast as they are drawn, and the time is taken once the program has settled.
+	if timed and frame == 1 {
+		var mode = SDL.GPUPresentMode.immediate
+		if !SDL.windowSupportsGPUPresentMode(context.device, context.window, mode) { mode = SDL.GPUPresentMode.mailbox }
+		if !SDL.setGPUSwapchainParameters(context.device, context.window, SDL.GPUSwapchainComposition.sdr, mode) { Log.info("RUN time: the window waits for the screen, so no frame is shorter than one of its") }
+	}
+	# The frame before is waited for, so a frame lasts as long as the program and the graphics card take together.
+	if timed { SDL.waitForGPUIdle(context.device) }
+	if timed and frame == timedSkip + 1 { timedFrom = SDL.getTicksNS() }
 	var ticks = SDL.getTicks()
 	var took = Num::(ticks - previous) / 1000.0
 	previous = ticks
@@ -115,7 +133,14 @@ func step() Num
 # True when the program is to end: the run has come to the frame of `-end`.
 func ended() Bool
 {
-	return endAt >= 0 and frame >= endAt
+	var over = endAt >= 0 and frame >= endAt
+	if over and timed and !timedTold and frame > timedSkip + 1 {
+		timedTold = true
+		var frames = frame - timedSkip - 1
+		var each = Num::(SDL.getTicksNS() - timedFrom) / 1000000.0 / Num::frames
+		Log.info("RUN time: `each` ms a frame, over `frames` frames")
+	}
+	return over
 }
 
 # True when the run decides what is seen, and the program is not to take the mouse for itself.

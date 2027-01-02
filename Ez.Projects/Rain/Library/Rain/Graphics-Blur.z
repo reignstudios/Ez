@@ -125,6 +125,10 @@ object MotionBlur @needs(Context)
 		ref tiles = me.tiles
 		ref around = me.around
 		if !picture or !moved or !rows or !tiles or !around { return }
+		var movedPicture = moved.gpu
+		var rowsPicture = rows.gpu
+		var tilesPicture = tiles.gpu
+		var aroundPicture = around.gpu
 		
 		var blur Shaders.MotionBlurUniforms
 		blur.before = me.before
@@ -136,25 +140,28 @@ object MotionBlur @needs(Context)
 		if me.shown { blur.sizes.w = 1 }
 		blur.tiles = Vec4(Num::across, Num::down, 0, 0)
 		
-		# How each pixel moves.
-		step.drawInto(moved.gpu)
-		step.begin(me.speedPipe, false, false)
-		var speedPass = RenderPass(me.speedPipe, step, false)
-		seen.pushTo(step, 0)
-		SDL.pushGPUFragmentUniformData(step.commandBuffer, 1, blur, GPU.sizeof(Shaders.MotionBlurUniforms))
-		surfaces.bindDepthTo(speedPass, 0, nearest)
-		surfaces.bindSpeedTo(speedPass, 1, nearest)
-		SDL.drawGPUPrimitives(speedPass.renderPass, 3, 1, 0, 0)
-		speedPass.end()
+		# Nothing is blurred: the picture goes to the window as it is, and no speed is worked out.
+		if blur.amount.x > 0 {
+			# How each pixel moves.
+			step.drawInto(movedPicture)
+			step.begin(me.speedPipe, false, false)
+			var speedPass = RenderPass(me.speedPipe, step, false)
+			seen.pushTo(step, 0)
+			SDL.pushGPUFragmentUniformData(step.commandBuffer, 1, blur, GPU.sizeof(Shaders.MotionBlurUniforms))
+			surfaces.bindDepthTo(speedPass, 0, nearest)
+			surfaces.bindSpeedTo(speedPass, 1, nearest)
+			SDL.drawGPUPrimitives(speedPass.renderPass, 3, 1, 0, 0)
+			speedPass.end()
 		
-		# The largest speed of each tile, across and then down, and of the tiles round each.
-		var row Shaders.MotionTiles.Row
-		row.from = Vec4(1.0 / Num::step.width, 1.0 / Num::step.height, Num::tile, 1)
-		me.draw(step, me.tilePipe, rows.gpu, moved.gpu, nearest, row)
-		row.from = Vec4(1.0 / Num::across, 1.0 / Num::step.height, 1, Num::tile)
-		me.draw(step, me.tilePipe, tiles.gpu, rows.gpu, nearest, row)
-		row.from = Vec4(1.0 / Num::across, 1.0 / Num::down, 1, 1)
-		me.draw(step, me.aroundPipe, around.gpu, tiles.gpu, nearest, row)
+			# The largest speed of each tile, across and then down, and of the tiles round each.
+			var row Shaders.MotionTiles.Row
+			row.from = Vec4(1.0 / Num::step.width, 1.0 / Num::step.height, Num::tile, 1)
+			me.draw(step, me.tilePipe, rowsPicture, movedPicture, nearest, row)
+			row.from = Vec4(1.0 / Num::across, 1.0 / Num::step.height, 1, Num::tile)
+			me.draw(step, me.tilePipe, tilesPicture, rowsPicture, nearest, row)
+			row.from = Vec4(1.0 / Num::across, 1.0 / Num::down, 1, 1)
+			me.draw(step, me.aroundPipe, aroundPicture, tilesPicture, nearest, row)
+		}
 		
 		step.drawToWindow()
 		step.begin(me.pipe, false, false)
@@ -162,8 +169,8 @@ object MotionBlur @needs(Context)
 		seen.pushTo(step, 0)
 		SDL.pushGPUFragmentUniformData(step.commandBuffer, 1, blur, GPU.sizeof(Shaders.MotionBlurUniforms))
 		me.sampler.bindTo(pass, 0, picture)
-		nearest.bindTo(pass, 1, moved.gpu)
-		nearest.bindTo(pass, 2, around.gpu)
+		nearest.bindTo(pass, 1, movedPicture)
+		nearest.bindTo(pass, 2, aroundPicture)
 		SDL.drawGPUPrimitives(pass.renderPass, 3, 1, 0, 0)
 		pass.end()
 		

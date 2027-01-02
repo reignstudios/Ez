@@ -303,13 +303,14 @@ What they share, and what is worth doing first: cascades that are **squares roun
 
 Every track has at least a first part built, and Philip has flown all of it. What a later session finds left, each in its own track above:
 
-- **H, motion blur**: the pirates, crates and the dummy blur as things that stand still. The tiles of Guertin: without them a thing is smeared inside its outline only, and the outline stays hard. What is see-through.
-- **I and J, lights and haze**: the lights of shots and gems and the haze are in the game and not in a light grid; nothing of them is measured. The grain of the haze is not smoothed over frames. Lights throw no shadows.
+- **H, motion blur**: the tiles of Guertin are in (five passes, 12 reads a pixel, as the Godot addon Philip uses reads by default). The dummy blurs as a thing that stands still, and nothing says how it turned. What the addon has and this has not: no blur under a speed (its `activation_threshold`, 1.7% of the height in a 60th of a second, over 1.25% more), so what the eye follows stays sharp. What is see-through.
+- **I and J, lights and haze**: the lights of shots and gems and the haze are in the game and not in a light grid; measured at 1080p on Philip's desktop (2027-01-02, `-time`): the haze is the heaviest pass, 0.5 ms of 3.2 in Asteroids and about 1.0 of 3.3 in Landscape, where the blur is 0.15 and SMAA 0.10. The grain of the haze is not smoothed over frames. Lights throw no shadows.
 - **L, marks**: the depth is not changed, so the relief of K does not see a dent; a mark goes with the rock that breaks.
 - **P, grass**: the single sample dithered view, the far ring seam (waits for Philip's ring meshes), blade shadows that do not bend, surface grass that shifts in place of leaning.
 - **O, shadows**: cached or virtual maps.
 - **M, distance**, and the clusters of **D**: kept open by Philip.
-- **Tools**: `Rain.Run` (see `TODO.md`, "Named runs") has one still for a run, no still of one texture of the surfaces, and reads its arguments by hand.
+- **Settings**: Philip's laptop struggles with the game as it is now, the haze most of all. Every effect is to be dialable for low and middle hardware, and a machine keeps its preferences in a file, with the arguments of the program as overrides on top (asked 2027-01-02). Not begun.
+- **Tools**: `Rain.Run` (see `TODO.md`, "Named runs") has one still for a run (`-time` says how long a frame took, `-window 1920 1080` sizes the window), no still of one texture of the surfaces, and reads its arguments by hand.
 - **Ez.Library**: `Quat.invert()` is the same turn negated, not the turn back (`inverse()`): a name to change.
 
 ## Order

@@ -107,7 +107,19 @@ object Context
 # A program has one.
 var context Context
 
+# `-window 1920 1080` among the arguments of the program makes the window that large, whatever the program asks.
 func open(name const C.Char*, w Int, h Int, flags SDL.WindowFlags)
 {
-	context = Context(name, w, h, flags)
+	var wide = w
+	var high = h
+	var left = 0
+	var arguments = Ez.OS.arguments()
+	for argument = arguments.each() {
+		var number = Int::C.Lib.atof(argument)
+		if left == 2 and number > 0 { wide = number }
+		if left == 1 and number > 0 { high = number }
+		if left > 0 { left -= 1 }
+		if argument == "-window" { left = 2 }
+	}
+	context = Context(name, wide, high, flags)
 }

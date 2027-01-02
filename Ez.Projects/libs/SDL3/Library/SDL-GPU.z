@@ -809,6 +809,23 @@ func destroyGPUDevice(device GPUDevice*) @C("SDL_DestroyGPUDevice")
 func claimWindowForGPUDevice(device GPUDevice*, window Window*) Bool @C("SDL_ClaimWindowForGPUDevice")
 func releaseWindowFromGPUDevice(device GPUDevice*, window Window*) @C("SDL_ReleaseWindowFromGPUDevice")
 func getGPUSwapchainTextureFormat(device GPUDevice*, window Window*) GPUTextureFormat @C("SDL_GetGPUSwapchainTextureFormat")
+func windowSupportsGPUPresentMode(device GPUDevice*, window Window*, presentMode GPUPresentMode) Bool @C("SDL_WindowSupportsGPUPresentMode")
+func setGPUSwapchainParameters(device GPUDevice*, window Window*, composition GPUSwapchainComposition, presentMode GPUPresentMode) Bool @C("SDL_SetGPUSwapchainParameters")
+
+enum GPUPresentMode @C("SDL_GPUPresentMode")
+{
+	vsync      @C("SDL_GPU_PRESENTMODE_VSYNC")
+	immediate  @C("SDL_GPU_PRESENTMODE_IMMEDIATE")
+	mailbox    @C("SDL_GPU_PRESENTMODE_MAILBOX")
+}
+
+enum GPUSwapchainComposition @C("SDL_GPUSwapchainComposition")
+{
+	sdr               @C("SDL_GPU_SWAPCHAINCOMPOSITION_SDR")
+	sdrLinear         @C("SDL_GPU_SWAPCHAINCOMPOSITION_SDR_LINEAR")
+	hdrExtendedLinear @C("SDL_GPU_SWAPCHAINCOMPOSITION_HDR_EXTENDED_LINEAR")
+	hdr10St2084       @C("SDL_GPU_SWAPCHAINCOMPOSITION_HDR10_ST2084")
+}
 
 func createGPUBuffer(device GPUDevice*, createinfo const GPUBufferCreateInfo*) GPUBuffer* @C("SDL_CreateGPUBuffer")
 func releaseGPUBuffer(device GPUDevice*, buffer GPUBuffer*) @C("SDL_ReleaseGPUBuffer")
