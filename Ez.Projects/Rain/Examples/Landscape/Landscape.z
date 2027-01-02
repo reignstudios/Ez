@@ -75,11 +75,25 @@ struct Draw
 	var me.past Vec4            # `x`: the time a frame before, for how far the wind moved a blade since (`RenderScale.added`).
 }
 
-# A number from 0 to 1 for a place, as chance has it.
+# A number from 0 to 1 for a place of whole numbers, as chance has it. It is worked out in whole numbers,
+# none too large to be exact, so it is the same wherever a shader works it out. It was the sine of a large
+# number, which comes out as another number when what goes into it is rounded another way: the blades work
+# the wind out twice, now and a frame before (`Blades`), and where the two did not agree about a place a
+# blade that hardly moved wrote a large speed, and was blurred.
 func groundChance(at Vec2) Num
 {
-	var mixed = (at.x * 127.1 + at.y * 311.7).sin() * 43758.5
-	return mixed - mixed.floor()
+	var x = groundFold(at.x)
+	var mixed = groundFold((x * 34.0 + 1.0) * x)
+	var y = mixed + groundFold(at.y)
+	mixed = groundFold((y * 34.0 + 1.0) * y)
+	mixed = groundFold((mixed * 34.0 + 1.0) * mixed)
+	return mixed / 289.0
+}
+
+# What is left of a whole number over 289, from 0 to 288.
+func groundFold(number Num) Num
+{
+	return number - ((number + 0.5) / 289.0).floor() * 289.0
 }
 
 # A noise over the ground, from 0 to 1: it changes softly, about once over a length of 1.

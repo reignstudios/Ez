@@ -19,7 +19,7 @@ struct MotionBlurUniforms
 	var me.amount Vec4      # `x`: how much of the way is blurred, 0 for none. `y`: the longest blur, as a part of the screen.
 	                        # `z`: 1 when `w` of the speed of a surface is not how it moves. `w`: 1 when `x` and `y` of the
 	                        # speed are how far a surface went by itself, on top of the camera's part.
-	var me.sizes Vec4       # `x` and `y`: how wide and high the picture is, in pixels. `z`: how wide a tile is. `w`: 1 to show the speeds.
+	var me.sizes Vec4       # `x` and `y`: how wide and high the picture is, in pixels. `z`: how wide a tile is. `w`: 1 to show the speeds: red and green a pixel's own, full at 8 pixels, blue the largest round it, full at a tile.
 	var me.tiles Vec4       # `x` and `y`: how many tiles across and down.
 }
 
@@ -110,7 +110,8 @@ module MotionTiles Ez.GPU.Shader
 			var y = top + 0.5
 			if row.from.z > 1.5 { x = left + along }
 			if row.from.w > 1.5 { y = top + along }
-			var read = speeds.sampleLevel(Vec2(x * row.from.z * row.from.x, y * row.from.w * row.from.y), 0.0)
+			# Never past the edge of the picture: the sampler may begin again on the other side there.
+			var read = speeds.sampleLevel(Vec2((x * row.from.z * row.from.x).min(1.0 - row.from.x * 0.5), (y * row.from.w * row.from.y).min(1.0 - row.from.y * 0.5)), 0.0)
 			var fast = read.x * read.x + read.y * read.y
 			if fast > fastest {
 				fastest = fast
@@ -146,7 +147,8 @@ module MotionAround Ez.GPU.Shader
 		for index = Int32.countTo(9) {
 			var column = Num::(index % 3) - 1.0
 			var line = Num::(index / 3) - 1.0
-			var read = tiles.sampleLevel(Vec2((pixel.x + column) * row.from.x, (pixel.y + line) * row.from.y), 0.0)
+			# A tile at the edge has none beyond it: it is read again, and not the one of the other side.
+			var read = tiles.sampleLevel(Vec2(((pixel.x + column) * row.from.x).clamp(row.from.x * 0.5, 1.0 - row.from.x * 0.5), ((pixel.y + line) * row.from.y).clamp(row.from.y * 0.5, 1.0 - row.from.y * 0.5)), 0.0)
 			var fast = read.x * read.x + read.y * read.y
 			if fast > fastest {
 				fastest = fast
@@ -205,11 +207,11 @@ module MotionBlur Ez.GPU.Shader
 		var pixel = Vec2(at.x * blur.sizes.x, at.y * blur.sizes.y)
 		var aside = (speck - 0.5) * blur.sizes.z * 0.5
 		var tile = Vec2(((pixel.x + aside) / blur.sizes.z).floor() + 0.5, ((pixel.y - aside) / blur.sizes.z).floor() + 0.5)
-		var most = around.sampleLevel(Vec2(tile.x / blur.tiles.x, tile.y / blur.tiles.y), 0.0)
+		var most = around.sampleLevel(Vec2((tile.x / blur.tiles.x).clamp(0.5 / blur.tiles.x, 1.0 - 0.5 / blur.tiles.x), (tile.y / blur.tiles.y).clamp(0.5 / blur.tiles.y, 1.0 - 0.5 / blur.tiles.y)), 0.0)
 		var reach = Vec2(most.x, most.y)
 		var long = reach.length()
 		var own = speeds.sampleLevel(at, 0.0)
-		if blur.sizes.w > 0.5 { return Vec4(own.x.abs() / blur.sizes.z, own.y.abs() / blur.sizes.z, long / blur.sizes.z, 1.0) }
+		if blur.sizes.w > 0.5 { return Vec4(own.x.abs() / 8.0, own.y.abs() / 8.0, long / blur.sizes.z, 1.0) }
 		if long < 0.5 { return here }
 
 		var fast = Vec2(own.x, own.y).length().max(0.5)

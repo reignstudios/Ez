@@ -73,6 +73,12 @@ object MotionBlur @needs(Context)
 		me.across = 0
 		me.down = 0
 		me.shown = false
+		
+		# `-showblur` among the arguments of the program: `shown`.
+		var arguments = Ez.OS.arguments()
+		for argument = arguments.each() {
+			if argument == "-showblur" { me.shown = true }
+		}
 		me.sampler = Sampler(Sampler.Filter.linear, Sampler.Edge.clamp) !? { fault Problem("Could not make the sampler of the blur: `SDL.getError()`") }
 		me.before = Mat4.identity
 		me.known = false
