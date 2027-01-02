@@ -214,7 +214,7 @@ module Ship Ez.GPU.Shader
 			var world = mesh.model.transform(Vec4(vertex.position, 1.0))
 			surface.position = mesh.transform.transform(world)
 			surface.now = surface.position
-			surface.was = mesh.before.transform(world)       # As a thing that stands still in the world.
+			surface.was = mesh.before.transform(Vec4(world.xyz - mesh.went.xyz, 1.0))    # Where the thing was then: it went `went` by itself.
 			surface.normal = mesh.model.transform(Vec4(vertex.normal, 0.0)).xyz
 			surface.tangent = Vec4(mesh.model.transform(Vec4(vertex.tangent.xyz, 0.0)).xyz, vertex.tangent.w)
 			surface.world = world.xyz

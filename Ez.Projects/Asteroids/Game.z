@@ -478,19 +478,19 @@ func flightLoop()
 		
 		# The pirates fly the player's ship, in red.
 		all pirate Pirates.Pirate {
-			useMesh(step, pass, mesh, viewProjection, Vec4(1, 0.3, 0.25, 1), Mat4(pirate.place.position, pirate.place.basis), 0)
+			useMesh(step, pass, mesh, viewProjection, Vec4(1, 0.3, 0.25, 1), Mat4(pirate.place.position, pirate.place.basis), Vec4(0, 0, 0, 0), pirate.velocity() * dt)
 			SDL.drawGPUIndexedPrimitives(pass.renderPass, mesh.indexCount, 1, 0, 0, 0)
 		}
 		
 		all crate Crates.Crate {
 			var crateModel = Mat4(crate.place.position, crate.place.basis, Vec3(Crates.halfSize))
-			useMesh(step, pass, crateMesh, viewProjection, Vec4(0.9, 0.6, 0.25, 1), crateModel, 0)
+			useMesh(step, pass, crateMesh, viewProjection, Vec4(0.9, 0.6, 0.25, 1), crateModel, Vec4(0, 0, 0, 0), crate.velocity() * dt)
 			SDL.drawGPUIndexedPrimitives(pass.renderPass, crateMesh.indexCount, 1, 0, 0, 0)
 		}
 		
 		# Gems glow.
 		all gem Gems.Gem {
-			useMesh(step, pass, crateMesh, viewProjection, Vec4(1, 0.25, 0.9, 1), gem.model(), 4)
+			useMesh(step, pass, crateMesh, viewProjection, Vec4(1, 0.25, 0.9, 1), gem.model(), Vec4(4, 0, 0, 0), gem.motion.linearVelocity * dt)
 			SDL.drawGPUIndexedPrimitives(pass.renderPass, crateMesh.indexCount, 1, 0, 0, 0)
 		}
 		
@@ -657,7 +657,23 @@ func useMesh(
 	model Mat4,
 	field Vec4)
 {
+	useMesh(step, pass, mesh, transform, tint, model, field, Vec3(0, 0, 0))
+}
+
+# The same for a thing that went `went` in the world since the frame before, by itself: the motion blur
+# smears it by that, and a thing that is handed none as one that stands still.
+func useMesh(
+	step RenderStep,
+	pass RenderPass,
+	mesh Mesh3D,
+	transform Mat4,
+	tint Vec4,
+	model Mat4,
+	field Vec4,
+	went Vec3)
+{
 	var uniforms = MeshUniforms(transform, model, tint, field)
+	uniforms.went = Vec4(went, 0)
 	
 	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, uniforms, UInt32::MeshUniforms.memSize)
 	
@@ -672,11 +688,13 @@ struct MeshUniforms
 	var me.field Vec4
 	var me.camera Vec4          # Where the camera is.
 	var me.before Mat4          # The world to the screen of the frame before, for how far a point went (the motion blur).
+	var me.went Vec4            # How far the thing went in the world since then, by itself. How it turned is left out.
 
 	init(transform Mat4, model Mat4, tint Vec4, field Vec4)
 	{
 		me.camera = Vec4(eye, 1)
 		me.before = viewBefore
+		me.went = Vec4(0, 0, 0, 0)
 		me.transform = transform
 		me.model = model
 		me.tint = tint
