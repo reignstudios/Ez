@@ -20,7 +20,8 @@ struct MotionBlurUniforms
 	                        # `z`: 1 when `w` of the speed of a surface is not how it moves. `w`: 1 when `x` and `y` of the
 	                        # speed are how far a surface went by itself, on top of the camera's part.
 	var me.sizes Vec4       # `x` and `y`: how wide and high the picture is, in pixels. `z`: how wide a tile is. `w`: 1 to show the speeds: red and green a pixel's own, full at 8 pixels, blue the largest round it, full at a tile.
-	var me.tiles Vec4       # `x` and `y`: how many tiles across and down.
+	var me.tiles Vec4       # `x` and `y`: how many tiles across and down. `z`: the speed under which nothing is blurred, as a part
+	                        # of the picture's height in this frame, and `w`: how much more speed it takes to be blurred in full.
 }
 
 # The first pass: how each pixel moves. `x` and `y`: half of how far its surface goes across the screen
@@ -66,6 +67,13 @@ module MotionSpeeds Ez.GPU.Shader
 		# that moves in the world, and not only by how the camera moved.
 		if speed.w > 1.5 { moved = speed.xy * blur.amount.x }
 		else blur.amount.w > 0.5 { moved = moved + speed.xy * blur.amount.x }
+
+		# What goes slowly is not blurred: the eye follows it, and sees it sharp. From `tiles.z` on the blur grows
+		# in, over `tiles.w` more (`MotionBlur.from`).
+		if blur.tiles.z > 0.0 {
+			var tall = Vec2(moved.x * blur.sizes.x / blur.sizes.y, moved.y).length()
+			moved = moved * ((tall - blur.tiles.z) / blur.tiles.w.max(0.000001)).clamp(0.0, 1.0)
+		}
 		var long = moved.length()
 		if long < 0.0007 { return Vec4(0.0, 0.0, far, 1.0) }
 		if long > blur.amount.y { moved = moved * (blur.amount.y / long) }

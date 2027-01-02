@@ -1583,6 +1583,7 @@ func render()
 	
 	# The picture blurred by how it moved. The ground is drawn anew round the camera every so often, and
 	# does not blur then: the blur is by where a place of the world was, and not a vertex (`MotionBlur`).
+	if frameTook > 0 { blur.frame = frameTook }
 	blur.show(step, surfaces, nearest, view, blurred)
 	
 	# The picture to the window, smoothed and as large as it.

@@ -55,6 +55,10 @@ object MotionBlur @needs(Context)
 	var me.most Num @public         # The longest blur, as a part of the screen.
 	var me.speeds Bool @public      # `w` of the speed of a surface says how it moves.
 	var me.added Bool @public       # `x` and `y` of it are how far it went by itself, whatever its `w`.
+	var me.from Num @public         # What goes slower across the screen than this is not blurred: a hundredth of the picture's height
+	                                # in a 60th of a second. 0, as it is at first, blurs all that moves. `-blurfrom 1.7`.
+	var me.over Num @public         # How much faster than `from` it takes to be blurred in full, in the same measure. `-blurover 1.25`.
+	var me.frame Num @public        # How long the frame lasts, in seconds, for `from`: a program says so before `show`. A 60th at first.
 	
 	init()
 	{
@@ -73,11 +77,18 @@ object MotionBlur @needs(Context)
 		me.across = 0
 		me.down = 0
 		me.shown = false
+		me.from = 0
+		me.over = 1.25
+		me.frame = 1.0 / 60.0
 		
-		# `-showblur` among the arguments of the program: `shown`.
+		# Among the arguments of the program: `-showblur` (`shown`), `-blurfrom 1.7` and `-blurover 1.25`.
 		var arguments = Ez.OS.arguments()
+		var word = ""
 		for argument = arguments.each() {
 			if argument == "-showblur" { me.shown = true }
+			if word == "-blurfrom" { me.from = Num::C.Lib.atof(argument) }
+			if word == "-blurover" { me.over = Num::C.Lib.atof(argument) }
+			word = copy argument
 		}
 		me.sampler = Sampler(Sampler.Filter.linear, Sampler.Edge.clamp) !? { fault Problem("Could not make the sampler of the blur: `SDL.getError()`") }
 		me.before = Mat4.identity
@@ -139,6 +150,11 @@ object MotionBlur @needs(Context)
 		blur.sizes = Vec4(Num::step.width, Num::step.height, Num::tile, 0)
 		if me.shown { blur.sizes.w = 1 }
 		blur.tiles = Vec4(Num::across, Num::down, 0, 0)
+		if me.from > 0 {
+			var part = me.frame.max(0.0001) * 60.0 / 100.0      # Of the height in this frame, for 1 in a 60th of a second.
+			blur.tiles.z = me.from * part
+			blur.tiles.w = me.over * part
+		}
 		
 		# Nothing is blurred: the picture goes to the window as it is, and no speed is worked out.
 		if blur.amount.x > 0 {

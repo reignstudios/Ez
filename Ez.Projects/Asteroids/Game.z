@@ -620,6 +620,7 @@ func flightLoop()
 		lit.end()
 		
 		# The picture of the world to the window, blurred by how it moved.
+		if passed > 0 { blur.frame = passed }
 		blur.show(step, surfaces, nearest, seen, blurred)
 		scale.show(step, surfaces, nearest, seen)
 		viewBefore = steady     # Drawn to no side, as `RenderScale.temporal` takes the speed of a surface.
