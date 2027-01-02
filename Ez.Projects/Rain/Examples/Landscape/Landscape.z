@@ -273,12 +273,13 @@ struct RockDraw
 	var me.transform Mat4       # The world to the screen, or to a map of the shadows.
 	var me.model Mat4           # The rock to the world.
 	var me.color Vec4           # `w`: 1 for a burst, which glows by itself.
+	var me.before Mat4          # The rock to the world in the frame drawn before, for how far it went since.
 }
 
 # A rock, into the surfaces.
 module Rocks Ez.GPU.Shader
 {
-	struct Surface { var me.position Vec4  var me.world Vec3  var me.normal Vec3  var me.color Vec4 }
+	struct Surface { var me.position Vec4  var me.world Vec3  var me.normal Vec3  var me.color Vec4  var me.went Vec2 }
 	
 	var rock RockDraw
 	
@@ -288,6 +289,12 @@ module Rocks Ez.GPU.Shader
 		var world = rock.model.transform(Vec4(vertex.position, 1.0))
 		surface.world = world.xyz
 		surface.position = rock.transform.transform(world)
+		var was = rock.transform.transform(rock.before.transform(Vec4(vertex.position, 1.0)))
+		# How far it went across the screen by itself since the frame before (`RenderScale.added`, `MotionBlur.added`).
+		surface.went = Vec2(0.0, 0.0)
+		if surface.position.w > 0.0001 and was.w > 0.0001 {
+			surface.went = Vec2((surface.position.x / surface.position.w - was.x / was.w) * 0.5, (was.y / was.w - surface.position.y / surface.position.w) * 0.5)
+		}
 		surface.normal = rock.model.transform(Vec4(vertex.normal, 0.0)).xyz
 		surface.color = rock.color
 		return surface
@@ -297,7 +304,10 @@ module Rocks Ez.GPU.Shader
 	{
 		if surface.color.w > 0.5 { return glowingSurface(surface.color.xyz, 0.0) }
 		var normal = surface.normal * (1.0 / surface.normal.length().max(0.0001))
-		return litSurface(surface.color.xyz, normal, 0.9, 0.0)
+		var written = litSurface(surface.color.xyz, normal, 0.9, 0.0)
+		written.speed.x = surface.went.x
+		written.speed.y = surface.went.y
+		return written
 	}
 }
 
@@ -327,10 +337,11 @@ struct SkinDraw { var me.transform Mat4 }
 # of a model file are not read yet.
 module Creature Ez.GPU.Shader
 {
-	struct Surface { var me.position Vec4  var me.world Vec3  var me.normal Vec3  var me.tint Vec3 }
+	struct Surface { var me.position Vec4  var me.world Vec3  var me.normal Vec3  var me.tint Vec3  var me.went Vec2 }
 	
 	var draw SkinDraw
 	var bones Ez.GPU.Buffer<SkinBone>   # Buffer 0 of the vertex stage: `pose.bindTo(pass, 0)`.
+	var past Ez.GPU.Buffer<SkinBone>    # Buffer 1: the bones of the frame drawn before, for how far a vertex went since.
 	
 	func vert(vertex SkinVertex) Surface
 	{
@@ -347,6 +358,13 @@ module Creature Ez.GPU.Shader
 		surface.world = moved.xyz
 		surface.position = draw.transform.transform(Vec4(moved.xyz, 1.0))
 		surface.normal = turned.xyz
+		var stood = past.get(Int32::vertex.bones.x).matrix.transform(place) * vertex.weights.x + past.get(Int32::vertex.bones.y).matrix.transform(place) * vertex.weights.y + past.get(Int32::vertex.bones.z).matrix.transform(place) * vertex.weights.z + past.get(Int32::vertex.bones.w).matrix.transform(place) * vertex.weights.w
+		var was = draw.transform.transform(Vec4(stood.xyz, 1.0))
+		# How far it went across the screen by itself since the frame before (`RenderScale.added`, `MotionBlur.added`).
+		surface.went = Vec2(0.0, 0.0)
+		if surface.position.w > 0.0001 and was.w > 0.0001 {
+			surface.went = Vec2((surface.position.x / surface.position.w - was.x / was.w) * 0.5, (was.y / was.w - surface.position.y / surface.position.w) * 0.5)
+		}
 		
 		var most = vertex.bones.x
 		var weight = vertex.weights.x
@@ -360,7 +378,10 @@ module Creature Ez.GPU.Shader
 	func frag(surface Surface) SurfaceWritten
 	{
 		var normal = surface.normal * (1.0 / surface.normal.length().max(0.0001))
-		return litSurface(surface.tint, normal, 0.8, 0.0)
+		var written = litSurface(surface.tint, normal, 0.8, 0.0)
+		written.speed.x = surface.went.x
+		written.speed.y = surface.went.y
+		return written
 	}
 }
 
@@ -800,7 +821,8 @@ func skyColor() Vec3 { return Vec3(0.62, 0.74, 0.86) }
 # --- The rocks --- #
 
 # A rock that falls: the program moves it, and asks the heights where the ground is.
-struct Rock { var me.place Vec3  var me.velocity Vec3  var me.size Num  var me.turn Num }
+# `was` is where it was drawn in the frame before, and `begun` is true until it has been drawn once.
+struct Rock { var me.place Vec3  var me.velocity Vec3  var me.size Num  var me.turn Num  var me.was Mat4  var me.begun Bool }
 
 # Where a rock came down far away: a glow that swells and is gone.
 struct Burst { var me.place Vec3  var me.size Num  var me.age Num }
@@ -831,6 +853,7 @@ func rockStart() Rock
 	rock.velocity = Vec3((chance(started * 4.3 + 2) - 0.5) * 24, -25 - chance(started * 5.9 + 3) * 25, (chance(started * 6.1 + 4) - 0.5) * 24)
 	rock.size = 0.8 + chance(started * 7.7 + 6) * chance(started * 8.3 + 7) * 3.2
 	rock.turn = turn
+	rock.begun = true
 	return rock
 }
 
@@ -901,13 +924,22 @@ func drawRocks(step RenderStep, pass RenderPass, transform Mat4, lit Bool)
 		var rock = rocks[Count::index]
 		var basis = Basis3D(Vec3(rock.turn.cos(), 0, -rock.turn.sin()), Vec3(0, 1, 0), Vec3(rock.turn.sin(), 0, rock.turn.cos()))
 		draw.model = Mat4(rock.place, basis, Vec3(rock.size, rock.size, rock.size))
+		draw.before = rock.was
+		if rock.begun { draw.before = draw.model }     # One that has just begun went nowhere: it is another rock.
+		if lit {
+			rock.was = draw.model
+			rock.begun = false
+			rocks[Count::index] = rock
+		}
 		SDL.pushGPUVertexUniformData(step.commandBuffer, 0, draw, GPU.sizeof(RockDraw))
 		SDL.drawGPUIndexedPrimitives(pass.renderPass, rockMesh.indexCount, 1, 0, 0, 0)
 	}
 	
+	# A body was where its speed says, a frame before. How it turned since is left out.
 	all body Physics.Body3D {
 		var size = bodySize(body)
 		draw.model = Mat4(body.place.position, body.place.basis, Vec3(size, size, size))
+		draw.before = Mat4(body.place.position - body.velocity() * frameTook, body.place.basis, Vec3(size, size, size))
 		SDL.pushGPUVertexUniformData(step.commandBuffer, 0, draw, GPU.sizeof(RockDraw))
 		SDL.drawGPUIndexedPrimitives(pass.renderPass, rockMesh.indexCount, 1, 0, 0, 0)
 	}
@@ -920,6 +952,7 @@ func drawRocks(step RenderStep, pass RenderPass, transform Mat4, lit Bool)
 			var size = burst.size * (1.5 + part * 5)
 			draw.color = Vec4(1.0, 0.75 - part * 0.45, 0.3 - part * 0.25, 1)
 			draw.model = Mat4(burst.place, Basis3D(), Vec3(size, size * (1 - part * 0.6), size))
+			draw.before = draw.model
 			SDL.pushGPUVertexUniformData(step.commandBuffer, 0, draw, GPU.sizeof(RockDraw))
 			SDL.drawGPUIndexedPrimitives(pass.renderPass, rockMesh.indexCount, 1, 0, 0, 0)
 		}
@@ -950,6 +983,9 @@ var stoodAnew Int32 = 0
 var hitAt Num = -1                      # When a rock is thrown at it by itself, in seconds: for a test.
 var clock Num = 0
 var clockBefore Num = 0                 # What it was in the frame drawn before.
+var frameTook Num = 0                   # How long the frame before took, in seconds.
+var posePast SkinPose                   # The creature as the frame before drew it, for how far it went since.
+var stoodNow Bool = true                # It was stood elsewhere since: then it went nowhere.
 def standing Int32 = 45                 # The animations it stands as and crouches to.
 def crouching Int32 = 18
 var creatureAhead Num = 30              # How far ahead of the camera it is stood,
@@ -987,6 +1023,7 @@ func standCreature(way Vec3)
 	doll = Physics.Ragdoll(skeleton, pose, place, shapes)
 	knockedOut = 0
 	stoodAnew += 1
+	stoodNow = true
 }
 
 func moveCreature(dt Num, way Vec3)
@@ -1032,12 +1069,14 @@ func moveCreature(dt Num, way Vec3)
 
 func creatureLeans() Num { return doll.leans(wanted, 2, Vec3(0, 1, 0)) }
 
-func drawCreature(step RenderStep, pass RenderPass, transform Mat4)
+# `past` is true for the pipe of the surfaces, which reads the bones of the frame before too.
+func drawCreature(step RenderStep, pass RenderPass, transform Mat4, past Bool)
 {
 	var draw SkinDraw
 	draw.transform = transform
 	SDL.pushGPUVertexUniformData(step.commandBuffer, 0, draw, GPU.sizeof(SkinDraw))
 	pose.bindTo(pass, 0)
+	if past { posePast.bindTo(pass, 1) }
 	for index = Int32.countTo(Int32::creatureMeshes.count) {
 		creatureMeshes[Count::index].bindTo(pass)
 		SDL.drawGPUIndexedPrimitives(pass.renderPass, creatureMeshes[Count::index].indexCount, 1, 0, 0, 0)
@@ -1188,6 +1227,7 @@ init main()
 		for index = UInt32.countTo(meshCount(creatureModel)) { creatureMeshes.add(Mesh3D(creatureModel, Creature, index)) }
 		skeleton = Skeleton(creatureModel)
 		pose = SkinPose(skeleton)
+		posePast = SkinPose(skeleton)
 		wanted = SkinPose(skeleton)
 		creatureShapes()
 		standCreature(Vec3(heading.cos(), 0, heading.sin()))
@@ -1336,6 +1376,7 @@ func run()
 		}
 		
 		solid.follow(at.x, at.z)
+		frameTook = dt
 		moveRocks(dt)
 		if creatures { moveCreature(dt, way) }
 		Physics.update(dt)
@@ -1389,7 +1430,12 @@ func render()
 {
 	var step = RenderStep() !? return
 	if !surface.baked { bake(step) }
-	if creatures { pose.upload(step) }
+	if creatures {
+		if stoodNow { posePast.take(pose) }
+		stoodNow = false
+		pose.upload(step)
+		posePast.upload(step)
+	}
 	scale.begin(step)   # From here the step is as large as the world is drawn, which the window may be larger than.
 	
 	var viewMatrix = camera.viewPort.viewMatrix
@@ -1433,7 +1479,7 @@ func render()
 		
 		if creatures {
 			var creatureMap = shadows.beginMore(step, creatureDepthPipe, index)
-			drawCreature(step, creatureMap, shadows.clip(index))
+			drawCreature(step, creatureMap, shadows.clip(index), false)
 			creatureMap.end()
 		}
 	}
@@ -1494,8 +1540,9 @@ func render()
 	if creatures {
 		step.begin(surfaces, false, false)
 		var creaturePass = RenderPass(creaturePipe, step)
-		drawCreature(step, creaturePass, toScreen)
+		drawCreature(step, creaturePass, toScreen, true)
 		creaturePass.end()
+		posePast.take(pose)
 	}
 	
 	# Then one triangle over the window, which lights each pixel from the surfaces.

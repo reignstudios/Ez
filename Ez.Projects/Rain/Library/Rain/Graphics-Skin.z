@@ -343,6 +343,13 @@ piece SkinPose @needs(Context)
 		}
 	}
 	
+	# Stands the bones as those of `other` stand, a pose of the same skeleton: for a pose that is kept as
+	# the frame before had it, which a shader finds from how far each vertex went.
+	func me.take(other SkinPose)
+	{
+		for index = Int32.countTo(Int32::me.bones.count) { me.bones[Count::index] = other.bones[Count::index] }
+	}
+	
 	# Where a node is in the mesh, as it stands: for what is held in a hand, or a body of the physics.
 	func me.node(index Int32) Mat4 { return me.globals[Count::index] }
 	
