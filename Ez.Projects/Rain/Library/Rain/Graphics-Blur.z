@@ -2,11 +2,16 @@ using Ez.Math
 
 # Motion blur: what moves across the screen is smeared along the way it moves, as a camera's shutter does.
 #
-# The frame is drawn into a picture in place of the window, and one pass then shows the picture in the
-# window, each pixel blurred by how far its surface went since the frame before. How far is worked out
-# from the depth of the surfaces and from how the camera looked a frame before, so it is the motion of
-# the camera: a thing that moves by itself is blurred as if it stood still in the world. A surface whose
-# speed has 1 in `w` is held: it goes with the camera (the ship one flies) and stays sharp.
+# The frame is drawn into a picture in place of the window, which is then shown in the window, each
+# pixel blurred by how far its surface went since the frame before. How far is worked out from the depth
+# of the surfaces and from how the camera looked a frame before, so it is the motion of the camera: a
+# thing that moves by itself is blurred as if it stood still in the world, unless its surface says how far
+# it went. A surface whose speed has 1 in `w` is held: it goes with the camera (the ship one flies) and
+# stays sharp.
+#
+# A thing that moves is smeared over its outline, onto what is behind it: the picture is laid in tiles
+# as wide as the longest blur, and a pixel is blurred along the largest speed in the tiles round it,
+# by what of that can be seen at it ('Graphics/Shaders-Blur.z', after Guertin and McGuire).
 #
 #	var blur = MotionBlur()
 #
@@ -33,6 +38,17 @@ object MotionBlur @needs(Context)
 	var me.width UInt32
 	var me.height UInt32
 	var me.pipe RenderPipe
+	var me.speedPipe RenderPipe	 # How each pixel moves, the largest speed of each tile, and of the tiles round each.
+	var me.tilePipe RenderPipe
+	var me.aroundPipe RenderPipe
+	var me.moved Texture?		   # What the three write: as large as the picture,
+	var me.rows Texture?			# a tile's width to a pixel,
+	var me.tiles Texture?		   # and a tile to a pixel, twice.
+	var me.around Texture?
+	var me.tile UInt32			  # How wide and high a tile is, in pixels: the longest blur to one side.
+	var me.across UInt32			# How many tiles there are, across and down.
+	var me.down UInt32
+	var me.shown Bool @public	   # Shows how the pixels move in place of the picture: red and green a pixel's own speed, blue the largest round it.
 	var me.sampler Sampler
 	var me.before Mat4              # The world to the screen of the frame before,
 	var me.known Bool               # once there was one.
@@ -46,6 +62,17 @@ object MotionBlur @needs(Context)
 		me.width = 0
 		me.height = 0
 		me.pipe = RenderPipe.flat(Shaders.MotionBlur)
+		me.speedPipe = RenderPipe.flat(Shaders.MotionSpeeds, surfaceFormat(3))
+		me.tilePipe = RenderPipe.flat(Shaders.MotionTiles, surfaceFormat(3))
+		me.aroundPipe = RenderPipe.flat(Shaders.MotionAround, surfaceFormat(3))
+		me.moved = nil
+		me.rows = nil
+		me.tiles = nil
+		me.around = nil
+		me.tile = 1
+		me.across = 0
+		me.down = 0
+		me.shown = false
 		me.sampler = Sampler(Sampler.Filter.linear, Sampler.Edge.clamp) !? { fault Problem("Could not make the sampler of the blur: `SDL.getError()`") }
 		me.before = Mat4.identity
 		me.known = false
@@ -71,27 +98,82 @@ object MotionBlur @needs(Context)
 	# surfaces the frame was drawn from, and `nearest` a sampler that takes the one pixel asked for.
 	func me.show(step RenderStep, surfaces RenderTarget, nearest Sampler, seen SurfaceView, amount Num)
 	{
-		step.drawToWindow()
-		step.begin(me.pipe, false, false)
-		var pass = RenderPass(me.pipe, step, false)
+		# A tile is as wide as the blur reaches to one side at most, so what reaches a pixel is in the
+		# tiles round its own.
+		var longer = step.width.max(step.height)
+		var tile = UInt32::(me.most * 0.5 * Num::longer + 0.999).max(1)
+		var across = (step.width + tile - 1) / tile
+		var down = (step.height + tile - 1) / tile
+		if me.moved == nil or me.tile != tile or me.across != across or me.down != down or me.width != step.width or me.height != step.height {
+			me.moved = Texture.color(step.width, step.height, surfaceFormat(3), 1)
+			me.rows = Texture.color(across, step.height, surfaceFormat(3), 1)
+			me.tiles = Texture.color(across, down, surfaceFormat(3), 1)
+			me.around = Texture.color(across, down, surfaceFormat(3), 1)
+			me.tile = tile
+			me.across = across
+			me.down = down
+		}
+		ref picture = me.picture
+		ref moved = me.moved
+		ref rows = me.rows
+		ref tiles = me.tiles
+		ref around = me.around
+		if !picture or !moved or !rows or !tiles or !around { return }
 		
-		var blur Shaders.MotionBlur.Blur
+		var blur Shaders.MotionBlurUniforms
 		blur.before = me.before
 		blur.amount = Vec4(amount, me.most, 0, 0)
 		if !me.known { blur.amount.x = 0 }
 		if !me.speeds { blur.amount.z = 1 }
 		if me.added { blur.amount.w = 1 }
-		seen.pushTo(step, 0)
-		SDL.pushGPUFragmentUniformData(step.commandBuffer, 1, blur, GPU.sizeof(Shaders.MotionBlur.Blur))
+		blur.sizes = Vec4(Num::step.width, Num::step.height, Num::tile, 0)
+		if me.shown { blur.sizes.w = 1 }
+		blur.tiles = Vec4(Num::across, Num::down, 0, 0)
 		
-		ref picture = me.picture
-		if picture { me.sampler.bindTo(pass, 0, picture) }
-		surfaces.bindDepthTo(pass, 1, nearest)
-		surfaces.bindSpeedTo(pass, 2, nearest)
+		# How each pixel moves.
+		step.drawInto(moved.gpu)
+		step.begin(me.speedPipe, false, false)
+		var speedPass = RenderPass(me.speedPipe, step, false)
+		seen.pushTo(step, 0)
+		SDL.pushGPUFragmentUniformData(step.commandBuffer, 1, blur, GPU.sizeof(Shaders.MotionBlurUniforms))
+		surfaces.bindDepthTo(speedPass, 0, nearest)
+		surfaces.bindSpeedTo(speedPass, 1, nearest)
+		SDL.drawGPUPrimitives(speedPass.renderPass, 3, 1, 0, 0)
+		speedPass.end()
+		
+		# The largest speed of each tile, across and then down, and of the tiles round each.
+		var row Shaders.MotionTiles.Row
+		row.from = Vec4(1.0 / Num::step.width, 1.0 / Num::step.height, Num::tile, 1)
+		me.draw(step, me.tilePipe, rows.gpu, moved.gpu, nearest, row)
+		row.from = Vec4(1.0 / Num::across, 1.0 / Num::step.height, 1, Num::tile)
+		me.draw(step, me.tilePipe, tiles.gpu, rows.gpu, nearest, row)
+		row.from = Vec4(1.0 / Num::across, 1.0 / Num::down, 1, 1)
+		me.draw(step, me.aroundPipe, around.gpu, tiles.gpu, nearest, row)
+		
+		step.drawToWindow()
+		step.begin(me.pipe, false, false)
+		var pass = RenderPass(me.pipe, step, false)
+		seen.pushTo(step, 0)
+		SDL.pushGPUFragmentUniformData(step.commandBuffer, 1, blur, GPU.sizeof(Shaders.MotionBlurUniforms))
+		me.sampler.bindTo(pass, 0, picture)
+		nearest.bindTo(pass, 1, moved.gpu)
+		nearest.bindTo(pass, 2, around.gpu)
 		SDL.drawGPUPrimitives(pass.renderPass, 3, 1, 0, 0)
 		pass.end()
 		
 		me.before = seen.toScreen
 		me.known = true
+	}
+	
+	# One triangle over `into`, which reads `from`.
+	func me.draw(step RenderStep, pipe RenderPipe, into SDL.GPUTexture*, from SDL.GPUTexture*, nearest Sampler, row Shaders.MotionTiles.Row)
+	{
+		step.drawInto(into)
+		step.begin(pipe, false, false)
+		var pass = RenderPass(pipe, step, false)
+		SDL.pushGPUFragmentUniformData(step.commandBuffer, 0, row, GPU.sizeof(Shaders.MotionTiles.Row))
+		nearest.bindTo(pass, 0, from)
+		SDL.drawGPUPrimitives(pass.renderPass, 3, 1, 0, 0)
+		pass.end()
 	}
 }

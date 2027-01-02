@@ -51,6 +51,16 @@ piece RenderPipe
 		me.pipeline = graphicsPipeOf(shader, windowFormat(), SDL.GPUTextureFormat.invalid)
 	}
 	
+	# The same for a picture of another format than the window's, which a later pass reads: numbers and not colors.
+	init flat(shader Ez.GPU.Shader, format SDL.GPUTextureFormat)
+	{
+		me.depth = nil
+		me.depthWidth = 0
+		me.depthHeight = 0
+		me.vertexLayout = shader.vertexLayout()
+		me.pipeline = graphicsPipeOf(shader, format, SDL.GPUTextureFormat.invalid)
+	}
+	
 	# The format of the colors of the window.
 	func windowFormat() SDL.GPUTextureFormat { return SDL.getGPUSwapchainTextureFormat(context.device, context.window) }
 

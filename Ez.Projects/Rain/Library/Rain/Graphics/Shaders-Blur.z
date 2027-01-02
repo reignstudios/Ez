@@ -1,74 +1,234 @@
 using Ez.Math
 
-# Motion blur ('Graphics-Blur.z'): one triangle over the window. A pixel finds where its surface was on
-# the screen a frame before, and is the mean of the picture along the way from there to here.
-module MotionBlur Ez.GPU.Shader
+# Motion blur ('Graphics-Blur.z'), in five passes, each one triangle. The blur of Guertin, McGuire and
+# Nowrouzezahrai ("A Fast and Stable Feature-Aware Motion Blur Filter"), which McGuire and others began
+# ("A Reconstruction Filter for Plausible Motion Blur"): a thing that moves is smeared over its outline,
+# onto what stands still behind it, and not only inside it.
+#
+# A pixel that blurs by its own speed alone knows nothing of a fast thing next to it, so the outline of
+# that thing stays hard. Here the picture is laid in tiles as wide as the longest blur, each tile keeps
+# the largest speed in it, and then the largest of the tiles round it: the speed of anything that can
+# reach the pixel. The pixel is the mean of the picture along that speed, and each place along it counts
+# by whether it can be seen there: a place that moves fast enough to reach the pixel and is in front of
+# it, or one behind it that the pixel's own motion uncovers.
+
+# Uniform 1 of the fragment stage of `MotionSpeeds` and `MotionBlur`.
+struct MotionBlurUniforms
 {
-	# Uniform 1 of the fragment stage.
-	struct Blur
-	{
-		var me.before Mat4      # The world to the screen, a frame before.
-		var me.amount Vec4      # `x`: how much of the way is blurred, 0 for none. `y`: the longest blur, as a part of the screen.
-		                        # `z`: 1 when `w` of the speed of a surface is not how it moves. `w`: 1 when `x` and `y` of the
-		                        # speed are how far a surface went by itself, on top of the camera's part.
-	}
-	
+	var me.before Mat4      # The world to the screen, a frame before.
+	var me.amount Vec4      # `x`: how much of the way is blurred, 0 for none. `y`: the longest blur, as a part of the screen.
+	                        # `z`: 1 when `w` of the speed of a surface is not how it moves. `w`: 1 when `x` and `y` of the
+	                        # speed are how far a surface went by itself, on top of the camera's part.
+	var me.sizes Vec4       # `x` and `y`: how wide and high the picture is, in pixels. `z`: how wide a tile is. `w`: 1 to show the speeds.
+	var me.tiles Vec4       # `x` and `y`: how many tiles across and down.
+}
+
+# The first pass: how each pixel moves. `x` and `y`: half of how far its surface goes across the screen
+# while the shutter is open, in pixels, so that the blur reaches that far to both sides. `z`: how far
+# from the camera it is. A pixel finds where its surface was on the screen a frame before from its depth.
+module MotionSpeeds Ez.GPU.Shader
+{
 	struct Seen { var me.position Vec4 }
-	
+
 	var seen SurfaceView            # Uniform 0 of the fragment stage: how the camera looks now.
-	var blur Blur
-	var picture Ez.GPU.Texture2D    # Texture 0: the frame as it was drawn.
-	var depths Ez.GPU.Texture2D     # Texture 1 and 2: the depth and the speed of the surfaces.
+	var blur MotionBlurUniforms
+	var depths Ez.GPU.Texture2D     # Texture 0 and 1: the depth and the speed of the surfaces.
 	var speeds Ez.GPU.Texture2D
-	
+
 	func vert(index Ez.GPU.VertexIndex) Seen
 	{
 		var seen Seen
 		seen.position = screenTriangle(index.vertex)
 		return seen
 	}
-	
+
 	func frag(drawn Seen) Vec4
 	{
-		var at = surfaceAt(seen)
-		var here = picture.sampleLevel(at, 0.0)
-		if blur.amount.x <= 0.0 { return here }
-		
-		# A surface that is held (`w` of its speed is 1) goes with the camera, and stays sharp.
-		var speed = speeds.sampleLevel(at, 0.0)
-		if blur.amount.z > 0.5 { speed.w = 0.0 }
-		if speed.w > 0.5 and speed.w < 1.5 { return here }
-		
 		# Where the surface is in the world: nothing there is the sky, which is far away and only turns.
+		var at = surfaceAt(seen)
 		var depth = depths.sampleLevel(at, 0.0).x
 		var far = 50000.0
 		if depth < 1.0 { far = surfaceDistance(seen, depth).min(50000.0) }
+
+		# A surface that is held (`w` of its speed is 1) goes with the camera, and stays sharp.
+		var speed = speeds.sampleLevel(at, 0.0)
+		if blur.amount.z > 0.5 { speed.w = 0.0 }
+		if speed.w > 0.5 and speed.w < 1.5 { return Vec4(0.0, 0.0, far, 1.0) }
+
 		var way = seen.forward.xyz + seen.right.xyz * (at.x * 2.0 - 1.0) + seen.up.xyz * (1.0 - at.y * 2.0)
 		var was = blur.before.transform(Vec4(seen.camera.xyz + way * far, 1.0))
-		if was.w <= 0.0001 { return here }
-		
+		if was.w <= 0.0001 { return Vec4(0.0, 0.0, far, 1.0) }
+
 		var before = Vec2(was.x / was.w * 0.5 + 0.5, 0.5 - was.y / was.w * 0.5)
 		var moved = (at - before) * blur.amount.x
-		
+
 		# A surface that says how far it went itself (`w` of its speed is 2) is blurred by that: a thing
 		# that moves in the world, and not only by how the camera moved.
 		if speed.w > 1.5 { moved = speed.xy * blur.amount.x }
 		else blur.amount.w > 0.5 { moved = moved + speed.xy * blur.amount.x }
 		var long = moved.length()
-		if long < 0.0007 { return here }
+		if long < 0.0007 { return Vec4(0.0, 0.0, far, 1.0) }
 		if long > blur.amount.y { moved = moved * (blur.amount.y / long) }
-		
-		# Eight places along the way, half before and half after, begun at a speck of the pixel so that
-		# they show as grain and not as copies. What is held is left out of the mean.
-		var sum = here.xyz
-		var count = 1.0
+		return Vec4(moved.x * blur.sizes.x * 0.5, moved.y * blur.sizes.y * 0.5, far, 1.0)
+	}
+}
+
+# The second and third pass: the largest speed of a row of pixels, one way. First of every tile's width
+# in each row of the picture, then of every tile's height in each column of that: the largest speed in
+# each tile. 32 places of the row are looked at, so of a tile wider than 32 pixels not every pixel.
+module MotionTiles Ez.GPU.Shader
+{
+	# Uniform 0 of the fragment stage.
+	struct Row
+	{
+		var me.from Vec4        # `x` and `y`: 1 over how wide and high what is read is, in pixels.
+		                        # `z` and `w`: how many of its pixels one written pixel stands for, across and down: one of the two is 1.
+	}
+
+	struct Seen { var me.position Vec4 }
+
+	var row Row
+	var speeds Ez.GPU.Texture2D     # Texture 0: what `MotionSpeeds` wrote, or this pass before.
+
+	func vert(index Ez.GPU.VertexIndex) Seen
+	{
+		var seen Seen
+		seen.position = screenTriangle(index.vertex)
+		return seen
+	}
+
+	func frag(drawn Seen) Vec4
+	{
+		var pixel = Ez.GPU.pixel()
+		var left = pixel.x.floor()
+		var top = pixel.y.floor()
+		var most = Vec4(0.0, 0.0, 0.0, 1.0)
+		var fastest = 0.0
+		for index = Int32.countTo(32) {
+			var along = (Num::index + 0.5) / 32.0
+			var x = left + 0.5
+			var y = top + 0.5
+			if row.from.z > 1.5 { x = left + along }
+			if row.from.w > 1.5 { y = top + along }
+			var read = speeds.sampleLevel(Vec2(x * row.from.z * row.from.x, y * row.from.w * row.from.y), 0.0)
+			var fast = read.x * read.x + read.y * read.y
+			if fast > fastest {
+				fastest = fast
+				most.x = read.x
+				most.y = read.y
+			}
+		}
+		return most
+	}
+}
+
+# The fourth pass: for each tile the largest speed of it and the eight round it, which is the speed of
+# anything that can reach a pixel of the tile.
+module MotionAround Ez.GPU.Shader
+{
+	struct Seen { var me.position Vec4 }
+
+	var row MotionTiles.Row         # Uniform 0 of the fragment stage: `x` and `y` are 1 over how many tiles there are.
+	var tiles Ez.GPU.Texture2D      # Texture 0: the largest speed in each tile.
+
+	func vert(index Ez.GPU.VertexIndex) Seen
+	{
+		var seen Seen
+		seen.position = screenTriangle(index.vertex)
+		return seen
+	}
+
+	func frag(drawn Seen) Vec4
+	{
+		var pixel = Ez.GPU.pixel()
+		var most = Vec4(0.0, 0.0, 0.0, 1.0)
+		var fastest = 0.0
+		for index = Int32.countTo(9) {
+			var column = Num::(index % 3) - 1.0
+			var line = Num::(index / 3) - 1.0
+			var read = tiles.sampleLevel(Vec2((pixel.x + column) * row.from.x, (pixel.y + line) * row.from.y), 0.0)
+			var fast = read.x * read.x + read.y * read.y
+			if fast > fastest {
+				fastest = fast
+				most.x = read.x
+				most.y = read.y
+			}
+		}
+		return most
+	}
+}
+
+# For `MotionBlur`: 1 where a place `apart` pixels away can reach with a speed of `fast` pixels, less the
+# nearer it is to the end of its reach: a thing that moves is most seen where it is, and thins outward.
+func blurReach(apart Num, fast Num) Num
+{
+	return (1.0 - apart / fast.max(0.0001)).clamp(0.0, 1.0)
+}
+
+# For `MotionBlur`: 1 where a place `apart` pixels away is within a speed of `fast` pixels, and 0 past it,
+# soft over the last of it.
+func blurWithin(apart Num, fast Num) Num
+{
+	var part = ((apart - fast * 0.95) / (fast * 0.1).max(0.0001)).clamp(0.0, 1.0)
+	return 1.0 - part * part * (3.0 - 2.0 * part)
+}
+
+# The fifth pass: the picture to the window. A pixel is the mean of twelve places of the picture along the
+# largest speed round it, half before it and half after, begun at a speck of the pixel so that they show
+# as grain and not as copies. A place counts when it is in front of the pixel and moves fast enough to
+# reach it, when it is behind and the pixel moves fast enough to uncover it, and when both move that fast.
+module MotionBlur Ez.GPU.Shader
+{
+	struct Seen { var me.position Vec4 }
+
+	var seen SurfaceView            # Uniform 0 of the fragment stage: how the camera looks now.
+	var blur MotionBlurUniforms
+	var picture Ez.GPU.Texture2D    # Texture 0: the frame as it was drawn.
+	var speeds Ez.GPU.Texture2D     # Texture 1: what `MotionSpeeds` wrote. 2: what `MotionAround` wrote.
+	var around Ez.GPU.Texture2D
+
+	func vert(index Ez.GPU.VertexIndex) Seen
+	{
+		var seen Seen
+		seen.position = screenTriangle(index.vertex)
+		return seen
+	}
+
+	func frag(drawn Seen) Vec4
+	{
+		var at = surfaceAt(seen)
+		var here = picture.sampleLevel(at, 0.0)
+		if blur.amount.x <= 0.0 { return here }
+
+		# The tile is asked for a little aside, by the speck, so that the edges of the tiles do not show.
 		var speck = surfaceSpeck()
-		for index = Int32.countTo(8) {
-			var place = at + moved * ((Num::index + speck) / 8.0 - 0.5)
-			var other = speeds.sampleLevel(place, 0.0).w
-			if other > 0.5 and other < 1.5 and blur.amount.z < 0.5 { continue }
-			sum += picture.sampleLevel(place, 0.0).xyz
-			count += 1.0
+		var pixel = Vec2(at.x * blur.sizes.x, at.y * blur.sizes.y)
+		var aside = (speck - 0.5) * blur.sizes.z * 0.5
+		var tile = Vec2(((pixel.x + aside) / blur.sizes.z).floor() + 0.5, ((pixel.y - aside) / blur.sizes.z).floor() + 0.5)
+		var most = around.sampleLevel(Vec2(tile.x / blur.tiles.x, tile.y / blur.tiles.y), 0.0)
+		var reach = Vec2(most.x, most.y)
+		var long = reach.length()
+		var own = speeds.sampleLevel(at, 0.0)
+		if blur.sizes.w > 0.5 { return Vec4(own.x.abs() / blur.sizes.z, own.y.abs() / blur.sizes.z, long / blur.sizes.z, 1.0) }
+		if long < 0.5 { return here }
+
+		var fast = Vec2(own.x, own.y).length().max(0.5)
+		var count = 1.0 / fast
+		var sum = here.xyz * count
+		for index = Int32.countTo(12) {
+			var along = (Num::index + speck) / 6.0 - 1.0
+			var place = Vec2(at.x + reach.x * along / blur.sizes.x, at.y + reach.y * along / blur.sizes.y)
+			var other = speeds.sampleLevel(place, 0.0)
+			var apart = along.abs() * long
+			var otherFast = Vec2(other.x, other.y).length()
+
+			# How much the place is in front of the pixel, and how much behind: both where they are about as far.
+			var deep = own.z.min(other.z) * 0.1 + 0.01
+			var front = (1.0 - (other.z - own.z) / deep).clamp(0.0, 1.0)
+			var behind = (1.0 - (own.z - other.z) / deep).clamp(0.0, 1.0)
+			var counts = front * blurReach(apart, otherFast) + behind * blurReach(apart, fast) + blurWithin(apart, otherFast) * blurWithin(apart, fast) * 2.0
+			sum += picture.sampleLevel(place, 0.0).xyz * counts
+			count += counts
 		}
 		return Vec4(sum * (1.0 / count), here.w)
 	}
